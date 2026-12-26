@@ -67,9 +67,9 @@ float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 vec3 shade(vec2 f){ float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
   { float g=px.x/26.; vec2 k=floor(f/g); float r=hash(k); vec2 s=(k+.2+.6*vec2(hash(k+3.),hash(k+7.)))*g; if(r>.86) col+=vec3(.82,.87,1.)*exp(-dot(f-s,f-s)/(px.x*px.x*2.2e-6))*(.04+.4*pow(hash(k+11.),4.))*clamp((f.y/px.y-.5)*2.4,0.,1.); }
   vec2 p=(f-mid)/rad; float q=length(p); const float O=1.+3.*STEP;
-  if(q<O){ float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):0.; float z=zt,last=zt; bool hit=false; vec3 w; const int N=22;
+  if(q<O){ float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):0.; float z=zt,last=zt; bool hit=false; vec3 w; int N=int(mix(9.,22.,smoothstep(.45,.95,q))); // looking straight down needs few steps
     for(int i=1;i<=N;i++){ z=mix(zt,zb,float(i)/float(N)); vec3 v=vec3(p,z); float R=length(v); w=turn*(v/R); if(R-1.<=level(toUv(w))*STEP+1e-5){ hit=true; break; } last=z; }
-    if(hit||q<1.){ float a=last,b=z; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec3 v=vec3(p,m); float R=length(v); if(R-1.<=fine(toUv(turn*(v/R)))*STEP) b=m; else a=m; }
+    if(hit||q<1.){ float a=last,b=z; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec3 v=vec3(p,m); float R=length(v); vec2 k=toUv(turn*(v/R)); if(R-1.<=(i<3?level(k):fine(k))*STEP) b=m; else a=m; }
       vec3 v=vec3(p,b); w=turn*normalize(v); vec2 u=toUv(w); float l=fine(u); vec3 n=l>.004?normalAt(w,max(.0011,.7/rad)):w; vec3 vn=n*turn;
       float g=clamp((l-1.)*.5,0.,1.)*2.; vec3 land=g<1.?mix(C(0xc9c0d8),C(0xd8cede),g):mix(C(0xd8cede),C(0xe8dde2),g-1.); float is=smoothstep(.01,.06,l); vec3 base=mix(C(0xa088c0),land,is);
       vec3 E=C(0x8086d8)*.36*textureLod(ao,u,0.).r; E+=C(0xffab94)*1.8/PI*max(dot(vn,normalize(vec3(-.42,.44,-.79))),0.)*3.; E+=C(0x8ea6ff)*.55/PI*max(dot(vn,normalize(vec3(-.8,.7,.55))),0.);
