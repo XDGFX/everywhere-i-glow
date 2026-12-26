@@ -2,6 +2,7 @@
 import { geoCircle, geoEquirectangular, geoPath } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { Ball, handle } from "./ball";
+import { LAYERS } from "./uplands";
 import { S, STAYS, shown, type Light } from "./kit";
 
 declare const __COAST__: any;
@@ -9,7 +10,7 @@ const COAST = __COAST__;
 /** Countries too small to see, drawn as a disc: code, lon, lat, and 1 if it borders another country. */
 declare const __DOTS__: [string, number, number, 0 | 1][];
 type Rings = [number, number][][];
-declare const __STEPS__: { levels: Rings[]; shelf: Rings };
+declare const __STEPS__: { shelf: Rings };
 const DOTS = __DOTS__, disc = ([, lon, lat, inside]: (typeof DOTS)[number]) => geoCircle().center([lon, lat]).radius((inside ? 27 : 22) / 111.2)(), all = (...geometries: any[]) => ({ type: "GeometryCollection", geometries });
 const V = `#version 300 es
 in vec2 a; out vec2 uv; void main(){ uv=a*.5+.5; gl_Position=vec4(a,0,1); }`;
@@ -18,7 +19,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 `;
 const TERRAIN = `
 uniform sampler2D high; uniform float lod;
-const float STEP=.02,TALL=2.55,DEEP=.26;
+const float STEP=.02,TALL=3.45,DEEP=.26;
 vec2 toUv(vec3 w){ return vec2(atan(w.y,w.x)/(2.*PI)+.5, asin(clamp(w.z,-1.,1.))/PI+.5); }
 vec3 toDir(vec2 t){ float o=(t.x-.5)*2.*PI, l=(t.y-.5)*PI; return vec3(cos(l)*cos(o),cos(l)*sin(o),sin(l)); }
 vec4 smoothAt(sampler2D s,vec2 t,float L){ vec2 z=vec2(textureSize(s,int(L+.5))),p=t*z-.5,f=fract(p); p-=f; vec2 f2=f*f,f3=f2*f, a=(1.-3.*f+3.*f2-f3)/6., b=(4.-6.*f2+3.*f3)/6., c=(1.+3.*f+3.*f2-3.*f3)/6., d=f3/6., g=a+b, k=c+d; vec2 l=(p-.5+b/g)/z, h=(p+1.5+d/k)/z;
@@ -35,9 +36,9 @@ vec3 normalAt(vec3 w,float eps){ vec3 e,n; frame(w,e,n);
 const blur = H + `uniform sampler2D src; uniform vec2 dir; uniform float km; uniform float cut; out vec4 o;
 void main(){ float c=max(cos((uv.y-.5)*PI),.04); vec2 s=dir.x>0.?vec2(km/40030./c,0.):vec2(0.,km/20015.); float t=0.,w=0.;
   for(int i=-10;i<=10;i++){ float x=float(i)*.27, g=exp(-x*x*.5); t+=g*texture(src,uv+s*x).r; w+=g; } t/=w; o=vec4(cut>0.?step(cut,t):t,0,0,1); }`;
-// One material, cut in crisp levels: deep sea, a shelf round every coast, the land, and one or two terraces.
-const build = H + `uniform sampler2D shore,in1,in2,shelf,line,stud; out vec4 o; float k(sampler2D s){ return smoothstep(.2,.8,texture(s,uv).r); }
-void main(){ float c=k(shore), h=.26*max(k(shelf),c)+c+.55*c*k(in1)+.55*c*k(in2); o=vec4(mix(h-.12*c*smoothstep(.12,.55,texture(line,uv).r),max(h,1.26)+.4,smoothstep(.3,.7,texture(stud,uv).r)),0,0,1); }`;
+// One material, cut in crisp levels: deep sea, a shelf round every coast, the land, then hand-drawn high ground.
+const build = H + `uniform sampler2D shore,in1,in2,in3,shelf,line,stud; out vec4 o; float k(sampler2D s){ return smoothstep(.2,.8,texture(s,uv).r); }
+void main(){ float c=k(shore), h=.26*max(k(shelf),c)+c+c*(.5*k(in1)+.5*k(in2)+.9*k(in3)); o=vec4(mix(h-.12*c*smoothstep(.12,.55,texture(line,uv).r),max(h,1.26)+.4,smoothstep(.3,.7,texture(stud,uv).r)),0,0,1); }`;
 const ambient = H + TERRAIN + `uniform sampler2D line; out vec4 o; void main(){ vec3 w=toDir(uv),e,n; frame(w,e,n); float h0=level(uv)*STEP, a=0.;
   for(int i=0;i<14;i++){ float t=float(i)*PI/7.; vec3 d=cos(t)*e+sin(t)*n; float m=0.; for(int j=1;j<=8;j++){ float x=.0022*pow(1.55,float(j-1)); m=max(m,(level(toUv(normalize(w+d*x)))*STEP-h0-x*x*.5)/x); } a+=m/sqrt(1.+m*m); }
   o=vec4(1.-.85*a/14.,smoothstep(.12,.6,texture(line,uv).r),0,1); }`;
@@ -84,7 +85,7 @@ vec3 shade(vec2 f){ float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),
             if(h>zp&&h>hp+.0015){ float a=xp,b=x; for(int j=0;j<4;j++){ float m=(a+b)*.5; vec3 e=g0+L*m; float r_=length(e); if(level(toUv(e/r_))*STEP>(hp+h)*.5) b=m; else a=m; } gap=min(gap,length(g0+L*b)-1.-h); }
             sun=min(sun,smoothstep(-.0009,.0006,gap)); if(sun<=0.) break; zp=R-1.; hp=h; xp=x; } } }
       float key=max(cosw,0.)*sun; float own=smoothstep(.3,.6,smoothTex(mine,u).r)*is; been*=is*mix(.07,1.,own); faint*=is*(1.-been);
-      vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(DEEP+1.05,DEEP+2.1,l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); base=mix(base,mix(C(0x7468ac),C(0x7fb0b8),smoothstep(.07,.1,textureLod(near_,u,0.).r)),shelf*(1.-is)*.75);
+      vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.45,l)),C(0xfdf4f4),smoothstep(DEEP+1.5,DEEP+2.9,l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); base=mix(base,mix(C(0x7468ac),C(0x7fb0b8),smoothstep(.07,.1,textureLod(near_,u,0.).r)),shelf*(1.-is)*.75);
       base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*textureLod(ao,u,0.).g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
       col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
       } }
@@ -191,9 +192,9 @@ export class LiveGlobe {
     const soften = this.soften = (src: Tex, tmp: Tex, out: Tex, km: number, cut: number) => { let u = this.use("blur", blur); this.into(tmp); u.tex("src", src); u.f("dir", 1, 0); u.f("km", km); u.f("cut", 0); this.full(); u = this.use("blur", blur); this.into(out); u.tex("src", tmp); u.f("dir", 0, 1); u.f("cut", cut); this.full(); };
     const BW = W * big, BH = Hh * big, wide = this.tex(BW, BH, gl.R16F), shore = this.tex(BW, BH, gl.R16F);
     const line = this.tex(BW, BH, gl.R16F); soften(huge, wide, shore, 9, 0);
-    const cuts = [...__STEPS__.levels, __STEPS__.shelf].map((q) => { const raw_ = this.tex(BW, BH, gl.R8), out = this.tex(BW, BH, gl.R16F); this.chart(raw_, q); soften(raw_, wide, out, 9, 0); gl.deleteTexture(raw_.t); return out; });
+    const cuts = [...LAYERS, __STEPS__.shelf].map((q) => { const raw_ = this.tex(BW, BH, gl.R8), out = this.tex(BW, BH, gl.R16F); this.chart(raw_, q); soften(raw_, wide, out, 9, 0); gl.deleteTexture(raw_.t); return out; });
     soften(ink_, wide, line, 4, 0); soften(studs, a, stud, 6, 0);
-    this.high = this.tex(BW, BH, gl.R16F, true, 8); { const u = this.use("build", build); this.into(this.high); u.tex("shore", shore); ["in1", "in2", "shelf"].forEach((n, i) => u.tex(n, cuts[i])); u.tex("line", line); u.tex("stud", stud); this.full(); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.high.t); gl.generateMipmap(gl.TEXTURE_2D);
+    this.high = this.tex(BW, BH, gl.R16F, true, 8); { const u = this.use("build", build); this.into(this.high); u.tex("shore", shore); ["in1", "in2", "in3", "shelf"].forEach((n, i) => u.tex(n, cuts[i])); u.tex("line", line); u.tex("stud", stud); this.full(); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.high.t); gl.generateMipmap(gl.TEXTURE_2D);
     { const half = this.tex(1024, BH, gl.R16F); this.tall = this.tex(1024, 512, gl.R16F); let u = this.use("tallest", tallest); this.into(half); u.tex("src", this.high); u.f("dir", 1, 0); this.full(); u = this.use("tallest", tallest); this.into(this.tall); u.tex("src", half); u.f("dir", 0, 1); this.full(); gl.deleteTexture(half.t); }
     this.ao = this.tex(4096, 2048, gl.RG8); { const u = this.use("ao", ambient); this.into(this.ao); this.land(u); u.tex("line", line); this.full(); }
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);

@@ -3,7 +3,7 @@ import atlas from "world-atlas/countries-50m.json";
 import atlasFine from "world-atlas/countries-10m.json";
 import { filter, planarRingArea, presimplify, quantile, simplify } from "topojson-simplify";
 import { feature, mergeArcs, neighbors, quantize } from "topojson-client";
-import { terraces } from "./src/prototype/terraces";
+import { shelves } from "./src/prototype/shelves";
 import { geoArea, geoCentroid } from "d3-geo";
 
 const OBSERVERS = new Set(["VAT", "PSE"]);
@@ -78,8 +78,8 @@ const cut: any = quantize(simplify(fine, 0.5), 1e5);
 const steps = (() => {
   const g: any = (feature(cut, cut.objects.land) as any), geo = g.geometry ?? g.features[0].geometry, rings = geo.coordinates.flat() as [number, number][][];
   const islands = dots.filter((d) => !d[3]).map(([, lon, lat]) => Array.from({ length: 13 }, (_, k) => [(lon as number) + (0.2 * Math.cos((k * Math.PI) / 6)) / Math.cos(((lat as number) * Math.PI) / 180), (lat as number) + 0.2 * Math.sin((k * Math.PI) / 6)] as [number, number]));
-  const t = performance.now(), out = terraces([...rings, ...islands], [140, 480], 95);
-  console.log("terraces", out.levels.map((l) => l.length).join(" and "), "shelf", out.shelf.length, "in", Math.round(performance.now() - t), "ms");
+  const t = performance.now(), out = shelves([...rings, ...islands], 95);
+  console.log("shelf", out.shelf.length, "in", Math.round(performance.now() - t), "ms");
   return out;
 })();
 
