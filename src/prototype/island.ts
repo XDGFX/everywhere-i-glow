@@ -25,9 +25,9 @@ vec4 shade(vec2 f){ vec2 s=(f-mid)/unit; float sn=sin(TH),cs=cos(TH),cy=cos(yaw)
   if(!hit) return vec4(0);
   float a=last,b=t; for(int i=0;i<7;i++){ float m=(a+b)*.5; w=vec3(s.x,0,0)+up*s.y+n_*m; vec2 p=Y*w.xy; if(w.z<=top(p)&&w.z>=under(p)) b=m; else a=m; }
   w=vec3(s.x,0,0)+up*s.y+n_*b; vec2 p=Y*w.xy; float h=top(p), e=.006; vec2 g=vec2(top(p+vec2(e,0))-top(p-vec2(e,0)),top(p+vec2(0,e))-top(p-vec2(0,e)))/(2.*e);
-  bool side=w.z<h-.004; g=g*Y; vec3 n=side?normalize(vec3(-g,1e-4)):normalize(vec3(-g,1.));
+  bool side=w.z<h-.004||dot(g,g)>4.; g=g*Y; vec3 n=side?normalize(vec3(-g,1e-4)):normalize(vec3(-g,1.));
   vec3 L=normalize(vec3(-.62,0,0)+up*.54+n_*.56); float cosw=dot(n,L), sun=1.;
-  if(cosw>0.) for(int i=1;i<=30;i++){ vec3 q=w+n*.004+L*(.012*float(i)); if(q.z>TOP) break; sun=min(sun,smoothstep(-.003,.004,q.z-top(Y*q.xy))); }
+  if(cosw>0.) for(int i=1;i<=30;i++){ vec3 q=w+n*(side?.02:.004)+L*(.012*float(i)); if(q.z>TOP) break; sun=min(sun,smoothstep(-.003,.004,q.z-top(Y*q.xy))); }
   float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), lit=0., cool=0., warm=0., bead=0.;
   for(int i=0;i<count;i++){ vec4 l=lamp[i]; vec2 d2=p-l.xy; float d=length(d2), x=d/l.z/(1.+.07*wave(p*5.+l.xy*9.)+.03*wave(p*13.)), edge=1.5/unit/l.z+.004, in_=smoothstep(1.+edge,1.-edge,x); if(l.w>.5) cool=max(cool,in_); else { lit=max(lit,in_); warm=max(warm,(.75*sqrt(max(1.-x*x,0.))+.35*exp(-d*d/.006))*in_); }
     bead=max(bead,smoothstep(.022+1.5/unit,.022-1.5/unit,d)*(l.w>.5?.5:1.)); }

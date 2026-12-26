@@ -17,7 +17,7 @@ onChange(() => globe.relight());
 // One sheet, whose contents change as you go deeper. Back undoes one step.
 let step = 0;
 function sheet(kind: string, ...kids: Parameters<typeof h>[2][]) {
-  const id = ++step, was = panel.hidden ? 0 : panel.offsetHeight; panel.hidden = false; plus.classList.add("away"); panel.dataset.kind = kind; body.replaceChildren(...(kids.filter(Boolean) as Node[])); body.scrollTop = 0;
+  toast(""); const id = ++step, was = panel.hidden ? 0 : panel.offsetHeight; panel.hidden = false; plus.classList.add("away"); panel.dataset.kind = kind; body.replaceChildren(...(kids.filter(Boolean) as Node[])); body.scrollTop = 0;
   const now = panel.offsetHeight; panel.animate([{ transform: `translateY(${now - was}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" }); return () => id === step;
 }
 function shut() { step++; plus.classList.remove("away"); if (panel.hidden) return; const id = step; panel.animate([{ transform: "none" }, { transform: "translateY(105%)" }], { duration: 260, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards" }).finished.then((a) => { if (id === step) panel.hidden = true; a.cancel(); }); }
