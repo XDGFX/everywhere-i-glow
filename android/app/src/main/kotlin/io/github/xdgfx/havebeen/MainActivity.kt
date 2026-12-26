@@ -12,6 +12,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
+import java.io.File
+import java.io.InputStream
 
 /** Trips are stored against this origin, so changing it loses them. Nothing is ever fetched from it. */
 private const val HOME = "https://have-been.invalid/"
@@ -46,7 +48,7 @@ class MainActivity : Activity() {
 
     private inner class Page : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-            if (request.url.toString() == HOME) WebResourceResponse("text/html", "utf-8", assets.open("index.html"))
+            if (request.url.toString() == HOME) WebResourceResponse("text/html", "utf-8", page())
             else WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), "".byteInputStream())
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -56,6 +58,12 @@ class MainActivity : Activity() {
             }
             return true
         }
+    }
+
+    /** Debug builds prefer a page pushed over USB, so trying a new look needs no reinstall. */
+    private fun page(): InputStream {
+        val pushed = File(filesDir, "index.html")
+        return if (BuildConfig.DEBUG && pushed.exists()) pushed.inputStream() else assets.open("index.html")
     }
 
     private companion object {
