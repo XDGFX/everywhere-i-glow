@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><!-- PROTOTYPE. ?look=clay|paper|tiles -->
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@100;300&family=Poiret+One&family=Jost:wght@200;400&family=Figtree:wght@400&family=Karla:wght@400&display=block" rel="stylesheet">
+<style>body{margin:0;display:flex;gap:32px;padding:32px;background:#f4f4f6;width:max-content}
+.p{position:relative;width:412px;height:892px;border-radius:44px;overflow:hidden;color:var(--ink);font:400 16px var(--body)}.p img{width:100%;height:100%;display:block}
+h1{position:absolute;top:104px;left:0;right:0;margin:0;text-align:center;font:var(--cap);letter-spacing:.34em;text-indent:.34em;text-transform:uppercase}
+.s{position:absolute;top:176px;left:0;right:0;text-align:center}
+.plus{position:absolute;left:50%;bottom:52px;width:64px;height:64px;margin-left:-32px;border-radius:50%;border:1.5px solid var(--ink)}.plus:before,.plus:after{content:"";position:absolute;left:21px;top:30px;width:20px;height:1.5px;background:var(--ink)}.plus:after{transform:rotate(90deg)}
+.dots{position:absolute;bottom:80px;left:0;right:0;display:flex;gap:10px;justify-content:center}.dots i{width:6px;height:6px;border-radius:50%;background:var(--ink);opacity:.4}.dots .on{opacity:1}
+.soft,.deep{--ink:#fff6ee;--cap:100 50px "Josefin Sans";--body:Figtree}.paper{--ink:#1f4a70;--cap:400 46px "Poiret One";--body:Karla}.tiles{--ink:#ffe9b8;--cap:200 44px Jost;--body:Jost}</style>
+<body><script>const l=new URLSearchParams(location.search).get("look");document.body.className=l;document.body.innerHTML=`<div class=p><img src="out/pastel-${l}-globe.png"><div class=plus></div></div><div class=p><img src="out/pastel-${l}-island.png"><h1>Italy</h1><div class=s>53% lit</div><div class=dots>${"<i></i>".repeat(2)}<i class=on></i>${"<i></i>".repeat(4)}</div></div>`</script>
