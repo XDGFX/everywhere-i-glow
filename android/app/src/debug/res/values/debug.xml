@@ -1,5 +1,0 @@
-<!-- Tells the debug build from the real one on the home screen. -->
-<resources>
-    <string name="app_name">Have Been Debug</string>
-    <color name="night">#a3243b</color>
-</resources>

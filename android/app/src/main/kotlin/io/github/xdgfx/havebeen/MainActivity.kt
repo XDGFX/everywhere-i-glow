@@ -6,10 +6,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Insets
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
@@ -55,11 +53,12 @@ class MainActivity : Activity() {
 
         val frame = FrameLayout(this)
         frame.addView(web)
-        if (BuildConfig.DEBUG) frame.addView(ribbon(), ribbonPlace())
+        val version = if (BuildConfig.DEBUG) version().also(frame::addView) else null
         frame.setOnApplyWindowInsetsListener { v, insets ->
             // The page draws behind the system bars and is told how big they are. Only the keyboard shrinks it.
             val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
             v.setPadding(0, 0, 0, keyboard)
+            version?.translationY = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top.toFloat()
             WindowInsets.Builder(insets).setInsets(WindowInsets.Type.ime(), Insets.NONE).build()
         }
         setContentView(frame)
@@ -70,23 +69,16 @@ class MainActivity : Activity() {
         web.loadUrl(HOME)
     }
 
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-
-    /** Across the top corner of the debug build. Touches go through it to the page. */
-    private fun ribbon() = TextView(this).apply {
-        text = "DEBUG"
-        textSize = 12f
-        letterSpacing = 0.15f
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        setBackgroundColor(getColor(R.color.night))
+    /** Which debug build this is, faintly in the top corner. Touches go through it to the page. */
+    private fun version() = TextView(this).apply {
+        text = "${BuildConfig.VERSION_NAME} debug"
+        textSize = 10f
+        setTextColor(Color.argb(110, 253, 240, 234))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        rotation = 45f
-        translationX = dp(52).toFloat()
-        translationY = dp(52).toFloat()
+        val side = (14 * resources.displayMetrics.density).toInt()
+        setPadding(side, 0, side, 0)
+        layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
     }
-    private fun ribbonPlace() = FrameLayout.LayoutParams(dp(200), dp(24), Gravity.TOP or Gravity.END)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
