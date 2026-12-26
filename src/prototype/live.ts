@@ -3,5 +3,5 @@ import { LiveGlobe } from "./globe";
 import { h, onChange } from "./kit";
 const root = document.querySelector<HTMLElement>("#app")!, canvas = h("canvas", { className: "fill", role: "img", "aria-label": "Globe lit up where you've been" }), info = h("p", { style: "position:absolute;left:0;right:0;bottom:30px;text-align:center;font-size:12px;color:#fff6ee99;pointer-events:none" });
 root.append(canvas, info);
-try { const g = new LiveGlobe(canvas); info.textContent = `Ready in ${Math.round(g.startMs)} ms`; g.onFps = (t) => { info.textContent = t; }; onChange(() => g.relight()); (window as any).globe = g; g.fly({ lon: 6, lat: 24 }, 1200); }
+try { const g = new LiveGlobe(canvas); info.textContent = `Ready in ${Math.round(g.startMs)} ms`; g.onFps = (t) => { info.textContent = `${t} · ready in ${Math.round(g.startMs)} ms`; }; onChange(() => g.relight()); (window as any).globe = g; g.ball.look(40, 24); g.ball.spin = [0, 0.42, 0]; g.wake(); }
 catch (e) { info.style.fontSize = "16px"; info.textContent = String((e as Error).message); console.error(e); }
