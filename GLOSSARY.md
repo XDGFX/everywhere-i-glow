@@ -17,7 +17,7 @@ A stay where they never left the airport, or crossed without stopping. It glows,
 _Avoid_: Transit, layover (a layover spent in the city is a stay of a day or less)
 
 **Light**:
-What an area gives off because of the longest stay there. An area has at most one, and any remembered stay outshines one not remembered.
+What an area gives off because of the longest stay there. An area has at most one. It is remembered if any stay there is.
 _Avoid_: Marker, pin
 
 **Reach**:

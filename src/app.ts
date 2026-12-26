@@ -233,16 +233,18 @@ function edit(l: Light, exists: boolean) {
   $<HTMLButtonElement>("#remove").hidden = !exists;
   sheet.showModal();
 }
-const alreadyLit = (other: Light, l: Light) =>
-  `${other.name} already lights up ${l.name}${other.stay > l.stay ? ", from a longer stay" : ""}. Nothing changed.`;
+/** What to say when a light is added to an area that `other` already lit, leaving it lit by `now`. */
+const shared = (l: Light, other: Light, now: Light) =>
+  now.id === l.id ? `${l.name} now lights this area instead of ${other.name}.`
+    : `${other.name} already lights up ${l.name}${other.stay > l.stay ? ", from a longer stay" : ""}. ${other.faint && !now.faint ? "It now counts as remembered." : "Nothing changed."}`;
 $("#save").onclick = () => {
   const { faint: _f, when: _w, ...rest } = now, when = $<HTMLInputElement>("#when").value.trim();
   const next: Light = { ...rest, ...($<HTMLInputElement>("#faint").checked && { faint: true }), ...(when && { when }) };
   sheet.close();
   if (lights.some((l) => l.id === next.id)) { lights = lights.map((l) => (l.id === next.id ? next : l)); changed(); return; }
-  const { lights: all, other, kept } = add(lights, next);
+  const { lights: all, now: lit, other } = add(lights, next);
   lights = all;
-  if ((kept || changed()) && other) say(kept ? alreadyLit(other, next) : `${next.name} now lights this area instead of ${other.name}.`);
+  if (changed() && other) say(shared(next, other, lit));
 };
 $("#remove").onclick = () => { lights = lights.filter((l) => l.id !== now.id); sheet.close(); changed(); };
 $("#cancel").onclick = () => sheet.close();

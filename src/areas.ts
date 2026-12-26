@@ -17,19 +17,19 @@ export function nearest<T extends Spot>(from: Spot, all: Iterable<T>): T | undef
 /** A light sits on its area's best-known town, so two lights in one area are in exactly the same place. */
 export const sameArea = (a: Spot, b: Spot) => a.country === b.country && a.lat === b.lat && a.lon === b.lon;
 
-/** Any stay someone remembers beats one they don't; then the longer stay wins. Above 0, `a` is the brighter. */
-export const compare = (a: Light, b: Light) => Number(!a.faint) - Number(!b.faint) || a.stay - b.stay;
-
-/** Adds a light, keeping one per area. `other` is the light already there, if any; `kept` says the new one didn't replace it. */
-export function add(lights: Light[], light: Light): { lights: Light[]; other?: Light; kept: boolean } {
+/**
+ * Adds a light, keeping one per area. Where the area has one already (`other`), the longer stay and being remembered
+ * each win on their own, and the light keeps the town of the longer stay. `now` is the area's light afterwards.
+ */
+export function add(lights: Light[], light: Light): { lights: Light[]; now: Light; other?: Light } {
   const other = lights.find((l) => sameArea(l, light));
-  if (!other) return { lights: [...lights, light], kept: false };
-  return compare(light, other) > 0
-    ? { lights: lights.map((l) => (l === other ? light : l)), other, kept: false }
-    : { lights, other, kept: true };
+  if (!other) return { lights: [...lights, light], now: light };
+  const { faint, ...longer } = light.stay > other.stay ? light : other;
+  const now: Light = { ...longer, ...(light.faint && other.faint && { faint: true }) };
+  return { lights: lights.map((l) => (l === other ? now : l)), now, other };
 }
 
-/** Puts each light on its area, keeping the brightest where several share one. Repeated ids are made different. */
+/** Puts each light on its area, combining those that share one. Repeated ids are made different. */
 export function settle(lights: Light[], areas: Spot[]): Light[] {
   const ids = new Set<string>();
   return lights.reduce<Light[]>((all, l) => {

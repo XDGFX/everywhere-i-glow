@@ -3,11 +3,11 @@ import { km } from "./distance";
 
 /** Reach is how far the light carries in km; glow is how bright it is at the centre. */
 export const STAYS = [
-  { name: "Passed through", reach: 45, glow: 0.1 },
+  { name: "Passed through", reach: 45, glow: 0.25 },
   { name: "A day", reach: 120, glow: 0.45 },
   { name: "A few days", reach: 300, glow: 0.65 },
   { name: "A few weeks", reach: 600, glow: 0.8 },
-  { name: "Months", reach: 1000, glow: 0.9 },
+  { name: "Months", reach: 975, glow: 0.9 },
   { name: "Lived there", reach: 1500, glow: 1 },
 ] as const;
 
