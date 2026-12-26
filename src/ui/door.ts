@@ -4,10 +4,9 @@ import { closest, drawn, partsOf, rough } from "../outlines";
 import { countryName, findCountries, findTowns } from "../places";
 import { countries, type Country } from "../tally";
 import { lift } from "./country";
-import { h, icon } from "./dom";
+import { h } from "./dom";
 import { home } from "./home";
 import { enterPicks, nothing, row, searchField, small, townRow } from "./pieces";
-import { settings } from "./settings";
 import { backButton, body, globe, onBack, sheet, showing } from "./stage";
 
 const known = drawn.filter((c) => countryName.has(c));
@@ -65,7 +64,7 @@ export function door() {
     fill();
   });
   enterPicks(field, list);
-  sheet("door", h("div", { className: "find" }, backButton("Close"), field, icon("tune", "Settings", settings)), list);
+  sheet("door", h("div", { className: "find" }, backButton("Close"), field), list);
   nearest();
   globe.settle();
   void globe.slide(0.27);

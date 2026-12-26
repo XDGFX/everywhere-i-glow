@@ -1,8 +1,8 @@
 import { backup, canUndo, lights, places, readBackup, restore, trouble, undoRestore } from "../map";
 import { exportBackup } from "../trips";
-import { door } from "./door";
 import { h, toast } from "./dom";
 import { home } from "./home";
+import { stats } from "./stats";
 import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
 
 // Kept in the page, because Android answers a file input long after the button was pressed.
@@ -43,5 +43,5 @@ export function settings() {
   globe.roam();
   void globe.slide(above());
   globe.onRest = () => {};
-  onBack(door);
+  onBack(stats);
 }

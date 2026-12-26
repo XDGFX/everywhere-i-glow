@@ -3,9 +3,10 @@ import { lights } from "../map";
 import { official } from "../places";
 import { continents, countBeen, countries, landLit, percent } from "../tally";
 import { lift } from "./country";
-import { h } from "./dom";
+import { h, icon } from "./dom";
 import { home } from "./home";
 import { badge } from "./pieces";
+import { settings } from "./settings";
 import { above, backButton, globe, onBack, sheet } from "./stage";
 
 /** How much of the world, and a sticker for every country. */
@@ -13,7 +14,7 @@ export function stats() {
   const all = countries(lights), seen = lights.filter(makesBeen).sort((a, b) => b.lat - a.lat), parts = continents(lights);
   const fact = (n: string, what: string) => h("div", {}, h("b", {}, n), h("span", {}, what));
   const end = (what: string, name: string) => h("p", {}, h("span", { className: "soft" }, what), name);
-  sheet("stats", h("div", { className: "find" }, backButton("Close")),
+  sheet("stats", h("div", { className: "find" }, backButton("Close"), icon("tune", "Settings", settings)),
     h("div", { className: "facts" }, fact(String(countBeen(lights)), `of ${official.size} countries`), fact(String(parts.filter((c) => c.lit).length), `of ${parts.length} continents`), fact(percent(landLit(all)).replace("under ", "<"), "of land lit")),
     h("div", { className: "continents" }, ...parts.map((c) => {
       const share = c.all ? c.been / c.all : +c.lit, note = c.all ? `${c.been} of ${c.all}` : c.lit ? "Been" : "";
