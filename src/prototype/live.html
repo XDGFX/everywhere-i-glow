@@ -3,7 +3,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
 <title>Have Been prototype</title>
 <style>
@@ -15,7 +15,7 @@ body{background:#2b2262;color:var(--ink);font:400 16px/1.4 Figtree,system-ui,san
 button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 h1,h2,p{margin:0}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
-#app{position:fixed;inset:0;overflow:hidden}canvas{display:block;touch-action:none}
+#app{position:fixed;inset:0;overflow:hidden;touch-action:none}canvas{display:block;touch-action:none}
 .fill{position:absolute;top:0;left:0;width:100%;height:100%}
 .isle{position:absolute;left:0;width:100%;top:calc(var(--h)*.19);height:calc(var(--h)*.42)}.party{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sun{position:absolute;left:50%;top:calc(var(--h)*.4);pointer-events:none}.sun i{position:absolute;width:100vw;height:100vw;left:-50vw;top:-50vw;border-radius:50%;opacity:0}
@@ -24,7 +24,7 @@ h1,h2,p{margin:0}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
 .plus svg{width:44px;stroke-width:.55}.plus.over{color:#fdf0ea}.plus:active{transform:scale(.92)}.plus.away{transform:translateY(120px);opacity:0;pointer-events:none}
 /* Two sheets of paper, cut a little differently. */
 .sheet{position:absolute;left:0;right:0;bottom:0;padding-top:9px;background:var(--fold);clip-path:polygon(0 15px,38% 3px,71% 11px,100% 0,100% 100%,0 100%)}
-.body{max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;padding:26px 20px calc(var(--foot) + 8px);background:var(--paper);clip-path:polygon(0 4px,29% 13px,64% 2px,100% 12px,100% 100%,0 100%)}
+.body{touch-action:pan-y;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;padding:26px 20px calc(var(--foot) + 8px);background:var(--paper);clip-path:polygon(0 4px,29% 13px,64% 2px,100% 12px,100% 100%,0 100%)}
 .sheet[data-kind=land] .body,.sheet[data-kind=add] .body,.sheet[data-kind=pick] .body{max-height:calc(var(--h)*.41)}.sheet[data-kind=door] .body{height:58vh;max-height:none}.sheet[data-kind=settings] .body{max-height:76vh}
 .find{position:sticky;top:-26px;z-index:2;background:var(--paper);padding:4px 0}.sheet[data-kind=door] .body,.sheet[data-kind=add] .body{padding-top:22px}
 header{display:flex;align-items:center;gap:4px;margin:0 0 12px -14px}header h1{font-size:22px;line-height:1.2;font-weight:600}
