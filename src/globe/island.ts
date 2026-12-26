@@ -1,6 +1,6 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath, type GeoProjection } from "d3-geo";
 import { STAYS, makesBeen, type Light } from "../light";
-import { ashore, closest, inView, partsOf, pieceAt, polygon, type Ring } from "../outlines";
+import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
 import { Painter, grain, type Tex } from "./painter";
@@ -68,13 +68,12 @@ export class Island {
     this.redraw();
   }
 
-  /** Cuts a country out. Far-flung scraps are left behind unless something there is lit. Where there are only scraps, it is the one with the light that matters. */
-  show(code: string, matters?: Light) {
+  /** Cuts a country out. Far-flung scraps are left behind unless something there is lit. */
+  show(code: string) {
     this.code = code;
-    const parts = partsOf(closest(code)), lights = this.lights().filter((l) => l.country === code), on = (l: Light) => ashore(code, [l.lon, l.lat]);
-    const first = matters ?? lights.reduce<Light | undefined>((a, b) => (a && a.stay >= b.stay ? a : b), undefined), { kept, scattered } = inView(parts, 0.01, first && on(first));
+    const parts = partsOf(closest(code)), kept = inView(parts, 0.01);
     const near: any = { type: "MultiPolygon", coordinates: kept };
-    const lit = { type: "MultiPoint", coordinates: lights.map(on).filter((at) => !scattered || pieceAt(parts, at) === kept[0]) };
+    const lit = { type: "MultiPoint", coordinates: this.lights().filter((l) => l.country === code).map((l) => ashore(code, [l.lon, l.lat])) };
     this.middle = geoCentroid(near);
     const edge = (N * (1 - 1 / WIDE)) / 2, [lon, lat] = this.middle;
     this.projection = geoAzimuthalEqualArea().rotate([-lon, -lat]).clipAngle(100).precision(0.05)
@@ -131,7 +130,7 @@ export class Island {
     const across = x * c + y * s, back = -x * s + y * c;
     return [this.canvas.clientWidth / 2 + across * u, this.canvas.clientHeight / 2 - (this.bob + back * Math.cos(TILT) + TOP * Math.sin(TILT)) * u];
   }
-  /** Whether a place is in the picture. In a scattered country it may be on an atoll that isn't. */
+  /** Whether a place is in the picture. */
   has({ lon, lat }: { lon: number; lat: number }) {
     const [x, y] = this.flat(ashore(this.code, [lon, lat]));
     return Math.max(Math.abs(x), Math.abs(y)) < 1.1;

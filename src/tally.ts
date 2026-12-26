@@ -1,5 +1,5 @@
 import { STAYS, makesBeen, areaOf, litShare, type Light } from "./light";
-import { closest, rough, world } from "./outlines";
+import { measured, rough, world } from "./outlines";
 import { continentOf, countryName, official } from "./places";
 
 export const percent = (v: number) => (v <= 0 ? "0%" : v < 0.001 ? "under 0.1%" : `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%`);
@@ -7,7 +7,7 @@ export const stayName = (l: Light) => STAYS[l.stay].name + (l.faint ? ", not rem
 
 export type Country = { code: string; name: string; lights: Light[]; been: boolean; share: number; note: string };
 export function country(code: string, all: Light[]): Country {
-  const lights = all.filter((l) => l.country === code).sort((a, b) => b.stay - a.stay), been = lights.some(makesBeen), shape = rough().get(code) ?? closest(code);
+  const lights = all.filter((l) => l.country === code).sort((a, b) => b.stay - a.stay), been = lights.some(makesBeen), shape = measured(code);
   const share = shape ? litShare(shape, lights) : 0;
   const note = been ? `${percent(share)} lit` : !lights.length ? "Not been yet" : lights.every((l) => l.faint) ? "Not remembered" : "Passed through";
   return { code, name: countryName.get(code)!, lights, been, share, note };

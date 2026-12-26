@@ -2,11 +2,13 @@
 // Run by hand: bun scripts/small.ts
 import { geoArea } from "d3-geo";
 import type { Ring } from "../src/outlines";
-import { atolls, size } from "./atolls";
+import { atolls, enlarge, size } from "./atolls";
 
 const PLACES = ("ABW AIA AND ASM BLM BRB COM GGY GIB GRD KNA LCA LIE MCO MLT MNP MSR NIU NRU PCN SGP SHN SMR STP TCA VAT VCT VGB WLF").split(" ");
 /** Countries of scattered atolls. */
 const ATOLLS = "COK FSM KIR MDV MHL PYF TKL TUV".split(" ");
+/** Countries whose islands are too far apart to make out together at their true size. */
+const SCATTERED = [...ATOLLS, "MNP", "SHN", "WLF"];
 /** Corners and scraps smaller than these shares of the biggest piece are dropped, to match how bigger countries are cut. */
 const CORNER = 0.0006, SCRAP = 0.01;
 
@@ -33,7 +35,8 @@ async function outline(code: string) {
   // Their simplified outlines are too rough for all but the longest coasts.
   const { features } = await (await fetch(+about.meanVertices < 12000 ? about.gjDownloadURL : about.simplifiedGeometryGeoJSON)).json();
   const islets: Ring[] = features.flatMap(({ geometry: g }: any) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((rings: Ring[]) => rings[0]));
-  const outers = ATOLLS.includes(code) ? atolls(islets) : islets;
+  const islands = ATOLLS.includes(code) ? atolls(islets) : islets.filter((r) => size(r) > Math.max(...islets.map(size)) * SCRAP);
+  const outers = SCATTERED.includes(code) ? enlarge(islands) : islands;
   const most = Math.max(...outers.map(size));
   const parts = outers.filter((r) => size(r) > most * SCRAP).sort((a, b) => size(b) - size(a)).map((r) => {
     const cut = simplify(r, most * CORNER);

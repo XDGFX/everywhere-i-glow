@@ -43,7 +43,8 @@ export function pick(light: Light, from: () => void) {
   const input = h("input", { type: "range", min: "0", max: String(last), step: "0.01", value: String(at), "aria-label": "How long?" });
   const dial = h("div", {}, input, ...STAYS.map((_, i) => h("i", { style: `left:${along(i)}` })));
   setDraft(l);
-  if (!island.has(l)) island.show(code, l);
+  // Somewhere far-flung, like Easter Island, is only in the picture once it is chosen.
+  if (!island.has(l)) island.show(code);
   const paint = () => {
     l.stay = Math.round(at);
     setDraft(l);

@@ -127,7 +127,7 @@ export function label() {
   names.replaceChildren();
   if (hurry) return;
   const taken: { left: number; top: number; right: number; bottom: number }[] = [];
-  const all = draft ? [draft] : lights.filter((l) => l.country === open && island.has(l)).sort((a, b) => b.stay - a.stay).slice(0, 5);
+  const all = draft ? [draft] : lights.filter((l) => l.country === open).sort((a, b) => b.stay - a.stay).slice(0, 5);
   for (const l of all) {
     const [x, y] = island.place(l), name = h("span", {}, l.name);
     names.append(name);

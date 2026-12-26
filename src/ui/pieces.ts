@@ -1,7 +1,7 @@
 import { geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
 import type { Light } from "../light";
 import { saved } from "../map";
-import { closest, coast, inView, partsOf } from "../outlines";
+import { closest, inView, partsOf, sketch } from "../outlines";
 import { countryName, type Town } from "../places";
 import { stayName } from "../tally";
 import { drawing, h } from "./dom";
@@ -27,10 +27,10 @@ export const enterPicks = (field: HTMLInputElement, list: HTMLElement) => {
 
 /** A country's outline as a path in a square, without its far-flung scraps. The square starts `back` before the origin. */
 function outline(shape: any, size: number, back = 0) {
-  const main: any = { type: "MultiPolygon", coordinates: inView(partsOf(shape), 0.06).kept }, [lon, lat] = geoCentroid(main), near = 2 - back, far = size - 2 - back;
+  const main: any = { type: "MultiPolygon", coordinates: inView(partsOf(shape), 0.06) }, [lon, lat] = geoCentroid(main), near = 2 - back, far = size - 2 - back;
   return geoPath(geoAzimuthalEqualArea().rotate([-lon, -lat]).fitExtent([[near, near], [far, far]], main))(main) ?? "";
 }
-export const small = (code: string) => drawing(outline(coast.get(code) ?? closest(code), 34), "0 0 34 34", "shape");
+export const small = (code: string) => drawing(outline(sketch(code), 34), "0 0 34 34", "shape");
 export function badge(code: string) {
   const b = document.createElement("template");
   b.innerHTML = sticker(code, countryName.get(code)!, outline(closest(code), 60, 30));

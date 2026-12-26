@@ -41,41 +41,30 @@ export const rough = later(() => byCode(made.rough));
 /** As cut on the globe. */
 export const coast = byCode(made.coast);
 /** For a country on its own. */
-const close = later(() => {
-  const all = byCode(made.close);
-  for (const [id, coordinates] of Object.entries(made.small)) all.set(id, { type: "Feature", id, geometry: { type: "MultiPolygon", coordinates } });
-  return all;
-});
+const close = later(() => byCode(made.close));
+const redrawn = new Map(Object.entries(made.small).map(([id, coordinates]) => [id, { type: "Feature", id, geometry: { type: "MultiPolygon", coordinates } } as any]));
+/** Quick to draw, but with all the islands of a small country. */
+export const sketch = (code: string) => redrawn.get(code) ?? coast.get(code) ?? rough().get(code);
+/** For working out how much of a country is lit. */
+export const measured = (code: string) => redrawn.get(code) ?? rough().get(code) ?? coast.get(code);
 /** The finest outline there is. */
-export const closest = (code: string) => close().get(code) ?? coast.get(code) ?? rough().get(code);
+export const closest = (code: string) => redrawn.get(code) ?? close().get(code) ?? coast.get(code) ?? rough().get(code);
 const size = (r: Ring[]) => {
   const a = geoArea(polygon(r));
   return Math.min(a, 4 * Math.PI - a);
 };
-/** How far pieces reach from their middle, in radians. */
-const reach = (parts: Ring[][]) => {
-  const all = parts.map((r) => r[0]).flat(), middle = geoCentroid({ type: "MultiPoint", coordinates: all } as any);
-  return all.reduce((far, c) => Math.max(far, geoDistance(c, middle)), 0);
-};
 const offshore = (r: Ring[], at: [number, number]) => (geoContains(polygon(r), at) ? 0 : r[0].reduce((d, c) => Math.min(d, geoDistance(c, at)), Infinity));
 /** The piece of a country that a place is on, or nearest to. */
-export const pieceAt = (parts: Ring[][], at: [number, number]) => parts.map((r) => ({ r, d: offshore(r, at) })).reduce((a, b) => (b.d < a.d ? b : a)).r;
-/**
- * The pieces of a country to show together: all but its far-flung scraps. Where they are too scattered to make out, only
- * one is shown, which is the one with the place that matters most or else the biggest.
- */
-export function inView(parts: Ring[][], scrap: number, matters?: [number, number]): { kept: Ring[][]; scattered: boolean } {
+const pieceAt = (parts: Ring[][], at: [number, number]) => parts.map((r) => ({ r, d: offshore(r, at) })).reduce((a, b) => (b.d < a.d ? b : a)).r;
+/** The pieces of a country to show together: all but its far-flung scraps. */
+export function inView(parts: Ring[][], scrap: number): Ring[][] {
   const sizes = parts.map(size), most = Math.max(...sizes), main = parts[sizes.indexOf(most)], centre = geoCentroid(polygon(main));
-  const near = parts.filter((r, i) => r === main || (sizes[i] > most * scrap && geoDistance(r[0][0], centre) < 1.05));
-  const scattered = reach([main]) < reach(near) * SCATTERED;
-  return { scattered, kept: scattered ? [matters ? pieceAt(parts, matters) : main] : near };
+  return parts.filter((r, i) => r === main || (sizes[i] > most * scrap && geoDistance(r[0][0], centre) < 1.05));
 }
-/** A country is too scattered to show whole when its biggest piece reaches less than this share of the way across it. */
-const SCATTERED = 0.15;
 const spots = new Map<string, [number, number]>();
 /** Where to show a town on its country's finest outline. Towns are only placed to a km or so, which can be out at sea on a tiny island. */
 export function ashore(code: string, at: [number, number]): [number, number] {
-  if (!(code in made.small)) return at;
+  if (!redrawn.has(code)) return at;
   const key = `${code},${at}`, known = spots.get(key);
   if (known) return known;
   const piece = pieceAt(partsOf(closest(code)), at);
