@@ -31,7 +31,7 @@ const blur = H + `uniform sampler2D src; uniform vec2 dir; uniform float km; uni
 void main(){ float c=max(cos((uv.y-.5)*PI),.04); vec2 s=dir.x>0.?vec2(km/40030./c,0.):vec2(0.,km/20015.); float t=0.,w=0.;
   for(int i=-10;i<=10;i++){ float x=float(i)*.27, g=exp(-x*x*.5); t+=g*texture(src,uv+s*x).r; w+=g; } t/=w; o=vec4(cut>0.?step(cut,t):t,0,0,1); }`;
 // One simple shape: a slab, and a single terrace that follows the same outline further in.
-const build = H + `uniform sampler2D shore,inland,line; uniform float wide; out vec4 o; void main(){ float c=smoothstep(.5-wide,.5+wide,texture(shore,uv).r); o=vec4(c+.7*c*smoothstep(.855,.925,texture(inland,uv).r)-.34*c*smoothstep(.12,.6,texture(line,uv).r),0,0,1); }`;
+const build = H + `uniform sampler2D shore,inland,line; uniform float wide; out vec4 o; void main(){ float c=smoothstep(.5-wide,.5+wide,texture(shore,uv).r); o=vec4(c+.7*c*smoothstep(.855,.925,texture(inland,uv).r)-.11*c*smoothstep(.15,.65,texture(line,uv).r),0,0,1); }`;
 const ambient = H + TERRAIN + `uniform sampler2D line; out vec4 o; void main(){ vec3 w=toDir(uv),e,n; frame(w,e,n); float h0=level(uv)*STEP, a=0.;
   for(int i=0;i<14;i++){ float t=float(i)*PI/7.; vec3 d=cos(t)*e+sin(t)*n; float m=0.; for(int j=1;j<=8;j++){ float x=.0022*pow(1.55,float(j-1)); m=max(m,(level(toUv(normalize(w+d*x)))*STEP-h0-x*x*.5)/x); } a+=m/sqrt(1.+m*m); }
   o=vec4(1.-.85*a/14.,smoothstep(.12,.6,texture(line,uv).r),0,1); }`;
@@ -63,23 +63,24 @@ vec3 shade(vec2 f){ float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),
     for(int i=1;i<=N;i++){ z=mix(zt,zb,float(i)/float(N)); vec3 v=vec3(p,z); float R=length(v); w=turn*(v/R); if(R-1.<=level(toUv(w))*STEP+1e-5){ hit=true; break; } last=z; }
     if(hit||q<1.){ float a=last,b=z; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec3 v=vec3(p,m); float R=length(v); vec2 k=toUv(turn*(v/R)); if(R-1.<=(i<3?level(k):fine(k))*STEP) b=m; else a=m; }
       vec3 v=vec3(p,b); w=turn*normalize(v); vec2 u=toUv(w); float l=fine(u); vec3 n=l>.004&&!flat_(u)?normalAt(w,max(.0005,.7/rad)):w; vec3 vn=n*turn, vw=w*turn;
-      float been=textureLod(area,u,0.).r, faint=textureLod(area,u,0.).g, near_=textureLod(area,u,4.).r, warm=textureLod(area,u,0.).b, a0=textureLod(ao,u,0.).r, is=smoothstep(.03,.2,l);
+      float been=textureLod(area,u,0.).r, faint=textureLod(area,u,0.).g, warm=textureLod(area,u,0.).b, a0=textureLod(ao,u,0.).r, is=smoothstep(.03,.2,l);
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
       vec3 SUN=normalize(vec3(-.62,.54,.56)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L), run=min(-bb+sqrt(max(bb*bb-dot(g0,g0)+R1_*R1_,0.)),.2);
       if(cosw>0.&&sun>0.&&run>.001) for(int i=1;i<=18;i++){ float x=run*(float(i)-.5)/18.; vec3 s=g0+L*x; float R=length(s); sun=min(sun,smoothstep(-.0012,.0008,R-1.-level(toUv(s/R))*STEP)); if(sun<=0.) break; }
-      float key=max(cosw,0.)*sun; float own=smoothstep(.35,.65,textureLod(mine,u,0.).r)*is, wash=textureLod(area,u,0.).a*(1.-is); been*=is*mix(.07,1.,own); faint*=is*(1.-been);
-      vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(1.05,1.6,l)); clay=mix(clay,C(0xf3bfc4),own*(1.-been)*.8); vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
-      base*=1.-.3*textureLod(ao,u,0.).g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xffb48c)*1.5,wash*.85); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0xc46a86)*.6,max(been,own*.4));
+      float key=max(cosw,0.)*sun; float own=smoothstep(.35,.65,textureLod(mine,u,0.).r)*is; been*=is; faint*=is*(1.-been);
+      vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(1.05,1.6,l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
+      base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*textureLod(ao,u,0.).g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
       col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
-      col+=base*C(0xff9a55)*(near_*.35*(1.-been)*(1.-is*mix(.93,.4,own))); } }
+      // Light under the water: brightest at the shore of somewhere been, sinking away into blue. The land's shadow still falls on it.
+      if(is<1.){ float g=smoothAt(area,u,2.5).r*.15+smoothAt(area,u,4.).r*.45+smoothAt(area,u,5.6).r*1.05; g=1.-exp(-1.9*g); col+=(1.-is)*g*mix(C(0x2c56c8),C(0x74e4dc),g)*.8*(.4+.6*sun); } } }
   if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); }
   return col; }
 void main(){ vec2 f=gl_FragCoord.xy; vec3 c=still==1?(shade(f+vec2(-.375,-.125))+shade(f+vec2(.125,-.375))+shade(f+vec2(.375,.125))+shade(f+vec2(-.125,.375)))/4.:shade(f); o=vec4(c,1); }`;
 // Where someone has been, at its full reach: red for remembered, green for not, blue for the warmth round the lamp.
-const area = H + TERRAIN + `uniform vec3 pos; uniform float reach; uniform int faint; out vec4 o;
+const area = H + TERRAIN + `uniform sampler2D mine; uniform vec3 pos; uniform float reach; uniform int faint; out vec4 o;
 float wave(vec3 p){ return (sin(p.x*1.7+p.y*2.3)+sin(p.y*1.9-p.z*2.7+1.3)+sin(p.z*2.1+p.x*2.9+4.1))/3.; }
 void main(){ vec3 w=toDir(uv); float d=acos(clamp(dot(w,pos),-1.,1.)), x=d/reach; if(x>=1.09) discard; x/=1.+.075*wave(w*14.)+.035*wave(w*37.); // a hand-cut edge, not a compass one
-  float in_=smoothstep(1.,.975,x)*smoothstep(.25,.6,textureLod(high,uv,1.).r), sea=smoothstep(0.,1.,1.-x*x)*(1.-smoothstep(.09,.2,d)), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*in_; o=faint==1?vec4(0,in_,0,0):vec4(in_,0,lamp,sea); }`;
+  float in_=smoothstep(1.,.975,x)*smoothstep(.25,.6,textureLod(high,uv,1.).r), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*in_; o=faint==1?vec4(0,in_,0,0):vec4(in_*mix(.07,1.,smoothstep(.35,.65,texture(mine,uv).r)),0,lamp,0); }`;
 // Stars are fixed in space. We look past the globe at the far side of the sky, so turning the globe carries us past them.
 const starV = `#version 300 es
 in vec2 a; layout(location=3) in vec4 star; uniform mat3 turn; uniform vec2 px,mid; uniform float rad; out vec2 u; out float c;
@@ -192,7 +193,7 @@ export class LiveGlobe {
     start(this.area); gl.blendEquation(gl.MAX);
     for (const l of shown()) {
       const reach = Math.max(STAYS[l.stay].reach * S.spread, 60) / 6371, u = this.use("area", area, lampV);
-      this.land(u); u.f("pos", ...dirOf(l)); u.f("reach", reach); u.i("faint", l.faint ? 1 : 0);
+      this.land(u); u.f("pos", ...dirOf(l)); u.f("reach", reach); u.i("faint", l.faint ? 1 : 0); u.tex("mine", this.mine);
       each(l, reach * 1.09, (k, x, y) => { u.f("box", x, y); u.f("at", l.lon / 360 + 0.5, l.lat / 180 + 0.5, k); this.full(); });
     }
     gl.blendEquation(gl.FUNC_ADD);
