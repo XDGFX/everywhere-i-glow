@@ -13,9 +13,10 @@ export class Ball {
   zoom = 1; private want = 1; private vz = 0;
   private held: { spot: V3; x: number; y: number } | null = null;
   calm = false;
-  look(lon: number, lat: number, zoom = this.zoom) {
+  look(lon: number, lat: number, zoom = this.zoom, roll = 0) {
     const o = lon * RAD, l = lat * RAD;
     this.m = [[-Math.sin(o), Math.cos(o), 0], [-Math.sin(l) * Math.cos(o), -Math.sin(l) * Math.sin(o), Math.cos(l)], [Math.cos(l) * Math.cos(o), Math.cos(l) * Math.sin(o), Math.sin(l)]];
+    if (roll) this.turn(this.m[2].map((v) => v * roll) as V3);
     this.spin = [0, 0, 0]; this.zoom = this.want = zoom; this.vz = 0;
   }
   /** 0 with the whole globe showing, 1 fully zoomed in. */
@@ -25,6 +26,11 @@ export class Ball {
     x /= this.zoom; y /= this.zoom; const r = Math.hypot(x, y), z = r < EDGE ? Math.sqrt(1 - r * r) : (Math.sqrt(1 - EDGE * EDGE) * EDGE) / r, l = Math.hypot(r, z);
     return [x / l, y / l, z / l];
   }
+  get grabbed() { return !!this.held; }
+  /** What we are looking at, and how far north is off the vertical. */
+  pose() { const c = this.m[2], lat = Math.asin(clamp(c[2], -1, 1)) / RAD, lon = Math.atan2(c[1], c[0]) / RAD, o = lon * RAD, e: V3 = [-Math.sin(o), Math.cos(o), 0]; return { lon, lat, roll: Math.atan2(dot(cross(e, this.m[0]), c), dot(e, this.m[0])) }; }
+  /** The direction under a point on the globe, or nothing if it misses. */
+  at(x: number, y: number): V3 | null { return Math.hypot(x, y) / this.zoom < 1 ? this.toEarth(this.under(x, y)) : null; }
   toEarth(v: V3): V3 { return [0, 1, 2].map((i) => this.m[0][i] * v[0] + this.m[1][i] * v[1] + this.m[2][i] * v[2]) as V3; }
   toScreen(w: V3): V3 { return [dot(this.m[0], w), dot(this.m[1], w), dot(this.m[2], w)]; }
   hold(x: number, y: number) { this.held = { spot: this.toEarth(this.under(x, y)), x, y }; }
@@ -68,14 +74,14 @@ export class Ball {
 }
 
 /** Fingers and mouse to a ball. `place` gives a pointer's position in whole-globe radii from the middle, up positive. */
-export function handle(el: HTMLElement, ball: Ball, place: (x: number, y: number) => [number, number], wake: () => void) {
-  const on = new Map<number, [number, number]>(); let gap = 0;
+export function handle(el: HTMLElement, ball: Ball, place: (x: number, y: number) => [number, number], wake: () => void, tap: (at: [number, number]) => void = () => {}) {
+  const on = new Map<number, [number, number]>(); let gap = 0, first: { x: number; y: number; t: number } | null = null;
   const mid = () => { const p = [...on.values()].slice(0, 2); return place(p.reduce((a, b) => a + b[0], 0) / p.length, p.reduce((a, b) => a + b[1], 0) / p.length); };
   const width = () => { const [a, b] = [...on.values()]; return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; };
   const again = () => { gap = width(); if (on.size) ball.hold(...mid()); else ball.release(); wake(); };
   el.style.touchAction = "none";
-  el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); on.set(e.pointerId, [e.clientX, e.clientY]); again(); });
+  el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); on.set(e.pointerId, [e.clientX, e.clientY]); first = on.size === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; again(); });
   el.addEventListener("pointermove", (e) => { if (!on.has(e.pointerId)) return; on.set(e.pointerId, [e.clientX, e.clientY]); const w = width(); if (gap > 0 && w > 0) ball.pinch(w / gap); gap = w; ball.drag(...mid()); wake(); });
-  for (const t of ["pointerup", "pointercancel"] as const) el.addEventListener(t, (e) => { if (on.delete(e.pointerId)) again(); });
+  for (const t of ["pointerup", "pointercancel"] as const) el.addEventListener(t, (e) => { if (!on.delete(e.pointerId)) return; again(); if (t === "pointerup" && first && e.timeStamp - first.t < 350 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 9) tap(place(e.clientX, e.clientY)); first = null; });
   el.addEventListener("wheel", (e) => { e.preventDefault(); ball.pinch(Math.exp(-e.deltaY * 0.002)); wake(); }, { passive: false });
 }

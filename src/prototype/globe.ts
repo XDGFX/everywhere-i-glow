@@ -1,9 +1,9 @@
 // PROTOTYPE, throwaway. The clay globe, live: slow light is worked out once into maps, then each frame just reads them.
-import { geoCircle, geoEquirectangular, geoPath } from "d3-geo";
+import { geoCircle, geoContains, geoEquirectangular, geoPath } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { Ball, handle } from "./ball";
 import { LAYERS } from "./uplands";
-import { S, STAYS, shown, type Light } from "./kit";
+import { S, STAYS, km as apart, shown, type Light } from "./kit";
 
 declare const __COAST__: any;
 const COAST = __COAST__;
@@ -12,9 +12,9 @@ declare const __DOTS__: [string, number, number, 0 | 1][];
 type Rings = [number, number][][];
 declare const __STEPS__: Rings[];
 const DOTS = __DOTS__, disc = ([, lon, lat, inside]: (typeof DOTS)[number]) => geoCircle().center([lon, lat]).radius((inside ? 27 : 22) / 111.2)(), all = (...geometries: any[]) => ({ type: "GeometryCollection", geometries });
-const V = `#version 300 es
+export const V = `#version 300 es
 in vec2 a; out vec2 uv; void main(){ uv=a*.5+.5; gl_Position=vec4(a,0,1); }`;
-const H = `#version 300 es
+export const H = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D; in vec2 uv; const float PI=3.14159265;
 `;
 const TERRAIN = `
@@ -65,28 +65,18 @@ vec3 tint(vec3 r){ vec4 w=vec4(max(r.r-r.g,0.)*1.5,max(r.g-r.b,0.)*1.7,max(r.b-r
 float al(vec3 r){ return clamp(max(r.r,max(r.g,r.b))*1.25,0.,1.)*.92; }
 void main(){ float q=mix(R0,R1,uv.y),b=max(q,1.),m=0.; for(int i=0;i<40;i++) m=max(m,al(textureLod(src,vec2(uv.x,(b+.16*float(i)/40.-R0)/(R1-R0)),0.).rgb)); vec3 r=texture(src,uv).rgb;
   float a=q<1.?max(m*exp(-(1.-q)/.05)*.75,al(r)):m; vec3 c=tint(r); if(q<1.002) c=mix(c,tint(textureLod(src,vec2(uv.x,(1.004-R0)/(R1-R0)),0.).rgb)*.6+C(255.,138.,124.)*.4,clamp((1.002-q)/.002,0.,1.)); o=vec4(c,a); }`;
-const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*x:.04; c-=f; float p=max(c.r,max(c.g,c.b)); if(p>=.76){ float n=1.-.0576/(p-.52); c*=n/p; c=mix(vec3(n),c,1./(.15*(p-n)+1.)); } c=max(c,0.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }`;
-const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,tall;
+export const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*x:.04; c-=f; float p=max(c.r,max(c.g,c.b)); if(p>=.76){ float n=1.-.0576/(p-.52); c*=n/p; c=mix(vec3(n),c,1./(.15*(p-n)+1.)); } c=max(c,0.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }`;
+const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,tall; uniform vec4 flood; uniform vec3 dawn;
  uniform vec2 px,mid; uniform float rad; uniform mat3 turn; uniform int still; out vec4 o;
 vec3 C(int h){ vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.; return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
-// The slope of smooth noise: the way a small patch of sea leans.
-float hash3(vec3 p){ p=fract(p*vec3(.1031,.1130,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
-vec3 lean(vec3 x){ vec3 i=floor(x), f=x-i, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*f*(f*(f-2.)+1.);
-  float a=hash3(i),b=hash3(i+vec3(1,0,0)),c=hash3(i+vec3(0,1,0)),d=hash3(i+vec3(1,1,0)),e=hash3(i+vec3(0,0,1)),g=hash3(i+vec3(1,0,1)),h=hash3(i+vec3(0,1,1)),k=hash3(i+vec3(1,1,1));
-  return du*vec3(mix(mix(b-a,d-c,u.y),mix(g-e,k-h,u.y),u.z), mix(mix(c-a,d-b,u.x),mix(h-e,k-g,u.x),u.z), mix(mix(e-a,g-b,u.x),mix(h-c,k-d,u.x),u.y)); }
-vec3 waves(vec3 w,float size){ vec3 q=w*size*vec3(.3,.3,1.); q.z+=.5*sin(q.x*1.3+q.y*1.7); return lean(q+7.)+.6*lean(q*vec3(1.9,1.9,2.1)+31.); }
-// Sun glitter: each small wave that happens to lean the right way flashes. Waves are long and thin and fixed to the globe,
-// and the sun's reflection has one place on it, so coming closer only magnifies them.
-float glitter(vec3 w,vec2 s){ vec2 off=s-normalize(vec2(-.62,.54))*.47; float far=dot(off,off); if(far>.3) return 0.;
-  vec3 g=(waves(w,64.)*.76+waves(w,128.)*.24)/.8; float miss=length((g*turn).xy*.25-off), soft=.03*clamp(px.x/rad/2.57,.15,1.); // edges stay sharp up close
-  return .55*smoothstep(.055+soft,.055-soft,miss)*exp(-far*9.)*smoothstep(.3,.15,far)+.05*exp(-far*16.); }
+float glint;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // A quarter-size pass goes first and notes each point's shadow and height. Where its neighbours all agree the answer is
 // reused; only pixels near an edge, of land or of shadow, are worked out in full.
 uniform sampler2D scout; uniform int scouted; vec2 found,span;
 vec2 ask(vec2 f){ vec2 d=.85/vec2(textureSize(scout,0)), t=f/px; vec2 a=textureLod(scout,t+d,0.).rg, b=textureLod(scout,t-d,0.).rg, c=textureLod(scout,t+vec2(d.x,-d.y),0.).rg, e=textureLod(scout,t+vec2(-d.x,d.y),0.).rg;
   vec2 lo=min(min(a,b),min(c,e)), hi=max(max(a,b),max(c,e)); span=vec2(lo.y,hi.y); return vec2(lo.x>.999?1.:hi.x<.001?0.:.5, hi.y-lo.y<4e-4?(hi.y+lo.y)*.5:-9.); }
-vec3 shade(vec2 f){ found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
+vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
   vec2 p=(f-mid)/rad; float q=length(p); const float O=1.+TALL*STEP;
   if(q<O){ float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):-zt; // past the edge, look on over the horizon, so land rises smoothly instead of popping up
     float z=zt,last=zt; bool hit=false; vec3 w; vec2 told=scouted==1?ask(f):vec2(.5,-9.); bool easy=told.y>-1.&&1.+told.y>q; int N=q<.95?int(mix(8.,24.,smoothstep(.45,.95,q))):140; // looking straight down needs few steps
@@ -122,29 +112,32 @@ vec3 shade(vec2 f){ found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t
 #ifdef SCOUT
       return vec3(0);
 #endif
-      float key=max(cosw,0.)*sun; float own=is>0.?edged(mine,u,.3,.6)*is:0.; been*=is*mix(.07,1.,own); faint*=is*(1.-been);
+      float key=max(cosw,0.)*sun; float own=0., allowed=0.; if(is>0.){ vec2 m=textureLod(mine,u,0.).rg; if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99) m=smoothTex(mine,u).rg; float new_=smoothstep(.3,.6,m.y);
+        own=max(smoothstep(.3,.6,m.x),new_*smoothstep(0.,-.004,acos(clamp(dot(w,flood.xyz),-1.,1.))-flood.w))*is; allowed=max(smoothstep(.06,.15,m.x),new_); }
+      float woken=dawn.z>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.z); own*=woken; been*=woken*is*allowed; faint*=woken*is*(1.-been);
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); // Each shelf is paler than the one below. The ones by lit land turn teal, with a clean edge at any zoom.
-      float nr=is<1.?textureLod(near_,u,0.).r:0., aa=max(9./rad,.0004), rise=clamp(l/DEEP,0.,1.); if(abs(nr-.08)<.05) nr=smoothTex(near_,u).r; vec3 bed=mix(C(0x453a80),C(0xa79be0),rise*rise*.6+rise*.4); bed=mix(bed,C(0x7fb8bd),smoothstep(.08-aa,.08+aa,nr)*smoothstep(.72,.9,rise)*.85+smoothstep(.08-aa,.08+aa,nr)*smoothstep(.4,.55,rise)*(1.-smoothstep(.72,.9,rise))*.4); base=mix(bed,base,is);
+      float nr=is<1.?textureLod(near_,u,0.).r*woken:0., aa=max(9./rad,.0004), rise=clamp(l/DEEP,0.,1.); if(abs(nr-.08)<.05) nr=smoothTex(near_,u).r*woken; vec3 bed=mix(C(0x453a80),C(0xa79be0),rise*rise*.6+rise*.4); bed=mix(bed,C(0x7fb8bd),smoothstep(.08-aa,.08+aa,nr)*smoothstep(.72,.9,rise)*.85+smoothstep(.08-aa,.08+aa,nr)*smoothstep(.4,.55,rise)*(1.-smoothstep(.72,.9,rise))*.4); base=mix(bed,base,is);
       base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
       col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
       // The sea is a clear sheet over the shelves: deeper is hazier, and the sun catches its surface.
       if(under>0.&&l<DEEP+.5){ vec3 vt=top_*turn; float day=max(dot(top_,L),0.)*sun, rim=pow(1.-clamp(vt.z,0.,1.),3.);
         float haze=1.-exp(-under*2.); vec3 body=C(0x8078c0); col=mix(col,body*(C(0xb4aee2)*day+shade_*.5),haze);
-        col+=C(0xffeadc)*sun*glitter(top_,vt.xy); col+=C(0xc58ac0)*rim*.12; }
+        glint=sun; col+=C(0xc58ac0)*rim*.12; }
       } }
-  q/=1.+WATER*STEP; if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); }
+  q/=1.+WATER*STEP; if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); glint*=1.-a.a; }
   return col; }
 #ifdef SCOUT
 void main(){ shade(gl_FragCoord.xy); o=vec4(found,0,1); }
 #else
-void main(){ vec2 f=gl_FragCoord.xy; vec3 c=still==1?(shade(f+vec2(-.375,-.125))+shade(f+vec2(.125,-.375))+shade(f+vec2(.375,.125))+shade(f+vec2(-.125,.375)))/4.:shade(f); o=vec4(c,1); }
+// How much sun reaches the sea here is kept beside the colour, for the glitter to be laid on afterwards.
+void main(){ vec2 f=gl_FragCoord.xy; vec3 c=vec3(0); float g=0.; if(still==1){ for(int i=0;i<4;i++){ c+=shade(f+(i==0?vec2(-.375,-.125):i==1?vec2(.125,-.375):i==2?vec2(.375,.125):vec2(-.125,.375)))*.25; g+=glint*.25; } } else { c=shade(f); g=glint; } o=vec4(c,g); }
 #endif`;
 // Where someone has been, at its full reach: red for remembered, green for not, blue for the warmth round the lamp.
 const area = H + TERRAIN + `uniform sampler2D mine; uniform vec3 pos; uniform float reach; uniform int faint; out vec4 o;
 float wave(vec3 p){ return (sin(p.x*1.7+p.y*2.3)+sin(p.y*1.9-p.z*2.7+1.3)+sin(p.z*2.1+p.x*2.9+4.1))/3.; }
 void main(){ vec3 w=toDir(uv); float d=acos(clamp(dot(w,pos),-1.,1.)), x=d/reach; if(x>=1.15) discard; x/=1.+.075*wave(w*14.)+.035*wave(w*37.); // a hand-cut edge, not a compass one
-  float all=smoothstep(1.,.975,x), in_=all*smoothstep(.5,.8,textureLod(high,uv,1.).r), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*all, ramp=clamp((1.2-x)/.4,0.,1.); // a slope, so the edge can be cut cleanly at any zoom
-  o=faint==1?vec4(0,ramp,0,0):vec4(in_*mix(.07,1.,smoothstep(.35,.65,texture(mine,uv).r)),0,lamp,ramp); }`;
+  float all=smoothstep(1.,.975,x), in_=all*smoothstep(.5,.8,textureLod(high,uv,1.).r), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*all, ramp=clamp((1.2-x)/.4,0.,1.); vec2 m=smoothstep(.06,.15,texture(mine,uv).rg); // a slope, so the edge can be cut cleanly at any zoom
+  o=faint==1?vec4(0,ramp,0,0):vec4(in_*max(m.r,m.g),0,lamp,ramp); }`;
 // Stars are fixed in space. We look past the globe at the far side of the sky, so turning the globe carries us past them.
 const starV = `#version 300 es
 in vec2 a; layout(location=3) in vec4 star; uniform mat3 turn; uniform vec2 px,mid; uniform float rad; out vec2 u; out float c;
@@ -159,11 +152,27 @@ precision highp float; in vec2 u; uniform vec3 rgb; uniform float dim; out vec4 
 // Bloom: the bright picture spread through a stack of ever smaller copies, as a lens does.
 const down = H + `uniform sampler2D src; out vec4 o; void main(){ vec2 d=1./vec2(textureSize(src,0)); vec3 c=texture(src,uv).rgb*.5; for(int i=0;i<4;i++) c+=texture(src,uv+d*vec2(i%2==0?-1.:1.,i<2?-1.:1.)).rgb*.125; o=vec4(min(c,vec3(24.)),1); }`;
 const up = H + `uniform sampler2D src; uniform float w; out vec4 o; void main(){ vec2 d=1./vec2(textureSize(src,0)); vec3 c=texture(src,uv).rgb*.25; for(int i=0;i<4;i++){ vec2 a=i%2==0?vec2(1,0):vec2(0,1); a*=i<2?1.:-1.; c+=texture(src,uv+d*a).rgb*.125; c+=texture(src,uv+d*vec2(i%2==0?-1.:1.,i<2?-1.:1.)).rgb*.0625; } o=vec4(c*w,1); }`;
-const final = H + TONE + `uniform sampler2D src,glow; uniform float amount; out vec4 o; float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-void main(){ o=vec4(tone(texture(src,uv).rgb+texture(glow,uv).rgb*amount)+(hash(gl_FragCoord.xy)-.5)/200.,1); }`;
+// The last step also lays the glitter on, so the sea can keep moving over a picture that is otherwise still.
+const final = H + TONE + `uniform sampler2D src,glow; uniform float amount,time,rad; uniform vec2 px,mid; uniform mat3 turn; out vec4 o;
+// The slope of smooth noise: the way a small patch of sea leans.
+float hash3(vec3 p){ p=fract(p*vec3(.1031,.1130,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+vec3 lean(vec3 x){ vec3 i=floor(x), f=x-i, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*f*(f*(f-2.)+1.);
+  float a=hash3(i),b=hash3(i+vec3(1,0,0)),c=hash3(i+vec3(0,1,0)),d=hash3(i+vec3(1,1,0)),e=hash3(i+vec3(0,0,1)),g=hash3(i+vec3(1,0,1)),h=hash3(i+vec3(0,1,1)),k=hash3(i+vec3(1,1,1));
+  return du*vec3(mix(mix(b-a,d-c,u.y),mix(g-e,k-h,u.y),u.z), mix(mix(c-a,d-b,u.x),mix(h-e,k-g,u.x),u.z), mix(mix(e-a,g-b,u.x),mix(h-c,k-d,u.x),u.y)); }
+vec3 waves(vec3 w,float size){ vec3 q=w*size*vec3(.3,.3,1.); q.z+=.5*sin(q.x*1.3+q.y*1.7); return lean(q+7.+time*vec3(.10,.07,.16))+.6*lean(q*vec3(1.9,1.9,2.1)+31.+time*vec3(-.13,.17,-.21)); }
+// Sun glitter: each small wave that happens to lean the right way flashes. Waves are long and thin and fixed to the globe,
+// and the sun's reflection has one place on it, so coming closer only magnifies them. They slide through slowly changing
+// noise in two directions at once, so each one swells, drifts and fades like a real wave.
+float glitter(vec3 w,vec2 s){ vec2 off=s-normalize(vec2(-.62,.54))*.47; float far=dot(off,off); if(far>.3) return 0.;
+  vec3 g=(waves(w,64.)*.76+waves(w,128.)*.24)/.8; float miss=length((g*turn).xy*.25-off), soft=.03*clamp(px.x/rad/2.57,.15,1.); // edges stay sharp up close
+  return .55*smoothstep(.055+soft,.055-soft,miss)*exp(-far*9.)*smoothstep(.3,.15,far)+.05*exp(-far*16.); }
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+void main(){ vec4 c=texture(src,uv); vec2 s=(uv*px-mid)/rad/1.0104; if(c.a>.01&&dot(s,s)<1.) c.rgb+=vec3(1.,.823,.716)*c.a*glitter(turn*vec3(s,sqrt(1.-dot(s,s))),s);
+  o=vec4(tone(c.rgb+texture(glow,uv).rgb*amount)+(hash(gl_FragCoord.xy)-.5)/200.,1); }`;
 
 type Tex = { t: WebGLTexture; w: number; h: number };
-const MID = 0.485, RAD = Math.PI / 180, lin = (h: number) => [h >> 16, (h >> 8) & 255, h & 255].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const MID = 0.485, RAD = Math.PI / 180;
+export const lin = (h: number) => [h >> 16, (h >> 8) & 255, h & 255].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const dirOf = (l: { lon: number; lat: number }) => [Math.cos(l.lat * RAD) * Math.cos(l.lon * RAD), Math.cos(l.lat * RAD) * Math.sin(l.lon * RAD), Math.sin(l.lat * RAD)];
 const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** The main shader with its colours already worked out. */
@@ -171,12 +180,17 @@ const MAIN = main.replace(/C\((0x[0-9a-f]{6})\)/g, (_, h) => `vec3(${lin(+h).map
 const unit = (a: number[]) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+export type Look = { lon: number; lat: number; zoom: number };
+export const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+const COUNTRIES = new Map<string, any>((feature(COAST, COAST.objects.countries) as any).features.filter((f: any) => f.geometry).map((f: any) => [f.id, f]));
+export const outline = (code: string) => COUNTRIES.get(code);
+
 export class LiveGlobe {
   readonly ball = new Ball(); private moving = false; private frame = 0; private clock = 0;
   readonly gl: WebGL2RenderingContext;
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private quad: WebGLBuffer; private fb: WebGLFramebuffer;
-  private high!: Tex; private ao!: Tex; private tall!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex; private levels = new Map<string, number>();
+  private high!: Tex; private ao!: Tex; private tall!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex;
   private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
   startMs = 0;
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -189,7 +203,7 @@ export class LiveGlobe {
       this.stars = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.stars); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW); }
     const t = performance.now(); this.prepare(); this.relight(); gl.finish(); this.startMs = performance.now() - t;
     this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    handle(canvas, this.ball, (x, y) => { const r = this.size(); return [(x - canvas.clientWidth / 2) / r, (canvas.clientHeight * MID - y) / r]; }, () => this.wake());
+    handle(canvas, this.ball, (x, y) => { const r = this.size(); return [(x - canvas.clientWidth / 2) / r, (this.middle() - y) / r]; }, () => this.wake(), (at) => { const v = this.ball.at(...at); if (v) this.onTap(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); });
     new ResizeObserver(() => this.redraw()).observe(canvas);
   }
   private use(name: string, fs: string, vs = V) {
@@ -251,29 +265,76 @@ export class LiveGlobe {
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);
     { const l = unit([-0.36, 0.4, -0.84]), u = this.use("air", air); this.into(raw); u.f("sun", ...l); this.full(); }
     { const u = this.use("ink", ink); this.into(this.ring); u.tex("src", raw); this.full(); }
-    this.area = this.tex(4096, 2048, gl.RGBA8, true, 9);
+    this.area = this.tex(4096, 2048, gl.RGBA8);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, ...cuts]) gl.deleteTexture(t.t);
   }
   private scout?: Tex;
   private bead(l: Light) { return 0.0042 + 0.0016 * l.stay; }
+  /** A country being coloured in for the first time: its colour spreads out from the first light there. */
+  private fresh: string | null = null; private flood = [0, 0, 0, 0]; private dawn = [0, 0, 1];
+  /** One light's size while it is being chosen or lit, as a share of its own. */
+  private pulse = { id: "", reach: 1, bead: 1 };
+  private levels = new Map<string, string>(); private shapes = new Map<string, Path2D>();
+  private shapeOf(code: string) {
+    let p = this.shapes.get(code); if (p) return p; const W = this.high.w, flat = geoPath(geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, W / 4]).precision(0.1));
+    p = new Path2D([...(COUNTRIES.has(code) ? [COUNTRIES.get(code)] : []), ...DOTS.filter((d) => d[0] === code).map(disc)].map((g) => flat(g) ?? "").join("")); this.shapes.set(code, p); return p;
+  }
+  /** Red for been, dim red for only passed through, green for the one being coloured in. Only repaints what changed. */
+  private colour() {
+    const gl = this.gl, want = new Map<string, string>();
+    for (const l of shown()) { if (l.stay < 0) continue; const now = want.get(l.country); if (!l.faint && l.stay > 0 && l.country !== this.fresh) want.set(l.country, "#f00"); else if (now !== "#f00") want.set(l.country, "#300"); }
+    if (this.fresh) want.set(this.fresh, "#0f0");
+    const changed = [...new Set([...want.keys(), ...this.levels.keys()])].filter((c) => want.get(c) !== this.levels.get(c)); if (!changed.length && this.mine) return;
+    const W = this.high.w, Hh = this.high.h, flat = geoPath(geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, W / 4])); let box = [0, 0, W, Hh];
+    if (this.mine && changed.length < 5) { box = [W, Hh, 0, 0]; for (const c of changed) for (const g of [COUNTRIES.get(c), ...DOTS.filter((d) => d[0] === c).map(disc)]) if (g) { const b = flat.bounds(g); box = [Math.min(box[0], b[0][0]), Math.min(box[1], b[0][1]), Math.max(box[2], b[1][0]), Math.max(box[3], b[1][1])]; } box = [Math.max(0, Math.floor(box[0]) - 3), Math.max(0, Math.floor(box[1]) - 3), Math.min(W, Math.ceil(box[2]) + 3), Math.min(Hh, Math.ceil(box[3]) + 3)]; }
+    this.mine ??= this.tex(W, Hh, gl.RG8); const T = 2048; this.levels = want; gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.mine.t);
+    for (let x0 = box[0]; x0 < box[2]; x0 += T) for (let y0 = box[1]; y0 < box[3]; y0 += T) {
+      const w = Math.min(T, box[2] - x0), h = Math.min(T, box[3] - y0), c = Object.assign(document.createElement("canvas"), { width: w, height: h }), x = c.getContext("2d")!;
+      x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.translate(-x0, -y0); for (const [code, tone] of want) { x.fillStyle = tone; x.fill(this.shapeOf(code)); }
+      for (const d of DOTS) if (d[3]) { x.fillStyle = want.get(d[0]) ?? "#000"; x.fill(this.shapeOf(d[0])); }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, Hh - y0 - h, gl.RG, gl.UNSIGNED_BYTE, c);
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
+  /** Show a light that hasn't been saved yet, growing or shrinking to its stay. */
+  async preview(l: Light, was: number) {
+    const been = shown().some((o) => o.id !== l.id && o.country === l.country && !o.faint && o.stay > 0); this.fresh = been ? null : l.country; if (this.fresh) this.flood = [...dirOf(l), 0];
+    const a = Math.max(was, 0) / STAYS[Math.max(0, l.stay)].reach, id = l.id, stay = l.stay; if (l.stay < 0) { this.relight(); return; }
+    await this.over(420, (t) => { if (S.draft?.id !== id || S.draft.stay !== stay) return false; const e = 1 - (1 - t) ** 3; this.pulse = { id, reach: a + (1 - a) * e, bead: 1 + 0.6 * Math.sin(Math.PI * t) }; this.relight(); });
+    this.pulse = { id: "", reach: 1, bead: 1 };
+  }
+  /** The moment a place is lit: it draws in, then blooms, and a new country fills with colour. */
+  async bloom(l: Light, first: boolean) {
+    this.fresh = first ? l.country : null; this.flood = [...dirOf(l), 0]; const wide = first ? Math.max(0.08, ...this.corners(l.country).map((c) => apart(l.lat, l.lon, c[1], c[0]) / 6371)) : 0;
+    await this.over(first ? 1700 : 1200, (t) => {
+      const draw = Math.min(1, t / 0.22), out = Math.max(0, (t - 0.22) / 0.78), back = 1 - (1 - out) ** 3 * (1 + 1.4 * out);
+      this.pulse = { id: l.id, reach: out ? 0.25 + 0.75 * back : 1 - 0.75 * ease(draw), bead: out ? 1 + 2.4 * (1 - out) ** 2 : 1 + 2.4 * ease(draw) }; this.flood[3] = wide * 1.05 * (out ? 1 - (1 - out) ** 2 : 0); this.relight();
+    });
+    this.fresh = null; this.pulse = { id: "", reach: 1, bead: 1 }; this.relight();
+  }
+  private corners(code: string): [number, number][] { const g = COUNTRIES.get(code)?.geometry; return g ? (g.type === "Polygon" ? [g.coordinates] : g.coordinates).flat(2).filter((_: any, i: number) => i % 3 === 0) : []; }
+  /** Light everything up in one turn of the globe. */
+  async sweep(ms = 5200) {
+    const { lat, lon } = this.ball.pose(), z = this.ball.zoom, from = lon + 75; this.dawn = [from * RAD, 0, 0]; this.relight();
+    // Light rises just ahead of the middle, and the globe turns to meet it.
+    await this.over(ms, (t) => { if (this.ball.grabbed) { this.dawn[2] = 1; return false; } const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; this.dawn[2] = e; this.ball.look(lon + 360 * e, lat + (18 - lat) * Math.min(1, e * 3), z + (1 - z) * Math.min(1, t * 4)); }); this.dawn[2] = 1; this.redraw();
+  }
   /** Redo the light. Only needed when trips or the spread change. */
   relight() {
     const gl = this.gl, each = (l: Light, r: number, draw: (k: number, x: number, y: number) => void) => {
       const top = Math.abs(l.lat * RAD) + r, half = top > 1.5 ? 0.5 : Math.min(0.5, (r * 1.1) / Math.cos(top) / (2 * Math.PI)); for (const k of [-1, 0, 1]) draw(k, half, r / Math.PI); };
     const start = (t: Tex) => { this.into(t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); };
-    // Been: a remembered stay longer than passing through.
-    const been = new Set(shown().filter((l) => !l.faint && l.stay > 0).map((l) => l.country));
-    this.mine ??= this.tex(this.high.w, this.high.h, gl.R8); this.chart(this.mine, all(...(feature(COAST, COAST.objects.countries) as any).features.filter((f: any) => been.has(f.id) && f.geometry).map((f: any) => f.geometry), ...DOTS.filter((d) => been.has(d[0])).map(disc)), 0, all(...DOTS.filter((d) => d[3] && !been.has(d[0])).map(disc)));
+    this.colour();
     start(this.area); gl.blendEquation(gl.MAX);
     for (const l of shown()) {
-      const reach = Math.max(STAYS[l.stay].reach * S.spread, 60) / 6371, u = this.use("area", area, lampV);
+      if (l.stay < 0) continue; const reach = (Math.max(STAYS[l.stay].reach * S.spread, 60) / 6371) * (l.id === this.pulse.id ? this.pulse.reach : 1) + 1e-4, u = this.use("area", area, lampV);
       this.land(u); u.f("pos", ...dirOf(l)); u.f("reach", reach); u.i("faint", l.faint ? 1 : 0); u.tex("mine", this.mine);
       each(l, reach * 1.15, (k, x, y) => { u.f("box", x, y); u.f("at", l.lon / 360 + 0.5, l.lat / 180 + 0.5, k); this.full(); });
     }
     gl.blendEquation(gl.FUNC_ADD);
-    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.area.t); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // How near the sea is to it, to pick out its stretch of shelf.
-    { const tmp = this.tex(1024, 512, gl.R16F); [120].forEach((km, i) => this.soften(this.area, tmp, (this.glows[i] ??= this.tex(1024, 512, gl.R16F)), km, 0)); gl.deleteTexture(tmp.t); }
+    this.soften(this.area, (this.glows[1] ??= this.tex(1024, 512, gl.R16F)), (this.glows[0] ??= this.tex(1024, 512, gl.R16F)), 120, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.redraw();
   }
   /** The bright picture and its smaller copies, remade when the size changes. */
@@ -286,9 +347,33 @@ export class LiveGlobe {
 
 
   private size() { return this.canvas.clientWidth / 2.57; }
+  /** How far up the screen the globe has been moved, as a share of its height. Below about -1 it is out of sight. */
+  up = 0; private middle() { return this.canvas.clientHeight * (MID - this.up); }
+  onTap: (lon: number, lat: number) => void = () => {};
+  private acts = new Set<(now: number) => boolean>(); private flight = 0;
+  /** Run something every frame, 0 to 1 over some milliseconds. */
+  over(ms: number, f: (t: number) => void | false) {
+    if (this.ball.calm) ms = Math.min(ms, 1); let from = 0;
+    return new Promise<void>((done) => { this.acts.add((now) => { from ||= now; const t = Math.min(1, (now - from) / ms); if (f(t) === false || t === 1) { done(); return false; } return true; }); this.wake(); });
+  }
+  slide(up: number, ms = 600) { const a = this.up; return this.over(ms, (t) => { this.up = a + (up - a) * ease(t); }); }
+  /** Turn to a place by the shortest way, pulling back a little on long trips. A finger on the globe takes over. */
+  fly(to: Partial<Look>, ms = 1000) {
+    const b = this.ball, a = b.pose(), z = to.zoom ?? b.zoom, c0 = dirOf(a), c1 = dirOf({ lon: to.lon ?? a.lon, lat: to.lat ?? a.lat }), far = Math.acos(Math.max(-1, Math.min(1, dot(c0, c1)))), id = ++this.flight, z0 = b.zoom;
+    const dip = Math.max(0, far - 0.5) * 0.45 * Math.min(1, Math.log(Math.min(z0, z)) + 0.15);
+    return this.over(ms * (0.7 + far * 0.35), (t) => {
+      if (id !== this.flight || b.grabbed) return false; const e = ease(t), k = Math.sin(far), c = far < 1e-4 || k < 1e-4 ? c1 : c0.map((v, i) => (v * Math.sin((1 - e) * far) + c1[i] * Math.sin(e * far)) / k);
+      b.look(Math.atan2(c[1], c[0]) / RAD, Math.asin(c[2] / Math.hypot(...c)) / RAD, Math.max(0.8, Math.exp(Math.log(z0) * (1 - e) + Math.log(z) * e - dip * Math.sin(Math.PI * e))), a.roll * (1 - e));
+    });
+  }
+  /** The country under a point, tiny ones first. */
+  country(lon: number, lat: number) {
+    const near = DOTS.map((d) => [d[0], apart(lat, lon, d[2], d[1])] as const).filter((d) => d[1] < 45).sort((a, b) => a[1] - b[1])[0];
+    return near?.[0] ?? [...COUNTRIES].find(([, f]) => geoContains(f, [lon, lat]))?.[0];
+  }
   /** Keep drawing until the ball comes to rest. */
   wake() { if (this.moving) return; this.moving = true; this.clock = performance.now(); cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(this.tick); }
-  private tick = (now: number) => { const dt = Math.max(0, now - this.clock) / 1000; this.clock = now; this.moving = this.ball.step(dt); this.paint(); if (this.moving) this.frame = requestAnimationFrame(this.tick); };
+  private tick = (now: number) => { const dt = Math.max(0, now - this.clock) / 1000; this.clock = now; for (const f of [...this.acts]) if (!f(now)) this.acts.delete(f); this.moving = this.ball.step(dt) || this.acts.size > 0; this.paint(); if (this.moving) this.frame = requestAnimationFrame(this.tick); };
   redraw() { if (this.moving) return; cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.paint()); }
   private paint() {
     const gl = this.gl, c = this.canvas, now = performance.now(), dpr = window.devicePixelRatio || 1;
@@ -297,27 +382,37 @@ export class LiveGlobe {
     const k = dpr, W = Math.round(c.clientWidth * k), Hh = Math.round(c.clientHeight * k); if (!W) return;
     if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
     gl.activeTexture(gl.TEXTURE0); const hdr = this.stack(W, Hh); this.into(hdr[0]);
-    const [E, N, C] = this.ball.m, zoom = this.ball.zoom, rad = this.size() * zoom * k, mid = [W / 2, Hh * (1 - MID)];
+    const [E, N, C] = this.ball.m, zoom = this.ball.zoom, rad = this.size() * zoom * k, mid = [W / 2, Hh * (1 - MID + this.up)];
     const km = 6371 / rad, lod = Math.max(0, Math.min(5, Math.log2((km * this.high.w) / 40030) + 0.6));
     const draw = (name: string, fs: string, by: number, scouted: number) => {
       const u = this.use(name, fs); this.land(u, lod); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
-      u.f("px", W * by, Hh * by); u.f("mid", mid[0] * by, mid[1] * by); u.f("rad", rad * by); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); this.full();
+      u.f("px", W * by, Hh * by); u.f("mid", mid[0] * by, mid[1] * by); u.f("rad", rad * by); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); u.f("flood", ...this.flood); u.f("dawn", ...this.dawn); this.full();
     };
     const sw = Math.ceil(W / 4), sh = Math.ceil(Hh / 4); if (this.scout?.w !== sw || this.scout.h !== sh) { if (this.scout) gl.deleteTexture(this.scout.t); this.scout = this.tex(sw, sh, gl.RG16F); }
     if (this.moving) { this.into(this.scout); draw("scout", SCOUT, 0.25, 0); this.into(hdr[0]); }
     draw("main", MAIN, 1, this.moving ? 1 : 0);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); { const q = this.use("star", starF, starV); q.f("px", W, Hh); q.f("mid", ...mid); q.f("rad", rad); q.m("turn", [...E, ...N, ...C]); this.each(this.stars, 3200); }
+    gl.colorMask(true, true, true, false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); { const q = this.use("star", starF, starV); q.f("px", W, Hh); q.f("mid", ...mid); q.f("rad", rad); q.m("turn", [...E, ...N, ...C]); this.each(this.stars, 3200); }
     // The lamps themselves: tiny and far brighter than anything they light.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const l of shown()) {
-      const d = dirOf(l), v = [dot(d, E), dot(d, N), dot(d, C)]; if (v[2] < 0.03) continue;
-      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * 1.028, mid[1] + v[1] * rad * 1.028); b.f("r", (this.bead(l) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
+      if (l.stay < 0) continue; if (this.dawn[2] < 1 && (((l.lon * RAD - this.dawn[0]) / (2 * Math.PI)) % 1 + 1) % 1 > this.dawn[2]) continue; const d = dirOf(l), v = [dot(d, E), dot(d, N), dot(d, C)]; if (v[2] < 0.03) continue;
+      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * 1.028, mid[1] + v[1] * rad * 1.028); b.f("r", ((this.bead(l) * (l.id === this.pulse.id ? this.pulse.bead : 1)) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
     }
-    gl.disable(gl.BLEND);
+    gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
     for (let i = 1; i < hdr.length; i++) { const q = this.use("down", down); this.into(hdr[i]); q.tex("src", hdr[i - 1]); this.full(); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = hdr.length - 1; i > 1; i--) { const q = this.use("up", up); this.into(hdr[i - 1]); q.tex("src", hdr[i]); q.f("w", 0.85); this.full(); }
-    gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh);
-    const e = this.use("final", final); e.tex("src", hdr[0]); e.tex("glow", hdr[1]); e.f("amount", 0.05); this.full();
+    gl.disable(gl.BLEND); this.last_ = { W, Hh, mid, rad }; this.finish(); clearTimeout(this.lap); if (!this.moving) this.lap = setTimeout(this.idle, 33);
+  }
+  private last_ = { W: 0, Hh: 0, mid: [0, 0], rad: 1 }; private lap: any;
+  /** Put the finished picture on screen, with the sea's glitter as it is right now. */
+  private finish() {
+    const gl = this.gl, { W, Hh, mid, rad } = this.last_, [E, N, C] = this.ball.m; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh);
+    const e = this.use("final", final); e.tex("src", this.hdr[0]); e.tex("glow", this.hdr[1]); e.f("amount", 0.05); e.f("time", (performance.now() / 1000) % 5000); e.f("px", W, Hh); e.f("mid", ...mid); e.f("rad", rad); e.m("turn", [...E, ...N, ...C]); this.full();
+  }
+  /** Between touches only the glitter moves: thirty times a second, and only while it is in view. */
+  private idle = () => {
+    if (this.moving || this.ball.calm) return; const { W, Hh, mid, rad } = this.last_, x = mid[0] - 0.355 * rad, y = mid[1] + 0.309 * rad, far = 0.5 * rad;
+    if (x + far < 0 || y - far > Hh || y + far < 0 || x - far > W) return; requestAnimationFrame(() => { if (this.moving) return; this.finish(); this.lap = setTimeout(this.idle, 25); });
   }
 }
