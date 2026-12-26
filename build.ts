@@ -1,6 +1,6 @@
 import countries from "world-countries";
 import atlas from "world-atlas/countries-50m.json";
-import land from "world-atlas/land-10m.json";
+import atlasFine from "world-atlas/countries-10m.json";
 import { filter, filterWeight, presimplify, quantile, simplify } from "topojson-simplify";
 import { feature, quantize } from "topojson-client";
 import { geoCentroid } from "d3-geo";
@@ -16,8 +16,7 @@ if (n !== 195) throw new Error(`Expected 195 UN members and observers, got ${n}`
 
 const byNumber = new Map(countries.map((c: any) => [c.ccn3, c.cca3]));
 const BY_NAME: Record<string, string> = { Kosovo: "UNK", Somaliland: "SOM", "N. Cyprus": "CYP" };
-const topo: any = structuredClone(atlas);
-delete topo.objects.land;
+function label(topo: any) {
 for (const g of topo.objects.countries.geometries) {
   const name = g.properties.name;
   g.id = BY_NAME[name] ?? byNumber.get(g.id) ?? "";
@@ -37,12 +36,17 @@ for (const arcs of fra.arcs) {
 topo.objects.countries.geometries.splice(topo.objects.countries.geometries.indexOf(fra), 1,
   ...Object.entries(split).map(([id, arcs]) => ({ type: "MultiPolygon", id, arcs })));
 console.log("France split into", Object.keys(split).join(", "));
+return topo;
+}
+const topo = label(structuredClone(atlas));
+delete topo.objects.land;
 
 const weighted = presimplify(topo);
 const small = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
 const rough = quantize(simplify(weighted, quantile(weighted, 0.87)), 1e4);
 
-const fineLand = presimplify(land as any);
+// Coast and borders come from one topology, so they simplify together and always meet.
+const fine = presimplify(label(structuredClone(atlasFine)));
 
 const example = { version: 1, countsFrom: 2, places: {
   AUS: { level: 4 }, NZL: { level: 3 }, USA: { level: 2, faint: true, years: "Age 2", note: "One city" }, GBR: { level: 3 }, FRA: { level: 2 },
@@ -82,6 +86,6 @@ const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
 await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
-await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(filter(fineLand, filterWeight(fineLand, 0.5)), 0.5), 4e4) });
+await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(filter(fine, filterWeight(fine, 0.5)), 0.5), 4e4) });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
 await Bun.write("dist/android/index.html", Bun.file("dist/live.html"));
