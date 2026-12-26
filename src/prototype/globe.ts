@@ -102,9 +102,10 @@ float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 uniform sampler2D scout; uniform int scouted; vec2 found,span;
 vec2 ask(vec2 f){ vec2 d=.85/vec2(textureSize(scout,0)), t=f/px; vec2 a=textureLod(scout,t+d,0.).rg, b=textureLod(scout,t-d,0.).rg, c=textureLod(scout,t+vec2(d.x,-d.y),0.).rg, e=textureLod(scout,t+vec2(-d.x,d.y),0.).rg;
   vec2 lo=min(min(a,b),min(c,e)), hi=max(max(a,b),max(c,e)); span=vec2(lo.y,hi.y); return vec2(lo.x>.999?1.:hi.x<.001?0.:.5, hi.y-lo.y<4e-4?(hi.y+lo.y)*.5:-9.); }
-vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
-  vec2 p=(f-mid)/rad; float q=length(p); float O=1.+TALL*STEP;
-  if(morning.w<1.){ float k=clamp(morning.w*1.9-.9*f.y/px.y,0.,1.); k=k*k*(3.-2.*k); col=mix(C(0x000000),col*mix(vec3(.5,.22,.8),vec3(1),k*k*k),k); } // day comes up from below
+vec3 shade(vec2 f){ vec2 p=(f-mid)/rad; float q=length(p); glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
+  float O=1.+TALL*STEP;
+  // The whole sky lifts evenly from black to a dim plum before its own colours arrive, and amber spills in from the sun's side.
+  if(morning.w<1.){ col=mix(C(0x2a1a4e)*.55,col*mix(vec3(.8,.45,1.),vec3(1),morning.w*morning.w),smoothstep(.35,1.,morning.w))*smoothstep(0.,.55,morning.w); vec2 g=p-vec2(-.7541,.6568)*.95; col+=C(0xff9a5e)*.42*exp(-dot(g,g)*1.3)*morning.z*morning.z*(1.-morning.z)*6.75*(1.-morning.w*.5); }
   if(q<O){ float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):-zt; // past the edge, look on over the horizon, so land rises smoothly instead of popping up
     float z=zt,last=zt; bool hit=false; vec3 w; vec2 told=scouted==1?ask(f):vec2(.5,-9.); bool easy=told.y>-1.&&1.+told.y>q; int N=q<.95?int(mix(8.,24.,smoothstep(.45,.95,q))):140; // looking straight down needs few steps
     // Even where neighbours disagree, their lowest and highest say how far to look.
@@ -141,7 +142,7 @@ vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; 
 #ifdef SCOUT
       return vec3(0);
 #endif
-      float key=max(cosw,0.)*sun; float own=0., allowed=0.; if(is>0.){ vec2 m=textureLod(mine,u,0.).rg; if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99) m=smoothTex(mine,u).rg; float new_=smoothstep(.3,.6,m.y);
+      sun*=smoothstep(0.,.15,morning.z); float key=max(cosw,0.)*sun; float own=0., allowed=0.; if(is>0.){ vec2 m=textureLod(mine,u,0.).rg; if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99) m=smoothTex(mine,u).rg; float new_=smoothstep(.3,.6,m.y);
         own=max(smoothstep(.3,.6,m.x),new_*smoothstep(0.,-.004,acos(clamp(dot(w,flood.xyz),-1.,1.))-flood.w))*is; allowed=max(smoothstep(.06,.15,m.x),new_); }
       float woken=dawn.z>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.z); own*=woken; been*=woken*is*allowed; faint*=woken*is*(1.-been);
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); // Each shelf is paler than the one below. The ones by lit land turn teal, with a clean edge at any zoom.
@@ -156,7 +157,7 @@ vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; 
       if(under>0.&&own_l<DEEP+.5){ vec3 vt=top_*turn; float day=max(dot(top_,L),0.)*sun, rim=pow(1.-clamp(vt.z,0.,1.),3.);
         float haze=1.-exp(-under*2.); vec3 body=C(0x8078c0); col=mix(col,body*(C(0xb4aee2)*day+shade_*.5),haze);
         glint=sun*morning.y*morning.y; col+=C(0xc58ac0)*rim*.12*morning.y; }
-      col+=C(0x13132e)*(1.-morning.y); } }
+      col+=C(0x0a0a18)*(1.-morning.y); } }
   q/=1.+WATER*STEP; if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q)*smoothstep(1.-3.2*morning.z,2.2-3.2*morning.z,dot(p/max(length(p),.01),vec2(-.7541,.6568))); col=mix(col,a.rgb,a.a); glint*=1.-a.a; }
   return col; }
 #ifdef SCOUT
@@ -420,7 +421,7 @@ export class LiveGlobe {
   /** The sun comes round from behind. Hurrying gets it over with, for someone who is already tapping. */
   sunrise(ms = 6500, hurried = () => false) {
     let t = 0, was = 0; const soft = (a: number, b: number) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
-    this.acts.add((now) => { t = this.ball.calm ? 1 : Math.min(1, t + ((was ? Math.min(50, now - was) : 0) / ms) * (hurried() ? 7 : 1)); was = now; this.morning = [Math.PI + (SUNNY - Math.PI) * soft(0.04, 1), soft(0.3, 0.95), soft(0, 0.62), soft(0.16, 0.92)]; return t < 1; }); this.wake();
+    this.acts.add((now) => { t = this.ball.calm ? 1 : Math.min(1, t + ((was ? Math.min(50, now - was) : 0) / ms) * (hurried() ? 7 : 1)); was = now; this.morning = [Math.PI + (SUNNY - Math.PI) * soft(0.04, 1), soft(0.34, 0.97), soft(0.16, 0.78), soft(0, 0.95)]; return t < 1; }); this.wake();
   }
   /** Where a place is on screen once the globe has slid to `goal`, how many pixels a radian covers there, and whether it faces us. */
   where(lon: number, lat: number, up = this.up) { const v = this.ball.toScreen(dirOf({ lon, lat }) as any), r = this.size() * this.ball.zoom; return { x: this.canvas.clientWidth / 2 + v[0] * r, y: this.canvas.clientHeight * (MID - up) - v[1] * r, r, front: v[2] > 0.25 }; }

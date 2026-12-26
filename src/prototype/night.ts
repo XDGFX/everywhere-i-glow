@@ -3,7 +3,7 @@
 import { Ball } from "./ball";
 import { S, cities } from "./kit";
 
-export const NIGHT = 0x000000, DISC = 0x13132e, MID = 0.485;
+export const NIGHT = 0x000000, DISC = 0x0a0a18, MID = 0.485;
 export const lin = (h: number) => [h >> 16, (h >> 8) & 255, h & 255].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 export const size = (width: number) => width / 2.57;
 /** Every star: which way it lies, and how bright it is. */
