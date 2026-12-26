@@ -5,7 +5,7 @@ import { official } from "../places";
 import { completes, isWhole, whole } from "../share";
 import { continents, countBeen, country, percent, stayName } from "../tally";
 import { flock } from "./birds";
-import { about, arrive, drop, label, open } from "./country";
+import { about, arrive, drop, fitted, label, open } from "./country";
 import { h, toast } from "./dom";
 import { home, owe } from "./home";
 import { badge, caps, nth } from "./pieces";
@@ -122,15 +122,15 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
 
 /** When things happen in a finale, in seconds. The sun starts to rise as soon as it is black. */
 const FINALE = { black: 0.9, spread: 4.2, spreadBy: 7.6, risen: 8.4, news: 7.4, end: 12 };
-/** How far the country turns into view as the sun comes up, in degrees, and how close the globe can come. */
-const TURN = 38, NEAREST = 7;
+/** How far the country turns into view as the sun comes up, in degrees. */
+const TURN = 38;
 /**
  * A country is finished. Everything goes black, then day sweeps across the Earth as it turns to bring the country to the
  * middle, and light spreads from its newest place to every edge.
  */
 async function finale(l: Light, say: string) {
   const code = l.country, name = country(code, lights).name, calm = globe.ball.calm, T = FINALE;
-  const [lon, lat] = island.middle, whole = globe.where(lon, lat).r / globe.ball.zoom, near = Math.min(NEAREST, Math.max(1.12, (island.span * 0.7) / whole)), wide = (1.2 * app.clientWidth) / island.span;
+  const { lon, lat, zoom: near } = fitted(), wide = (1.2 * app.clientWidth) / island.span;
   const night = h("div", { className: "night" }), start = performance.now();
   let skipped = 0, away = false;
   hurry = () => { skipped = Math.max(skipped, T.end - 1.1 - (performance.now() - start) / 1000); };

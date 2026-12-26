@@ -186,7 +186,7 @@ export class Globe {
     });
   }
   /** Turns to a place by the shortest way, pulling back a little on long trips. A finger on the globe takes over. */
-  private fly(to: Look, ms: number) {
+  fly(to: Look, ms: number) {
     const { ball } = this, was = ball.pose(), zoom = ball.zoom, a = toward(was), b = toward(to), far = angle(a, b), id = ++this.flight, s = Math.sin(far);
     const dip = Math.max(0, far - 0.5) * 0.45 * Math.min(1, Math.log(Math.min(zoom, to.zoom)) + 0.15);
     return this.over(ms * (0.7 + far * 0.35), (t) => {

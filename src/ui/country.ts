@@ -19,8 +19,15 @@ let guest = "";
 /** Where leaving goes. */
 let from: () => void = () => home();
 
-/** How far out of sight the globe goes, and how close it comes to a country. */
-const AWAY = -1.9, CLOSE = 1.7;
+/** How far out of sight the globe goes. */
+const AWAY = -1.9;
+/** How big a country is on the globe next to its island, and how near and far the globe can be to make it so. */
+const SNUG = 0.7, NEAREST = 7, FURTHEST = 1.12;
+/** Where the globe has to be for the country on show to fill it nicely. */
+export function fitted() {
+  const [lon, lat] = island.middle, whole = globe.where(lon, lat).r / globe.ball.zoom;
+  return { lon, lat, zoom: clamp((island.span * SNUG) / whole, FURTHEST, NEAREST) };
+}
 type Seat = { x: number; y: number; k: number };
 const SIDE: Seat = { x: 0, y: 0, k: 1 };
 /** Where the island sits as a piece of the globe: how far from its own place, and how big. */
@@ -56,7 +63,6 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   open = guest = code;
   globe.stop();
   globe.onRest = () => {};
-  const zoom = Math.max(CLOSE, globe.ball.zoom);
   island.still();
   island.show(code);
   isle.style.opacity = "0";
@@ -66,7 +72,7 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   island.busy = true;
   about(code);
   if (light) pick(light, () => about(code));
-  void globe.slide(AWAY, 800).then(() => { if (open === code && globe.up < -1.8) globe.ball.look(...island.middle, zoom); });
+  void globe.slide(AWAY, 800);
   await tween(680, (t) => {
     seat(start, 1 - (1 - t) ** 3.2);
     isle.style.opacity = String(Math.min(1, t * 9));
@@ -87,7 +93,11 @@ function leave() {
   open = "";
   names.replaceChildren();
   title.hidden = true;
-  if (globe.up < -1.5) globe.ball.look(...island.middle, Math.max(CLOSE, globe.ball.zoom));
+  // Whatever it was before, the globe comes back to where this country fits.
+  const to = fitted();
+  globe.stop();
+  if (globe.up < -1.5) globe.ball.look(to.lon, to.lat, to.zoom);
+  else void globe.fly(to, 620);
   from();
   island.busy = true;
   const start = performance.now();
