@@ -1,12 +1,12 @@
 // PROTOTYPE, throwaway. One country cut out of the globe as a floating island, drawn at whatever detail its size needs.
-import { geoArea, geoContains, geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
+import { geoArea, geoContains, geoDistance, geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
 import { H, TONE, V, lin, outline } from "./globe";
 import { S, STAYS, shapes, shown, type Light } from "./kit";
 import { feature } from "topojson-client";
 import { LAYERS } from "./uplands";
 
 declare const __CLOSE__: any;
-const CLOSE = new Map<string, any>((feature(__CLOSE__, __CLOSE__.objects.countries) as any).features.filter((f: any) => f.geometry).map((f: any) => [f.id, f]));
+export const CLOSE = new Map<string, any>((feature(__CLOSE__, __CLOSE__.objects.countries) as any).features.filter((f: any) => f.geometry).map((f: any) => [f.id, f]));
 const LAMPS = 48, N = 1024, WIDE = 1.32, TILT = 0.64;
 const F = (H + TONE + `uniform sampler2D land,high,wide; uniform vec2 px,mid; uniform float unit,yaw,rise; uniform int still,count,been; uniform vec3 flood; uniform vec4 lamp[${LAMPS}]; uniform float glow[${LAMPS}]; out vec4 o;
 const float TH=${TILT},TOP=.2,LOW=-.62,WIDE=${WIDE};
@@ -59,15 +59,15 @@ export class Island {
   show(code: string) {
     this.code = code; const lights = shown().filter((l) => l.country === code), f = CLOSE.get(code) ?? outline(code) ?? shapes.get(code), parts: any[] = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
     const one = (c: any) => ({ type: "Polygon", coordinates: c }) as any, sizes = parts.map((c) => { const a = geoArea(one(c)); return Math.min(a, 4 * Math.PI - a); }), max = Math.max(...sizes), big = parts[sizes.indexOf(max)], [lon, lat] = geoCentroid(one(big));
-    const near = parts.filter((c, i) => sizes[i] > max * 0.01 && Math.hypot(((c[0][0][0] - lon + 540) % 360) - 180, c[0][0][1] - lat) < 60);
+    const near = parts.filter((c, i) => sizes[i] > max * 0.01 && (c === big || geoDistance(c[0][0], [lon, lat]) < 1.05));
     const frame: any = { type: "GeometryCollection", geometries: [{ type: "MultiPolygon", coordinates: near }, { type: "MultiPoint", coordinates: lights.map((l) => [l.lon, l.lat]) }] }, mid = geoCentroid({ type: "MultiPolygon", coordinates: near } as any);
     const m = (N * (1 - 1 / WIDE)) / 2, p = geoAzimuthalEqualArea().rotate([-mid[0], -mid[1]]).clipAngle(100).precision(0.05).fitExtent([[m, m], [N - m, N - m]], frame), half = N / 2;
     this.project = (c) => { const [x, y] = p(c)!; return [((x - half) / half) * WIDE, (-(y - half) / half) * WIDE]; }; this.back = ([x, y]) => p.invert!([(x / WIDE) * half + half, half - (y / WIDE) * half]); this.scale = (p.scale() / half) * WIDE;
     const sheet = () => Object.assign(document.createElement("canvas"), { width: N, height: N }), raw = sheet(), r = raw.getContext("2d")!, path = geoPath(p, r);
-    r.fillStyle = "#000"; r.fillRect(0, 0, N, N); r.fillStyle = "#fff"; r.beginPath(); for (const c of parts) { const [[x0, y0], [x1, y1]] = geoPath(p).bounds(one(c)); if (x0 > 30 && y0 > 30 && x1 < N - 30 && y1 < N - 30) path(one(c)); } r.fill();
+    r.fillStyle = "#000"; r.fillRect(0, 0, N, N); r.fillStyle = "#fff"; r.beginPath(); for (const c of parts) { if (c === big) { path(one(c)); continue; } const [[x0, y0], [x1, y1]] = geoPath(p).bounds(one(c)); if (x0 > 30 && y0 > 30 && x1 < N - 30 && y1 < N - 30) path(one(c)); } r.fill();
     const tall = sheet(), t = tall.getContext("2d")!; t.fillStyle = "#000"; t.fillRect(0, 0, N, N);
     // High ground reads as ranges in a continent-sized country, but only as odd steps in a smaller one.
-    if (max * 6371 ** 2 > 2.5e6) LAYERS.forEach((layer, i) => { t.fillStyle = `rgb(${(255 * (i + 1)) / 3},0,0)`; t.beginPath(); for (const ring of layer) { if (ring.some((c) => Math.abs(c[1]) > 84)) continue; const at = ring.map((c) => p(c as [number, number])); if (ring.some((c) => { const d = Math.sin(c[1] * Math.PI / 180) * Math.sin(mid[1] * Math.PI / 180) + Math.cos(c[1] * Math.PI / 180) * Math.cos(mid[1] * Math.PI / 180) * Math.cos((c[0] - mid[0]) * Math.PI / 180); return d < 0.1; })) continue; at.forEach((q, k) => (k ? t.lineTo(q![0], q![1]) : t.moveTo(q![0], q![1]))); t.closePath(); } t.fill("nonzero"); });
+    if (max * 6371 ** 2 > 2.5e6) LAYERS.forEach((layer, i) => { t.fillStyle = `rgb(${(255 * (i + 1)) / 3},0,0)`; t.beginPath(); for (const ring of layer) { if (code !== "ATA" && ring.some((c) => Math.abs(c[1]) > 84)) continue; const at = ring.map((c) => p([c[0], Math.max(-90, c[1])])); if (ring.some((c) => { const d = Math.sin(c[1] * Math.PI / 180) * Math.sin(mid[1] * Math.PI / 180) + Math.cos(c[1] * Math.PI / 180) * Math.cos(mid[1] * Math.PI / 180) * Math.cos((c[0] - mid[0]) * Math.PI / 180); return d < 0.1; })) continue; at.forEach((q, k) => (k ? t.lineTo(q![0], q![1]) : t.moveTo(q![0], q![1]))); t.closePath(); } t.fill("nonzero"); });
     const soft = (src: HTMLCanvasElement, by: number) => { const c = sheet(), x = c.getContext("2d")!; x.fillStyle = "#000"; x.fillRect(0, 0, N, N); x.filter = `blur(${by}px)`; x.drawImage(src, 0, 0); return c; }, gl = this.gl; gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     [soft(raw, 1.6), soft(tall, 1.6), soft(raw, 26)].forEach((c, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c); });
     this.redraw();

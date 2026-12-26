@@ -20,8 +20,14 @@ h1,h2,p{margin:0}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
 .isle{position:absolute;left:0;width:100%;top:calc(var(--h)*.19);height:calc(var(--h)*.42)}.party{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sun{position:absolute;left:50%;top:calc(var(--h)*.4);pointer-events:none}.sun i{position:absolute;width:100vw;height:100vw;left:-50vw;top:-50vw;border-radius:50%;opacity:0}
 .icon{flex:none;width:48px;height:48px;display:grid;place-items:center}.icon svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:square}
-.plus{position:absolute;left:50%;bottom:calc(var(--foot) + 14px);width:64px;height:64px;margin-left:-32px;border:1px solid;border-radius:50%;color:#3a2a63;transition:color .3s,transform .35s var(--out),opacity .2s}
-.plus svg{width:44px;stroke-width:.55}.plus.over{color:#fdf0ea}.plus:active{transform:scale(.92)}.plus.away{transform:translateY(120px);opacity:0;pointer-events:none}
+.plus{position:absolute;left:50%;bottom:calc(var(--foot) + 34px);width:56px;height:56px;margin-left:-28px;border:1px solid;border-radius:50%;color:#3a2a63;transition:color .3s,transform .35s var(--out),opacity .2s}
+.plus svg{width:38px;stroke-width:.55}.plus.over{color:#fdf0ea}.plus:active{transform:scale(.92)}.plus.away{transform:translateY(140px);opacity:0;pointer-events:none}
+.tally{position:absolute;left:50%;top:calc(max(44px,env(safe-area-inset-top)) + 14px);translate:-50% 0;padding:6px 24px;text-align:center;transition:transform .35s var(--out),opacity .2s}.tally.away{transform:translateY(-60px);opacity:0;pointer-events:none}.tally b,.facts b{display:block;font:100 46px/1 "Josefin Sans",Figtree,sans-serif;letter-spacing:.04em}.tally span,.facts span{font-size:14px;color:#f6dfe0}
+.sheet[data-kind=stats] .body{height:80vh;max-height:none;padding-top:20px}.facts{display:flex;justify-content:space-between;text-align:center;margin:0 4px 22px}.facts b{font-size:42px}.facts span{color:var(--soft)}
+.lots>div{display:grid;grid-template-columns:118px 1fr 62px;gap:12px;align-items:center;min-height:34px;font-size:15px}.lots .num{text-align:right;font-size:14px}.none_{color:var(--soft)}
+.bar{height:12px;background:var(--lift);clip-path:polygon(0 2px,60% 0,100% 1px,99.500% 100%,40% 91%,0 100%);position:relative}.bar::after{content:"";position:absolute;inset:0;background:var(--gold);clip-path:polygon(0 0,calc(var(--n)*100%) 0,calc(var(--n)*100% - 2px*min(1,var(--n)*99)) 100%,0 100%)}
+.stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;margin:28px 0 20px}.sticker{display:block;width:100%;overflow:visible;font:600 12px "Josefin Sans",Figtree,sans-serif;filter:drop-shadow(2px 3px 0 #1d154a66)}.stickers button:active{scale:.96}.won{width:92px;margin:14px auto 0;transform:scale(0)}
+.ends{display:flex;gap:12px}.ends p{flex:1}.ends span{display:block;font-size:13px}
 /* Two sheets of paper, cut a little differently. */
 .sheet{position:absolute;left:0;right:0;bottom:0;padding-top:9px;background:var(--fold);clip-path:polygon(0 15px,38% 3px,71% 11px,100% 0,100% 100%,0 100%)}
 .body{touch-action:pan-y;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;padding:26px 20px calc(var(--foot) + 8px);background:var(--paper);clip-path:polygon(0 4px,29% 13px,64% 2px,100% 12px,100% 100%,0 100%)}
@@ -41,10 +47,10 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 /* The longer the stay, the wider the wedge and the bigger the light on it. */
 .dial{position:relative;height:60px;margin:2px 0 8px}.dial::before,.dial::after{content:"";position:absolute;inset:16px 0;background:var(--fold);clip-path:polygon(0 46%,100% 0,99.4% 100%,0 54%)}.dial::after{background:var(--warm,#f0a079);-webkit-mask:linear-gradient(#000,#000) 0/var(--at) 100% no-repeat}
 .dial input{position:absolute;inset:0;z-index:1;width:100%;height:60px;margin:0;appearance:none;background:none}.dial input::-webkit-slider-thumb{appearance:none;width:60px;height:60px;background:radial-gradient(circle,var(--core,#ffe9c4) calc(var(--r)*.58),var(--mid,#ffb878) calc(var(--r)*.6) var(--r),transparent calc(var(--r) + 1px))}
-.dial input:focus{outline:none}.dial.cool{--warm:#7f97dd;--mid:#8ea9ec;--core:#e2ecff}
+.dial i{position:absolute;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fdf0ea;opacity:.55;pointer-events:none}.dial input:focus{outline:none}.dial.cool{--warm:#7f97dd;--mid:#8ea9ec;--core:#e2ecff}
 .switch{display:flex;align-items:center;justify-content:space-between;min-height:52px}.switch input{appearance:none;width:26px;height:26px;margin:0;background:var(--lift);clip-path:polygon(4% 0,96% 5%,100% 96%,0 100%)}.switch input:checked{background:var(--cool) linear-gradient(#31265f,#31265f) center/12px 12px no-repeat}
 .acts{display:flex;gap:12px;margin-top:14px}.go,.quiet,.line{min-height:52px;padding:0 20px;text-align:center;font-weight:600;clip-path:polygon(0 4px,52% 0,100% 3px,99% 100%,47% 95%,1% 99%)}
-.go{flex:1;background:#ffd18a;color:#3a2a63}.quiet,.line{background:var(--lift)}.line{flex:1;font-weight:500}
+.go{flex:1;background:#ffd18a;color:#3a2a63}.quiet,.line{background:var(--lift)}.line{flex:1;font-weight:500;padding:0 8px}.line.on{background:#ffd18a;color:#3a2a63;font-weight:600}
 .credits{margin-top:24px;font-size:13px}.credits p+p{margin-top:6px}section>p{font-size:15px}
 .title{position:absolute;left:0;right:0;top:calc(max(44px,env(safe-area-inset-top)) + 24px);text-align:center;pointer-events:none;animation:in .7s .25s both}
 .shout{position:absolute;left:0;right:0;top:calc(var(--h)*.66);text-align:center;opacity:0;pointer-events:none}

@@ -2,14 +2,17 @@
 import { geoAzimuthalEqualArea, geoCentroid, geoContains, geoEqualEarth, geoMercator, geoOrthographic, geoPath, geoArea } from "d3-geo";
 import { feature } from "topojson-client";
 import { STAYS, falloff, km, litShare, type Light } from "../light";
+import type { Party } from "./party";
 export { STAYS, km, type Light };
 
-declare const __PLACES__: { code: string; name: string }[];
+declare const __PLACES__: { code: string; name: string; continent: string; country: boolean; at: [number, number] }[];
 declare const __TOPO__: any;
 declare const __TOPO_LOW__: any;
 declare const __CITIES__: string;
 
 export const countryName = new Map(__PLACES__.map((p) => [p.code, p.name]));
+/** The 195 countries. Everywhere else can be lit, but isn't counted as one. */
+export const counted = new Set(__PLACES__.filter((p) => p.country).map((p) => p.code)), continent = new Map(__PLACES__.map((p) => [p.code, p.continent]));
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export type City = { name: string; key: string; country: string; lat: number; lon: number };
 export const cities: City[] = __CITIES__.split("\n").map((l) => {
@@ -43,7 +46,7 @@ const TRIPS = [
 ];
 
 // State, in memory only
-export const S = { lights: TRIPS as Light[], spread: 1.5, draft: null as Light | null };
+export const S = { lights: TRIPS as Light[], spread: 1.5, draft: null as Light | null, party: "Birds" as Party };
 let listeners: (() => void)[] = [];
 export const onChange = (f: () => void) => { listeners.push(f); return () => { listeners = listeners.filter((g) => g !== f); }; };
 export const changed = () => listeners.forEach((f) => f());
@@ -79,7 +82,7 @@ export function rows(): Row[] {
   }).sort((a, b) => +b.been - +a.been || b.share - a.share);
 }
 export const total = (rs: Row[]) => rs.reduce((n, r) => n + (shapes.has(r.code) ? r.share * geoArea(shapes.get(r.code)) : 0), 0) / world;
-export const beenCount = (rs: Row[]) => rs.filter((r) => r.been).length;
+export const beenCount = (rs: Row[]) => rs.filter((r) => r.been && counted.has(r.code)).length;
 export const stayLabel = (l: Light) => STAYS[l.stay].name + (l.faint ? ", not remembered" : "");
 
 export function find(text: string, limit = 8): City[] {

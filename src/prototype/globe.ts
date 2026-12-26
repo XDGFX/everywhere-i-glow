@@ -1,5 +1,5 @@
 // PROTOTYPE, throwaway. The clay globe, live: slow light is worked out once into maps, then each frame just reads them.
-import { geoBounds, geoCircle, geoContains, geoEquirectangular, geoPath } from "d3-geo";
+import { geoBounds, geoCentroid, geoCircle, geoContains, geoEquirectangular, geoPath } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import { Ball, handle } from "./ball";
 import { LAYERS } from "./uplands";
@@ -20,14 +20,9 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 const TERRAIN = `
 uniform sampler2D high; uniform float lod;
 const float STEP=.02,DEEP=.42,WATER=.52;
-// Two countries can stand a little proud of the rest, one to a colour. The peak is the higher of the two.
-// Looking them up costs a little at every step, so it is compiled in only while one is up, and done only near it.
-#ifdef LIFTED
-uniform sampler2D lift; uniform vec2 lifts; uniform float peak; uniform vec4 box;
-bool close(vec2 t,float by){ return abs(fract(t.x-box.x+.5)-.5)<box.z+by&&abs(t.y-box.y)<box.w+by; }
-#else
-const float peak=0.;
-#endif
+// Countries near the middle of the view stand proud. Their heights are written into a copy of the map, so looking them up
+// costs nothing extra; base_ is the map without them, and the peak is the most any of them is raised.
+uniform float peak;
 #define TALL (2.2+peak)
 vec2 toUv(vec3 w){ return vec2(atan(w.y,w.x)/(2.*PI)+.5, asin(clamp(w.z,-1.,1.))/PI+.5); }
 vec3 toDir(vec2 t){ float o=(t.x-.5)*2.*PI, l=(t.y-.5)*PI; return vec3(cos(l)*cos(o),cos(l)*sin(o),sin(l)); }
@@ -36,15 +31,9 @@ vec4 smoothAt(sampler2D s,vec2 t,float L){ vec2 z=vec2(textureSize(s,int(L+.5)))
 vec4 smoothTex(sampler2D s,vec2 t){ return smoothAt(s,t,0.); }
 /** A soft step through a map, smoothed only where its edge actually is. */
 float edged(sampler2D s,vec2 t,float a,float b){ float v=textureLod(s,t,0.).r; return smoothstep(a,b,v>.01&&v<.99?smoothTex(s,t).r:v); }
-#ifdef LIFTED
-float raised(vec2 t,float h){ return h>DEEP+.3&&close(t,0.)?dot(smoothstep(.3,.7,textureLod(lift,t,max(lod-1.,0.)).rg),lifts)*smoothstep(DEEP+.3,DEEP+.9,h):0.; }
-#else
-float raised(vec2 t,float h){ return 0.; }
-#endif
-float level(vec2 t){ float h=textureLod(high,t,lod).r; return h+raised(t,h); }
+float level(vec2 t){ return textureLod(high,t,lod).r; }
 bool flat_(vec2 t){ vec2 e=1.5/vec2(textureSize(high,int(lod+.5))); return abs(level(t+e)-level(t-e))+abs(level(t+vec2(e.x,-e.y))-level(t+vec2(-e.x,e.y)))<.004; }
-bool bare(vec2 t){ vec2 e=1.5/vec2(textureSize(high,int(lod+.5))); return abs(textureLod(high,t+e,lod).r-textureLod(high,t-e,lod).r)+abs(textureLod(high,t+vec2(e.x,-e.y),lod).r-textureLod(high,t+vec2(-e.x,e.y),lod).r)<.004; }
-float fine(vec2 t){ float h=smoothAt(high,t,lod).r; return h+raised(t,h); }
+float fine(vec2 t){ return smoothAt(high,t,lod).r; }
 void frame(vec3 w,out vec3 e,out vec3 n){ e=normalize(vec3(-w.y,w.x,1e-6)); n=cross(w,e); }
 vec3 normalAt(vec3 w,vec2 u,float eps){ vec3 e,n; frame(w,e,n); vec2 dx_=vec2(eps/(2.*PI*max(sqrt(1.-w.z*w.z),.02)),0.), dy_=vec2(0.,eps/PI);
   float dx=fine(u+dx_)-fine(u-dx_), dy=fine(u+dy_)-fine(u-dy_);
@@ -63,6 +52,14 @@ const ambient = H + TERRAIN + `uniform sampler2D line; out vec4 o; void main(){ 
   o=vec4(1.-.85*a/14.,smoothstep(.12,.6,texture(line,uv).r),0,1); }`;
 // The highest thing within about 65 km, so shadows can skip empty ground.
 const tallest = H + `uniform sampler2D src; uniform vec2 dir; out vec4 o; void main(){ float c=max(cos((uv.y-.5)*PI),.04), m=0.; vec2 s=dir.x>0.?vec2(min(65./40030./c,.4),0.):vec2(0.,65./20015.); for(int i=-20;i<=20;i++) m=max(m,textureLod(src,uv+s*float(i)/20.,0.).r); o=vec4(m,0,0,1); }`;
+// Which country each spot belongs to. The canvas blends colours along its edges, so a colour that is no country's takes
+// its nearest neighbour's, and so does the sea right by the coast.
+const sort = H + `uniform sampler2D src; out vec4 o; int who(ivec2 p){ ivec3 c=ivec3(texelFetch(src,clamp(p,ivec2(0),textureSize(src,0)-1),0).rgb*255.+.5); return c.g==(c.r*89)%256&&c.b==(c.r*157)%256?c.r:0; }
+void main(){ ivec2 p=ivec2(uv*vec2(textureSize(src,0))); int w=who(p), best=99; if(w==0) for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ int d=x*x+y*y; if(d<best){ int n=who(p+ivec2(x,y)); if(n>0){ w=n; best=d; } } } o=vec4(float(w)/255.,0,0,1); }`;
+const LOOK = `uniform sampler2D src,ids; uniform vec4 ups[64]; uniform vec2 by; out vec4 o; float up(float v){ int i=int(v*255.+.5); return ups[i>>2][i&3]; } float at(vec2 t){ return up(textureLod(ids,t,0.).r); }`;
+// The map with the raised countries in it, and the same for the tallest thing nearby.
+const stage = H + LOOK + `void main(){ float h=texelFetch(src,ivec2(gl_FragCoord.xy),0).r; if(h>.72){ float m=2.*at(uv)+at(uv+by*vec2(1,.4))+at(uv+by*vec2(-1,-.4))+at(uv+by*vec2(-.4,1))+at(uv+by*vec2(.4,-1)); h+=m/6.*smoothstep(.72,1.32,h); } o=vec4(h,0,0,1); }`;
+const stageTall = H + LOOK + `void main(){ float m=0.; vec2 s=vec2(min(by.x/max(cos((uv.y-.5)*PI),.04),.2),by.y); for(int y=-3;y<=3;y++) for(int x=-3;x<=3;x++) m=max(m,up(textureLod(ids,uv+s*vec2(x,y)/3.,0.).r)); o=vec4(texelFetch(src,ivec2(gl_FragCoord.xy),0).r+m,0,0,1); }`;
 const lampV = `#version 300 es
 in vec2 a; uniform vec3 at; uniform vec2 box; out vec2 uv; void main(){ vec2 c=at.xy+a*box; uv=c+vec2(at.z,0); gl_Position=vec4(uv*2.-1.,0,1); }`;
 // Scattering as in looks/atmos.py, on a ring: x is the angle, y the distance from the middle.
@@ -81,12 +78,8 @@ float al(vec3 r){ return clamp(max(r.r,max(r.g,r.b))*1.25,0.,1.)*.92; }
 void main(){ float q=mix(R0,R1,uv.y),b=max(q,1.),m=0.; for(int i=0;i<40;i++) m=max(m,al(textureLod(src,vec2(uv.x,(b+.16*float(i)/40.-R0)/(R1-R0)),0.).rgb)); vec3 r=texture(src,uv).rgb;
   float a=q<1.?max(m*exp(-(1.-q)/.05)*.75,al(r)):m; vec3 c=tint(r); if(q<1.002) c=mix(c,tint(textureLod(src,vec2(uv.x,(1.004-R0)/(R1-R0)),0.).rgb)*.6+C(255.,138.,124.)*.4,clamp((1.002-q)/.002,0.,1.)); o=vec4(c,a); }`;
 export const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*x:.04; c-=f; float p=max(c.r,max(c.g,c.b)); if(p>=.76){ float n=1.-.0576/(p-.52); c*=n/p; c=mix(vec3(n),c,1./(.15*(p-n)+1.)); } c=max(c,0.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }`;
-const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,tall;
-float tallAt(vec2 t){ float h=textureLod(tall,t,0.).r;
-#ifdef LIFTED
-  if(close(t,.006)) h+=dot(step(.002,textureLod(lift,t,3.).rg),lifts);
-#endif
-  return h; }
+const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,tall,base_;
+float tallAt(vec2 t){ return textureLod(tall,t,0.).r; }
  uniform vec4 flood; uniform vec3 dawn;
  uniform vec2 px,mid; uniform float rad; uniform mat3 turn; uniform int still; out vec4 o;
 vec3 C(int h){ vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.; return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
@@ -114,22 +107,13 @@ vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; 
 #ifdef SCOUT
       even=true; float l=level(u), own_l=l; vec3 n=w;
 #else
-      float own_l;
-#ifdef LIFTED
-      // Well inside or outside a raised country, one look settles it.
-      vec2 mk=close(u,0.)?textureLod(lift,u,max(lod-1.,0.)+1.5).rg:vec2(0); float l; if(max(min(mk.x,1.-mk.x),min(mk.y,1.-mk.y))<.004){ even=bare(u); own_l=textureLod(high,u,lod).r; float up_=dot(step(.5,mk),lifts)*smoothstep(DEEP+.3,DEEP+.9,own_l); l=even?own_l+up_:fine(u); } else { even=flat_(u); l=even?level(u):fine(u); own_l=l-raised(u,textureLod(high,u,lod).r); }
-#else
-      even=bare(u); float l=even?textureLod(high,u,lod).r:smoothAt(high,u,lod).r; own_l=l;
-#endif
+      even=flat_(u); float l=even?level(u):fine(u), own_l=peak>0.?(even?textureLod(base_,u,lod).r:smoothAt(base_,u,lod).r):l;
       vec3 n=!even?normalAt(w,u,max(.0005,.7/rad)):w; 
 #endif
       vec3 vn=n*turn, vw=w*turn;
       vec2 ao_=textureLod(ao,u,0.).rg; float edge=.006+2./rad; vec4 lit_=textureLod(area,u,0.); float been=smoothstep(.53-edge*2.5,.53+edge*2.5,lit_.a), faint=smoothstep(.53-edge*2.5,.53+edge*2.5,lit_.g), warm=lit_.b, a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
-      vec3 SUN=normalize(vec3(-.62,.54,.56)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+2.2*STEP, bb=dot(g0,L); 
-#ifdef LIFTED
-      if(close(u,.02)) R1_+=peak*STEP;
-#endif
+      vec3 SUN=normalize(vec3(-.62,.54,.56)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L); 
       float  run=min(-bb+sqrt(max(bb*bb-dot(g0,g0)+R1_*R1_,0.)),.2);
       found.y=length(v)-1.; float own_=sun; if(run<=.001) found.x=1.;
       if(cosw>0.&&sun>0.&&run>.001&&told.x!=.5) sun*=told.x; else if(cosw>0.&&sun>0.&&run>.001){ sun=1.; float n=clamp(ceil(run/.012),4.,16.), hp=l*STEP, xp=0., zp=hp; bool known=true; vec2 ka=u;
@@ -208,7 +192,7 @@ export const lin = (h: number) => [h >> 16, (h >> 8) & 255, h & 255].map((v) => 
 const dirOf = (l: { lon: number; lat: number }) => [Math.cos(l.lat * RAD) * Math.cos(l.lon * RAD), Math.cos(l.lat * RAD) * Math.sin(l.lon * RAD), Math.sin(l.lat * RAD)];
 const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** The main shader with its colours already worked out. */
-const MAIN = main.replace(/C\((0x[0-9a-f]{6})\)/g, (_, h) => `vec3(${lin(+h).map((v) => v.toFixed(5))})`), SCOUT = MAIN.replace("300 es", "300 es\n#define SCOUT"), LIFTED = (s: string) => s.replace("300 es", "300 es\n#define LIFTED");
+const MAIN = main.replace(/C\((0x[0-9a-f]{6})\)/g, (_, h) => `vec3(${lin(+h).map((v) => v.toFixed(5))})`), SCOUT = MAIN.replace("300 es", "300 es\n#define SCOUT");
 const unit = (a: number[]) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -223,7 +207,7 @@ export class LiveGlobe {
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private quad: WebGLBuffer; private fb: WebGLFramebuffer;
   private high!: Tex; private ao!: Tex; private tall!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex;
-  private lift!: Tex; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
+  private ids!: Tex; private stage!: Tex; private stageTall!: Tex; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
   startMs = 0;
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -249,7 +233,7 @@ export class LiveGlobe {
     }
     gl.useProgram(e.p); let unitNo = 0; const { p, u } = e;
     const at = (n: string) => { if (!u.has(n)) u.set(n, gl.getUniformLocation(p, n)); return u.get(n)!; };
-    return { tex: (n: string, t: Tex) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(at(n), unitNo++); }, f: (n: string, ...v: number[]) => (gl as any)[`uniform${v.length}f`](at(n), ...v), i: (n: string, v: number) => gl.uniform1i(at(n), v), m: (n: string, v: number[]) => gl.uniformMatrix3fv(at(n), false, v) };
+    return { tex: (n: string, t: Tex) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(at(n), unitNo++); }, f: (n: string, ...v: number[]) => (gl as any)[`uniform${v.length}f`](at(n), ...v), i: (n: string, v: number) => gl.uniform1i(at(n), v), all: (n: string, v: Float32Array) => gl.uniform4fv(at(n), v), m: (n: string, v: number[]) => gl.uniformMatrix3fv(at(n), false, v) };
   }
   private full() { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   private tex(w: number, h: number, fmt: number, smooth = true, mips = 1): Tex {
@@ -257,7 +241,7 @@ export class LiveGlobe {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips > 1 ? gl.LINEAR_MIPMAP_LINEAR : smooth ? gl.LINEAR : gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return { t, w, h };
   }
-  private into(t: Tex) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0); gl.viewport(0, 0, t.w, t.h); }
+  private into(t: Tex, level = 0) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, level); gl.viewport(0, 0, t.w >> level, t.h >> level); }
   private stars!: WebGLBuffer;
   private each(list: WebGLBuffer, count: number) {
     const gl = this.gl; if (!count) return; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, list);
@@ -297,7 +281,7 @@ export class LiveGlobe {
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);
     { const l = unit([-0.36, 0.4, -0.84]), u = this.use("air", air); this.into(raw); u.f("sun", ...l); this.full(); }
     { const u = this.use("ink", ink); this.into(this.ring); u.tex("src", raw); this.full(); }
-    this.area = this.tex(4096, 2048, gl.RGBA8); this.lift = this.tex(4096, 2048, gl.RG8, true, 6); this.into(this.lift); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lift.t); gl.generateMipmap(gl.TEXTURE_2D);
+    this.area = this.tex(4096, 2048, gl.RGBA8); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(2048, 1024, gl.R16F); this.survey();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, ...cuts]) gl.deleteTexture(t.t);
   }
   private scout?: Tex;
@@ -406,33 +390,52 @@ export class LiveGlobe {
     return near?.[0] ?? [...COUNTRIES].find(([c, f]) => { const [[w, s], [e, n]] = this.box(c); return lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e) && geoContains(f, [lon, lat]); })?.[0];
   }
   private boxes = new Map<string, [[number, number], [number, number]]>(); private box(c: string) { let b = this.boxes.get(c); if (!b) this.boxes.set(c, (b = geoBounds(COUNTRIES.get(c)))); return b; }
-  /** The countries standing proud. Each springs up or down on its own; the one under the middle of the screen is up. */
-  private stands = [0, 1].map(() => ({ code: "", h: 0, v: 0, up: false })); private looked = 0; private over_ = ""; private wants = "";
-  /** Whether panning raises countries. Off while another screen has the globe. */
-  lively = true;
-  /** Raise one country and let the others down. */
-  stand(code: string) { this.wants = code; this.wake(); }
-  private warm = false; private calmed = 0; private around = [0.5, 0.5, 0, 0];
-  private rise(dt: number, now: number) {
-    // A quick flick passes over them.
-    const on = this.ball.zoom > 1.55 && Math.hypot(...this.ball.spin) * this.ball.zoom < 2.4; if (this.lively && now - this.looked > 90) { this.looked = now; const { lon, lat } = this.ball.pose(), c = on ? this.country(lon, lat) ?? "" : ""; if (c === this.over_) this.wants = c; this.over_ = c; }
-    for (const s of this.stands) s.up = s.code !== "" && s.code === this.wants;
-    if (this.wants && !this.stands.some((s) => s.up)) { const free = this.stands.find((s) => s.h < 0.06); if (free) { const old = free.code; Object.assign(free, { code: this.wants, h: 0, v: 0, up: true }); this.trace(old, this.wants); } }
-    let busy = (this.lively && this.over_ !== this.wants) || (!!this.wants && !this.stands.some((s) => s.up));
-    for (const s of this.stands) { const to = s.up ? 1.05 : 0, k = s.up ? 9 : 11, z = s.up ? 0.62 : 1; if (this.ball.calm) s.h = to; else for (let i = 0; i < 4; i++) { s.v += (k * k * (to - s.h) - 2 * z * k * s.v) * (dt / 4); s.h = Math.max(0, s.h + s.v * (dt / 4)); } if (Math.abs(to - s.h) < 0.002 && Math.abs(s.v) < 0.01) { s.h = to; s.v = 0; } else busy = true; if (!s.up && s.h === 0) s.code = ""; }
-    return busy;
+  /** Every country's number on the map, a sparse outline of it as directions, its middle and how far it reaches from there. */
+  private lands: { code: string; dirs: Float32Array; mid: number[]; wide: number }[] = []; private who!: Uint8Array;
+  private survey() {
+    const gl = this.gl, W = this.high.w, Hh = this.high.h, TW = 4096, TH = 2048, c = this.sheet!, x = c.getContext("2d")!, sheet = this.tex(TW, TH, gl.RGBA8, false);
+    const codes = [...new Set([...COUNTRIES.keys(), ...DOTS.map((d) => d[0])])].filter(Boolean).slice(0, 254), tiny = new Set(DOTS.map((d) => d[0])), order = codes.map((code, i) => ({ code, i: i + 1 })).sort((a, b) => +tiny.has(a.code) - +tiny.has(b.code)); this.ids = this.tex(W, Hh, gl.R8, false);
+    for (let i = 0; i < W / TW; i++) for (let j = 0; j < Hh / TH; j++) {
+      x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, TW, TH); x.setTransform(1, 0, 0, 1, -i * TW, -j * TH); for (const { code, i: n } of order) { x.fillStyle = `rgb(${n},${(n * 89) % 256},${(n * 157) % 256})`; x.fill(this.shapeOf(code)); }
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      const u = this.use("sort", sort); this.into(this.ids); gl.viewport(i * TW, Hh - (j + 1) * TH, TW, TH); u.tex("src", sheet); this.full();
+    }
+    { const small = this.tex(2048, 1024, gl.RGBA8), u = this.use("copy", H + "uniform sampler2D src; out vec4 o; void main(){ o=texture(src,uv); }"), px = new Uint8Array(2048 * 1024 * 4); this.into(small); u.tex("src", this.ids); this.full(); gl.readPixels(0, 0, 2048, 1024, gl.RGBA, gl.UNSIGNED_BYTE, px); this.who = px.filter((_, i) => i % 4 === 0); gl.deleteTexture(small.t); } gl.deleteTexture(sheet.t);
+    this.lands = codes.map((code) => {
+      const g = COUNTRIES.get(code)?.geometry, rings: number[][][] = [...(g ? (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((p: any) => p[0]) : []), ...DOTS.filter((d) => d[0] === code).map((d) => disc(d).coordinates[0])], out: number[][] = [];
+      for (const r of rings) { let last: number[] | null = null; for (const [lon, lat] of r) { const v = dirOf({ lon, lat }); if (last) { const far = Math.acos(Math.min(1, dot(last, v))); if (far < 0.004) continue; for (let k = 1, n = Math.ceil(far / 0.02); k < n && n < 40; k++) out.push(unit(last.map((q, i) => q + ((v[i] - q) * k) / n))); } out.push(v); last = v; } }
+      const f = COUNTRIES.get(code) ?? disc(DOTS.find((d) => d[0] === code)!), [lon, lat] = geoCentroid(f), mid = dirOf({ lon, lat }); return { code, dirs: new Float32Array(out.flat()), mid, wide: out.reduce((m, v) => Math.max(m, Math.acos(Math.max(-1, Math.min(1, dot(mid, v))))), 0) };
+    });
+    this.ups = new Float32Array(256);
   }
-  /** Redraw the outlines of the countries that are up, only where they changed. */
-  private trace(...codes: string[]) {
-    const gl = this.gl, k = this.lift.w / this.high.w, flat = geoPath(geoEquirectangular().scale(this.lift.w / (2 * Math.PI)).translate([this.lift.w / 2, this.lift.h / 2])); let x0 = this.lift.w, y0 = this.lift.h, x1 = 0, y1 = 0;
-    for (const c of codes) for (const g of [COUNTRIES.get(c), ...DOTS.filter((d) => d[0] === c).map(disc)]) if (g) { const b = flat.bounds(g); x0 = Math.min(x0, b[0][0]); y0 = Math.min(y0, b[0][1]); x1 = Math.max(x1, b[1][0]); y1 = Math.max(y1, b[1][1]); }
-    x0 = Math.max(0, Math.floor(x0) - 3); y0 = Math.max(0, Math.floor(y0) - 3); x1 = Math.min(this.lift.w, Math.ceil(x1) + 3); y1 = Math.min(this.lift.h, Math.ceil(y1) + 3); if (x1 <= x0) return;
-    const w = x1 - x0, h = y1 - y0, c = Object.assign(document.createElement("canvas"), { width: w, height: h }), x = c.getContext("2d")!; x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.globalCompositeOperation = "lighter"; x.setTransform(k, 0, 0, k, -x0, -y0); x.lineWidth = 1 / k; x.lineJoin = "round";
-    { // Where the raised ones are, on the map: the middle and half the size of a box round them.
-      let a = 1, b = 1, c_ = 0, d = 0; for (const s of this.stands) if (s.code) for (const g of [COUNTRIES.get(s.code), ...DOTS.filter((q) => q[0] === s.code).map(disc)]) if (g) { const q = flat.bounds(g), W = this.lift.w, Hh = this.lift.h; a = Math.min(a, q[0][0] / W); b = Math.min(b, 1 - q[1][1] / Hh); c_ = Math.max(c_, q[1][0] / W); d = Math.max(d, 1 - q[0][1] / Hh); } this.around = [(a + c_) / 2, (b + d) / 2, (c_ - a) / 2 + 0.002, (d - b) / 2 + 0.002]; }
-    this.stands.forEach((s, i) => { if (s.code) { x.fillStyle = ["#f00", "#0f0"][i]; x.fill(this.shapeOf(s.code)); } });
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lift.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, this.lift.h - y0 - h, gl.RG, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  /** How far each country is raised, by its number. It falls away smoothly with distance from the middle of the view, so
+   *  several ride up and down together as the globe turns: `reach` is how far that goes and `curve` how it falls. */
+  private ups = new Float32Array(256); private peak = 0; heights = { top: 1.8, reach: 0.26, curve: 1.3, middle: 0.7 };
+  private rise(dt: number) {
+    const c = this.ball.m[2], z = this.ball.zoom, H_ = this.heights, k = Math.max(0, Math.min(1, (z - 1.25) / 0.75)), top = H_.top * k * k * (3 - 2 * k), R = H_.reach / z, soon = this.ball.calm ? 1 : 1 - Math.exp(-dt / 0.07), over = this.who[Math.min(1023, Math.floor((Math.asin(Math.max(-1, Math.min(1, c[2]))) / Math.PI + 0.5) * 1024)) * 2048 + (Math.floor((Math.atan2(c[1], c[0]) / (2 * Math.PI) + 0.5) * 2048) % 2048)]; let busy = false; this.peak = 0;
+    this.lands.forEach((l, i) => {
+      let to = 0; if (top > 0) { const far = Math.acos(Math.max(-1, Math.min(1, dot(l.mid, c)))); if (i + 1 === over || far - l.wide < R * 3) {
+        let near = -1; if (i + 1 === over) near = 1; else for (let q = 0, d = l.dirs; q < d.length; q += 3) near = Math.max(near, d[q] * c[0] + d[q + 1] * c[1] + d[q + 2] * c[2]);
+        to = top * Math.max(0, Math.exp(-((((near >= 1 ? 0 : Math.acos(near)) + H_.middle * Math.min(far, R)) / R) ** H_.curve)) * 1.03 - 0.03); } }
+      const was = this.ups[i + 1]; let now = was + (to - was) * soon; if (Math.abs(to - now) < 0.003) now = to; if (to !== now || to !== was) busy = true; this.ups[i + 1] = now; this.peak = Math.max(this.peak, now);
+    }); return busy;
   }
+  /** Write the raised countries into the copy of the map, for the part in view and at the detail in use. */
+  private raise(lod: number) {
+    const gl = this.gl, r = this.size() * this.ball.zoom, x = this.canvas.clientWidth / 2 / r, y0 = -(this.canvas.clientHeight - this.middle()) / r, y1 = this.middle() / r, at = Math.atan2(this.ball.m[2][1], this.ball.m[2][0]) / RAD; let w = 0, e = 0, s = 90, n = -90;
+    const see = (px: number, py: number) => { const v = this.ball.toEarth([px, py, Math.sqrt(Math.max(0, 1 - px * px - py * py))]), lat = Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD, lon = ((Math.atan2(v[1], v[0]) / RAD - at + 540) % 360) - 180; w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); };
+    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 16; j++) { const px = -x + (2 * x * i) / 10, py = y0 + ((y1 - y0) * j) / 16; if (px * px + py * py < 1) see(px, py); }
+    for (let i = 0; i < 64; i++) { const px = Math.cos((i * Math.PI) / 32), py = Math.sin((i * Math.PI) / 32); if (Math.abs(px) <= x && py >= y0 && py <= y1) see(px, py); }
+    if (n < s) return; // out of sight
+    s = Math.max(-90, s - 5); n = Math.min(90, n + 5); const pad = 5 / Math.max(0.1, Math.cos(Math.max(Math.abs(s), Math.abs(n)) * RAD)); w -= pad; e += pad; if (n > 82 || s < -82 || e - w > 355) { w = -at - 180; e = 180 - at; }
+    const run = (name: string, fs: string, from: Tex, out: Tex, level: number, by: [number, number]) => {
+      const u = this.use(name, fs), W = out.w >> level, Hh = out.h >> level, a = Math.floor(((w + at + 180) / 360) * W), b = Math.ceil(((e + at + 180) / 360) * W), y = Math.max(0, Math.floor(((s + 90) / 180) * Hh)), h = Math.min(Hh, Math.ceil(((n + 90) / 180) * Hh)) - y; this.into(out, level); u.tex("src", from); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, level); u.tex("ids", this.ids); u.f("by", ...by); u.all("ups", this.ups);
+      for (const k of [-1, 0, 1]) { const l = Math.max(0, a + k * W), r = Math.min(W, b + k * W); if (r > l) { gl.scissor(l, y, r - l, h); this.full(); } }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+    };
+    gl.enable(gl.SCISSOR_TEST); for (let l = Math.floor(lod); l <= Math.ceil(lod); l++) run("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h]); run("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015]); gl.disable(gl.SCISSOR_TEST);
+  }
+  private warm = false; private calmed = 0;
   private low = 0;
   /** Told how far down the screen the globe reaches, whenever that changes. */
   onEdge: (y: number) => void = () => {};
@@ -440,21 +443,21 @@ export class LiveGlobe {
   onRest: () => void = () => {};
   /** Keep drawing until the ball comes to rest. */
   wake() { if (this.moving) return; this.moving = true; this.clock = performance.now(); cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(this.tick); }
-  private tick = (now: number) => { const dt = Math.max(0, now - this.clock) / 1000; this.clock = now; for (const f of [...this.acts]) if (!f(now)) this.acts.delete(f); const turning = this.ball.step(dt), rising = this.rise(Math.min(dt, 0.05), now); if (turning || rising || this.acts.size) this.calmed = now; this.moving = now - this.calmed < 140; this.paint(); if (!this.moving) this.onRest(); if (this.moving) this.frame = requestAnimationFrame(this.tick); };
+  private tick = (now: number) => { const dt = Math.max(0, now - this.clock) / 1000; this.clock = now; for (const f of [...this.acts]) if (!f(now)) this.acts.delete(f); const turning = this.ball.step(dt), rising = this.rise(Math.min(dt, 0.05)); if (turning || rising || this.acts.size) this.calmed = now; this.moving = now - this.calmed < 140; this.paint(); if (!this.moving) this.onRest(); if (this.moving) this.frame = requestAnimationFrame(this.tick); };
   redraw() { if (this.moving) return; cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.paint()); }
   private paint() {
     const gl = this.gl, c = this.canvas, now = performance.now(), dpr = window.devicePixelRatio || 1;
     if (now - this.last < 100) { this.times.push(now - this.last); if (this.times.length >= 20) { const m = this.times.sort((a, b) => a - b)[10]; this.times = []; this.onFps(`${Math.round(1000 / m)} fps`); } }
     this.last = now;
     const k = dpr, W = Math.round(c.clientWidth * k), Hh = Math.round(c.clientHeight * k); if (!W) return;
-    // Draw once with a country up before anyone looks, or the first one to rise would stutter while its program is made ready.
-    if (!this.warm) { this.warm = true; const s = this.stands[0], was = this.moving; s.h = 1e-6; this.moving = true; this.paint(); this.moving = was; s.h = 0; }
     if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
-    gl.activeTexture(gl.TEXTURE0); const hdr = this.stack(W, Hh); this.into(hdr[0]);
+    const hdr = this.stack(W, Hh);
     const [E, N, C] = this.ball.m, zoom = this.ball.zoom, rad = this.size() * zoom * k, mid = [W / 2, Hh * (1 - MID + this.up)];
     const km = 6371 / rad, lod = Math.max(0, Math.min(5, Math.log2((km * this.high.w) / 40030) + 0.6));
-    const lifted = this.stands.some((s) => s.h > 0); const draw = (name: string, fs: string, by: number, scouted: number) => {
-      const u = this.use(lifted ? `${name} up` : name, lifted ? LIFTED(fs) : fs); this.land(u, lod); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (lifted) { u.tex("lift", this.lift); u.f("lifts", ...this.stands.map((s) => s.h)); u.f("peak", Math.max(...this.stands.map((s) => s.h))); u.f("box", ...this.around); } if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
+    // Done once at the start whatever is up, or the first country to rise would stutter while its program is made ready.
+    const lifted = this.peak > 0; if (lifted || !this.warm) { this.warm = true; this.raise(lod); } this.into(hdr[0]);
+    const draw = (name: string, fs: string, by: number, scouted: number) => {
+      const u = this.use(name, fs); u.tex("high", lifted ? this.stage : this.high); u.f("lod", lod); u.f("peak", this.peak); u.tex("base_", this.high); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", lifted ? this.stageTall : this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
       u.f("px", W * by, Hh * by); u.f("mid", mid[0] * by, mid[1] * by); u.f("rad", rad * by); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); u.f("flood", ...this.flood); u.f("dawn", ...this.dawn); this.full();
     };
     const sw = Math.ceil(W / 4), sh = Math.ceil(Hh / 4); if (this.scout?.w !== sw || this.scout.h !== sh) { if (this.scout) gl.deleteTexture(this.scout.t); this.scout = this.tex(sw, sh, gl.RG16F); }
@@ -465,7 +468,7 @@ export class LiveGlobe {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const l of shown()) {
       if (l.stay < 0) continue; if (this.dawn[2] < 1 && (((l.lon * RAD - this.dawn[0]) / (2 * Math.PI)) % 1 + 1) % 1 > this.dawn[2]) continue; const d = dirOf(l), v = [dot(d, E), dot(d, N), dot(d, C)]; if (v[2] < 0.03) continue;
-      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; const tall = 1.028 + 0.02 * (this.stands.find((s) => s.code === l.country)?.h ?? 0); b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * tall, mid[1] + v[1] * rad * tall); b.f("r", ((this.bead(l) * (l.id === this.pulse.id ? this.pulse.bead : 1)) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
+      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; const tall = 1.028 + 0.02 * this.ups[this.lands.findIndex((q) => q.code === l.country) + 1]; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * tall, mid[1] + v[1] * rad * tall); b.f("r", ((this.bead(l) * (l.id === this.pulse.id ? this.pulse.bead : 1)) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
     }
     gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
     for (let i = 1; i < hdr.length; i++) { const q = this.use("down", down); this.into(hdr[i]); q.tex("src", hdr[i - 1]); this.full(); }

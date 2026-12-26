@@ -8,7 +8,7 @@ import { geoArea, geoCentroid } from "d3-geo";
 
 const OBSERVERS = new Set(["VAT", "PSE"]);
 const continent = (c: any) =>
-  c.region !== "Americas" ? c.region : c.subregion === "South America" ? "South America" : "North America";
+  c.region === "Antarctic" ? "Antarctica" : c.region !== "Americas" ? c.region : c.subregion === "South America" ? "South America" : "North America";
 const places = countries
   .map((c: any) => ({ code: c.cca3, name: c.name.common, continent: continent(c), country: c.unMember || OBSERVERS.has(c.cca3), at: c.latlng }))
   .sort((a, b) => a.name.localeCompare(b.name, "en-AU"));
@@ -92,11 +92,13 @@ const example = { version: 1, countsFrom: 2, places: {
 
 const alpha3 = new Map(countries.map((c: any) => [c.cca2, c.cca3]));
 alpha3.set("XK", "UNK");
-const cities = (await Bun.file("data/cities.tsv").text()).trim().split("\n").flatMap((l) => {
+const towns = (await Promise.all(["data/cities.tsv", "data/antarctica.tsv"].map((f) => Bun.file(f).text()))).join("\n").trim().split("\n").filter(Boolean).flatMap((l) => {
   const [name, cc, lat, lon] = l.split("\t");
   const code = alpha3.get(cc);
   return code ? [[name, code, (+lat).toFixed(2), (+lon).toFixed(2)].join("\t")] : [];
-}).join("\n");
+});
+// Somewhere without a town can still be lit, by its own name.
+const named = new Set(towns.map((t) => t.split("\t")[1])), cities = [...towns, ...places.filter((p) => !named.has(p.code)).map((p) => [p.name, p.code, ...p.at].join("\t"))].join("\n");
 
 const at = (name: string, country: string, lat: number, lon: number, stay: number, faint = false) =>
   ({ id: name, name, country, lat, lon, stay, ...(faint && { faint }) });
@@ -114,7 +116,7 @@ const face = async (family: string, file: string, weight: string, range: string)
 const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2212", EXT = "U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1EFF";
 const fonts = (await Promise.all([
   face("Figtree", "@fontsource-variable/figtree/files/figtree-latin-wght-normal", "300 900", LATIN), face("Figtree", "@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal", "300 900", EXT),
-  face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-100-normal", "100", LATIN), face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-ext-100-normal", "100", EXT),
+  face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-600-normal", "600", LATIN), face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-100-normal", "100", LATIN), face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-ext-100-normal", "100", EXT),
 ])).join("");
 
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
