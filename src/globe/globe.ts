@@ -358,6 +358,7 @@ export class Globe {
       u.i("still", this.moving ? 0 : 1);
       u.f("morning", ...this.morning);
       u.f("flood", ...lighting.flood);
+      u.f("filling", ...lighting.filling);
       u.f("dawn", ...this.sweeping);
       p.fill();
     };

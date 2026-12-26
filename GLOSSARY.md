@@ -21,7 +21,7 @@ What an area gives off because of the longest stay there. An area has at most on
 _Avoid_: Marker, pin
 
 **Reach**:
-How far a light carries, set by its stay alone.
+How far a light carries on its own, set by its stay alone. Near lights also light the ground between them.
 
 **Not remembered**:
 A stay the person can't recall, usually from childhood. It glows blue and never counts.
@@ -32,5 +32,5 @@ A country is been once it has a remembered stay longer than passed through.
 _Avoid_: Visited, counted
 
 **Lit**:
-The share of a country's or the world's land that remembered light covers, by brightness.
+The share of a country's or the world's towns within 300 km of a remembered stay longer than passed through, or within its reach if that is shorter. At 100%, light covers the whole country.
 _Avoid_: Completed, explored

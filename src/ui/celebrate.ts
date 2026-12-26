@@ -2,6 +2,7 @@ import { clamp } from "../globe/vector";
 import type { Light } from "../light";
 import { lights } from "../map";
 import { official } from "../places";
+import { completes } from "../share";
 import { continents, countBeen, country, percent, stayName } from "../tally";
 import { flock } from "./birds";
 import { about, arrive, label, open } from "./country";
@@ -37,6 +38,7 @@ function news(l: Light, first: boolean) {
  */
 export async function celebrate(l: Light, first: boolean, was: number, say: string) {
   const code = l.country, now = country(code, lights), cool = !!l.faint, line = title.querySelector("p")!, high = isle.clientHeight;
+  const spreads = first || completes(l, lights);
   owe(l, first);
   names.replaceChildren();
   arrive();
@@ -69,7 +71,7 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
       id: l.id, fresh: first,
       reach: b ? 0.12 + 0.88 * burst : 1 - 0.88 * gather,
       bead: b ? 1 + 3.2 * (1 - clamp(b / 1.4)) ** 2 : 1 + 3.2 * gather,
-      flood: first && b ? 3.4 * quick(clamp(b / 1.5)) : 0,
+      flood: spreads && b ? 3.4 * quick(clamp(b / 1.5)) : 0,
     };
     if (b && !from) {
       const [x, y] = island.place(l);
