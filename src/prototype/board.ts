@@ -1,5 +1,5 @@
 // PROTOTYPE, throwaway: pictures of sticker and icon ideas (#8). bun src/prototype/board.ts <dir with island and globe pictures>
-import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
+import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoOrthographic, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import atlas from "world-atlas/countries-50m.json";
 import rough from "world-atlas/countries-110m.json";
@@ -35,12 +35,19 @@ const rings = (x: number, y: number, k: number) => [[34, "#8a4f9e"], [27, "#c968
 const flat = (c: string, x: number, y: number, s: number, fill: string) => `<path d="${land(c, s, plain)}" transform="translate(${x},${y})" stroke="${fill}" stroke-width="1.6" stroke-linejoin="round" fill="${fill}"/>`;
 const ridge = `<path d="M0 74 22 66 50 63 78 66 100 74V100H0Z" fill="#b9a6e6"/><path d="M0 78 22 70 50 67 78 70 100 78V100H0Z" fill="#4b3c96"/><path d="M0 90 30 81 58 85 100 79V100H0Z" fill="#2b2262"/>`;
 const isle = (c: string, x: number, y: number, w: number) => `<image href="${c}.png" x="${x}" y="${y}" width="${w}" height="${w * 0.912}"/>`;
+// The light belongs to the country, instead of sitting behind it.
+const nz = (s: number, x = 50, y = 50) => `<path d="${land("NZL", s, plain)}" transform="translate(${x},${y})"/>`, thick = (s: number, w: number, fill: string, x = 50, y = 50) => `<g fill="${fill}" stroke="${fill}" stroke-width="${w}" stroke-linejoin="round">${nz(s, x, y)}</g>`;
+const inside = (id: string, s: number, w: number, art: string) => `<mask id="${id}">${thick(s, w, "#fff")}</mask><g mask="url(#${id})">${art}</g>`;
+const glow = (x: number, y: number, k: number) => [[60, "#c9688f"], [31, "#f0885f"], [21, "#ffb878"], [12, "#ffe3b4"], [5, "#fffaf0"]].map(([r, c]) => `<circle cx="${x}" cy="${y}" r="${+r * k}" fill="${c}"/>`).join("");
+const ball = (lon: number, lat: number, r: number, cx: number, cy: number, lit: string, near = 1) => { const p = geoPath(geoOrthographic().rotate([-lon, -lat]).scale(r).translate([cx, cy]).clipAngle(90)), rest = p({ type: "GeometryCollection", geometries: plain.filter((f: any) => f.id !== NUM[lit]).map((f: any) => f.geometry) } as any), it = plain.find((f: any) => f.id === NUM[lit]).geometry, own = p(it)!, [mx, my] = p.centroid(it), up = (x: number, y: number) => `translate(${mx + x},${my + y}) scale(${near}) translate(${-mx},${-my})`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r + 3.500}" fill="#ffb878"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#3b2f8f"/><path d="${rest}" fill="#7c6cc4" stroke="#7c6cc4" stroke-width=".8" stroke-linejoin="round"/><path d="${own}" transform="${up(3.500, 4.500)}" fill="#1d154a"/><path d="${own}" transform="${up(1.500, 2)}" fill="#c9688f"/><path d="${own}" transform="${up(0, 0)}" fill="#fff0cf" stroke="#fff0cf" stroke-width=".8" stroke-linejoin="round"/>`; };
+const bird = (x: number, y: number, k: number, fill = "#fdf0ea") => `<path transform="translate(${x},${y}) scale(${k})" d="M14-3 7-5 3-3-6-15-5-3-14-5-11 0-3 3 6 1Z M2-4 5-13 8-14 7-4Z" fill="${fill}"/>`;
 const icons: [string, string][] = [
-  ["Floating Australia", `${sky}${rings(50, 46, 1.25)}${isle("AUS", 11, 14, 78)}`],
-  ["Floating Italy", `${sky}${rings(50, 46, 1.25)}${isle("ITA", 7, 7, 88)}`],
-  ["Australia over the horizon", `${sky}${rings(50, 50, 1.2)}${ridge}${flat("AUS", 52, 49.500, 24, "#3a2a63")}${flat("AUS", 50, 46, 24, "#fdf0ea")}`],
-  ["Australia, all paper", `${sky}${rings(50, 50, 1.35)}${flat("AUS", 53, 55, 31, "#2b2262")}${flat("AUS", 51.500, 52.500, 31, "#8672c4")}${flat("AUS", 50, 50, 31, "#fdf0ea")}`],
-  ["New Zealand, all paper", `${sky}${rings(50, 50, 1.35)}${flat("NZL", 53, 54.500, 35, "#2b2262")}${flat("NZL", 51.500, 52, 35, "#8672c4")}${flat("NZL", 50, 50, 35, "#fdf0ea")}`],
+  ["Lit from inside", `${sky}${thick(37, 9, "#1d154a", 53.500, 55)}${thick(37, 9, "#5a4796")}${inside("in1", 37, 4, glow(42, 62, 1.25))}`],
+  ["A window cut in paper", `<rect width="100" height="100" fill="#3a2d78"/><path d="M0 0H100V38Q60 30 0 52Z" fill="#46388a"/>${inside("in2", 38, 7, `${glow(50, 50, 1.5)}<g transform="translate(3.500,4.500)"><mask id="in3"><rect x="-10" y="-10" width="120" height="120" fill="#fff"/>${thick(38, 7, "#000")}</mask><rect x="-10" y="-10" width="120" height="120" fill="#1d154a" mask="url(#in3)"/></g>`)}`],
+  ["The globe, one country up", `${sky}${ball(134, -20, 40, 50, 51, "AUS", 1.55)}`],
+  ["Sunrise over the planet", `${sky}${rings(50, 42, 1.2)}${ball(134, -52, 56, 50, 88, "AUS", 1.15)}${bird(27, 27, 0.6)}`],
+  ["Number 5, with a bird", `${sky}${[[40, "#a9598f"], [27, "#ffb878"]].map(([r, c]) => `<circle cx="50" cy="50" r="${r}" fill="${c}"/>`).join("")}${thick(34, 3, "#2b2262", 53, 54.500)}${thick(34, 3, "#fdf0ea")}${bird(27, 33, 0.95)}`],
 ];
 const icon = (i: number, x: number, y: number, s: number) => `<g transform="translate(${x},${y}) scale(${s / 100})"><g clip-path="url(#mask)">${icons[i][1]}</g></g>`;
 const iconPage = `<svg viewBox="0 0 412 892"><rect width="412" height="892" fill="#f1eaf3"/>${icons.map(([n], i) => { const y = 44 + i * 166; return `${icon(i, 40, y, 132)}${icon(i, 226, y + 40, 56)}<text x="254" y="${y + 114}" text-anchor="middle" class="fig" font-size="12" fill="#3a2a63">Have Been</text><g transform="translate(320,${y + 48}) scale(.4)"><g clip-path="url(#square)">${icons[i][1]}</g></g><text x="40" y="${y - 10}" class="fig" font-size="16" fill="#3a2a63" font-weight="600">${i + 1}. ${n}</text>`; }).join("")}</svg>`;
