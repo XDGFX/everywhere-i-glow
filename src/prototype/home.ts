@@ -1,6 +1,7 @@
 // PROTOTYPE, throwaway: the app's screens around the globe (#8). Trips are made up and live in memory only.
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoDistance, geoPath } from "d3-geo";
-import { LiveGlobe, outline } from "./globe";
+import { LiveGlobe, PAPERS, outline } from "./globe";
+import { START, here } from "./night";
 import { CLOSE, Island } from "./island";
 import { party } from "./party";
 import { sticker } from "./stickers";
@@ -9,7 +10,7 @@ import { S, STAYS, continent, counted, total, type Row, beenCount, cities, count
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const app = $("#app"), globeCanvas = h("canvas", { className: "fill", role: "img", "aria-label": "Globe lit up where you've been" }), landCanvas = h("canvas", { className: "isle", role: "img", hidden: true });
 const names = h("div", { className: "names", "aria-hidden": "true" }), title = h("div", { className: "title", hidden: true }), shout = h("div", { className: "shout", role: "status" }), panel = h("section", { className: "sheet", hidden: true }), body = h("div", { className: "body" });
-panel.append(body); const plus = icon("plus", "Add a place", () => door(), "plus"), tally = h("button", { className: "tally", onclick: () => stats() }); app.append(globeCanvas, landCanvas, names, title, shout, tally, panel, plus);
+panel.append(body); const plus = icon("plus", "Add a place", () => adding(), "plus"), tally = h("button", { className: "tally", onclick: () => stats() }); app.append(globeCanvas, landCanvas, names, title, shout, tally, panel, plus);
 // The keyboard shrinks the page; the globe keeps its size behind it.
 const fit = () => { const w = app.clientWidth, was = +globeCanvas.dataset.w!, H = Math.max(w === was ? globeCanvas.clientHeight : 0, app.clientHeight); globeCanvas.dataset.w = String(w); globeCanvas.style.height = `${H}px`; app.style.setProperty("--h", `${H}px`); }; fit(); addEventListener("resize", fit);
 
@@ -20,14 +21,22 @@ const count_ = () => { const n = beenCount(rows()); tally.replaceChildren(h("b",
 globe.onEdge = (y) => plus.classList.toggle("over", y > app.clientHeight - 78);
 
 // One sheet, whose contents change as you go deeper. Back undoes one step.
-let step = 0;
+let step = 0, adding: () => void = door;
 function sheet(kind: string, ...kids: Parameters<typeof h>[2][]) {
-  toast(""); const id = ++step, was = panel.hidden ? 0 : panel.offsetHeight; panel.hidden = false; plus.classList.add("away"); tally.classList.add("away"); panel.dataset.kind = kind; body.replaceChildren(...(kids.filter(Boolean) as Node[])); body.scrollTop = 0;
-  const now = panel.offsetHeight; panel.animate([{ transform: `translateY(${now - was}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" }); return () => id === step;
+  toast(""); const id = ++step; panel.hidden = false; plus.classList.add("away"); plus.classList.remove("in"); tally.classList.add("away"); panel.dataset.kind = kind; body.replaceChildren(...(kids.filter(Boolean) as Node[])); body.scrollTop = 0;
+  for (const k of body.children) k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" }); level(); return () => id === step;
 }
-function shut() { plus.classList.remove("away"); tally.classList.remove("away"); tuck(); }
+/** However the sheet comes to change height, its top edge slides from wherever it is now to where it belongs. */
+let tall = 0, sliding: Animation | null = null;
+function level() {
+  if (panel.hidden) { tall = 0; return; } const now = panel.offsetHeight; if (now === tall && !sliding) return;
+  const shown_ = tall && tall - new DOMMatrix(getComputedStyle(panel).transform).m42; if (now === tall && sliding?.id === "level") return; sliding?.cancel(); tall = now;
+  const a = (sliding = panel.animate([{ transform: `translateY(${now - shown_}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.4,0,.15,1)", id: "level" })); a.onfinish = () => { if (sliding === a) sliding = null; };
+}
+new ResizeObserver(level).observe(panel);
+function shut() { adding = door; plus.classList.remove("away", "in"); tally.classList.remove("away"); tuck(); }
 /** Put the sheet away without coming home. */
-function tuck() { step++; if (panel.hidden) return; const id = step; panel.animate([{ transform: "none" }, { transform: "translateY(105%)" }], { duration: 260, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards" }).finished.then((a) => { if (id === step) panel.hidden = true; a.cancel(); }); }
+function tuck() { step++; if (panel.hidden) return; const id = step, y = new DOMMatrix(getComputedStyle(panel).transform).m42; sliding?.cancel(); const a = (sliding = panel.animate([{ transform: `translateY(${y}px)` }, { transform: "translateY(105%)" }], { duration: 260, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards" })); a.onfinish = () => { if (id === step) { panel.hidden = true; tall = 0; } a.cancel(); if (sliding === a) sliding = null; }; }
 const back = (label = "Back") => icon("back", label, goBack, "back");
 const head = (name: string, sub: string | null = null) => h("header", {}, back(), h("div", {}, h("h1", {}, name), sub && h("p", { className: "soft" }, sub)));
 const disc = (stay: number, faint?: boolean) => h("span", { className: `disc${faint ? " cool" : ""}${stay === 0 ? " pass" : ""}`, style: `--d:${8 + stay * 5}px` }, h("i"));
@@ -113,27 +122,28 @@ function pick(l: Light, from: () => void) {
 let owed: { l: Light; first: boolean } | null = null, hurry: (() => void) | null = null;
 /** A place is lit: the island gathers itself, leaps and turns once round, light and paper fly, and a sun comes up behind it. */
 async function celebrate(l: Light, first: boolean, was: number) {
-  const code = l.country, r = rows().find((x) => x.code === code)!, line = title.querySelector("p")!, count = beenCount(rows()), cool = !!l.faint, k = landCanvas.clientHeight; let on = true, leap = 0;
+  const code = l.country, r = rows().find((x) => x.code === code)!, line = title.querySelector("p")!, count = beenCount(rows()), cool = !!l.faint, k = landCanvas.clientHeight; let on = true, leap = 0, told = false;
   if (landCanvas.hidden) { landCanvas.hidden = false; island.show(code); void globe.slide(-1.9, 500); } // lit before the island had arrived
-  owed = { l, first }; clearBack(); pushBack(() => hurry?.()); names.replaceChildren(); landCanvas.style.transform = "none"; landCanvas.style.opacity = "1"; tuck(); island.pulse.fresh = first; island.busy = true;
+  owed = { l, first }; clearBack(); pushBack(() => hurry?.()); names.replaceChildren(); landCanvas.style.transform = "none"; landCanvas.style.opacity = "1"; plus.classList.add("away"); tuck(); island.pulse.fresh = first; island.busy = true;
   shout.replaceChildren(caps(l.name), h("p", {}, first && counted.has(code) ? `Your ${nth(count)} country` : first && code === "ATA" ? `Your ${nth(continents(rows()).filter((c) => c.been).length)} continent` : stayLabel(l)));
   const sun = h("div", { className: "sun" }), rings = (cool ? ["#5f6fc0", "#8ea9ec", "#b9d3ff"] : ["#8a4f9e", "#e58a86", "#ffb878"]).map((c, i) => { const n = h("i", { style: `background:${c}` }); sun.append(n); return n; }); landCanvas.before(sun);
   const behind = h("canvas", { className: "party" }), front = h("canvas", { className: "party" }), W = app.clientWidth, Hh = app.clientHeight, fly = globe.ball.calm ? null : party(behind, front, cool, first);
   landCanvas.before(behind); shout.before(front); const won = first && !cool ? h("div", { className: "won" }) : null; if (won) { won.innerHTML = badge(code); shout.append(won); }
-  let from = [W / 2, k]; const clamp = (v: number) => Math.max(0, Math.min(1, v)), T = first ? 4.2 : 3.4, t0 = performance.now();
-  hurry = () => { leap = Math.max(leap, T - 0.55 - (performance.now() - t0) / 1000); };
+  let from = [W / 2, k]; const clamp = (v: number) => Math.max(0, Math.min(1, v)), T = first ? 4.7 : 3.9, soft = (v: number) => { const x = clamp(v); return x * x * x * (x * (6 * x - 15) + 10); }, t0 = performance.now();
+  hurry = () => { leap = Math.max(leap, T - 1.1 - (performance.now() - t0) / 1000); };
   await new Promise<void>((end) => { const tick = (now: number) => {
-    const s = globe.ball.calm ? T : Math.min(T, Math.max(0, now - t0) / 1000 + leap), a = clamp(s / 0.45), b = Math.max(0, s - 0.45), out = clamp((T - s) / 0.5), gather = a * a * (3 - 2 * a);
+    const s = globe.ball.calm ? T : Math.min(T, Math.max(0, now - t0) / 1000 + leap), a = clamp(s / 0.45), b = Math.max(0, s - 0.45), left = T - s, out = soft((left - 0.25) / 0.6), gather = a * a * (3 - 2 * a);
     const spin = 1 - (1 - clamp(b / 2)) ** 3, grow = clamp(b / 0.95), pop = b ? 1 + 2.6 * (grow - 1) ** 3 + 1.6 * (grow - 1) ** 2 : 0;
-    island.yaw = b ? 2 * Math.PI * spin : -0.18 * gather; island.size = 1 - 0.2 * gather + (b ? 0.2 * (1 - out) : 0); island.bob = b ? 0.24 * Math.sin(Math.PI * clamp(b / 0.8)) + 0.05 * Math.sin(Math.PI * clamp((b - 0.8) / 0.5)) : -0.07 * gather;
+    island.yaw = b ? 2 * Math.PI * spin : -0.18 * gather; island.size = 1 - 0.2 * gather + (b ? 0.2 * soft(1 - left / 1) : 0); island.bob = b ? 0.24 * Math.sin(Math.PI * clamp(b / 0.8)) + 0.05 * Math.sin(Math.PI * clamp((b - 0.8) / 0.5)) : -0.07 * gather;
     island.pulse = { id: l.id, reach: b ? 0.12 + 0.88 * pop : 1 - 0.88 * gather, bead: b ? 1 + 3.2 * (1 - clamp(b / 1.4)) ** 2 : 1 + 3.2 * gather, flood: first && b ? 3.4 * (1 - (1 - clamp(b / 1.5)) ** 2) : 0, fresh: first };
     if (b && on) { on = false; const [x, y] = island.place(l); from = [x, y + landCanvas.offsetTop]; }
-    rings.forEach((ring, i) => { const p = clamp((b - 0.05 - (2 - i) * 0.1) / 0.7), e = 1 - (1 - p) ** 3 * (1 - 0.9 * p); ring.style.transform = `scale(${(1.5 - 0.34 * i) * e * (0.7 + 0.3 * out)})`; ring.style.opacity = String(p ? out * [0.55, 0.6, 0.75][i] : 0); });
+    rings.forEach((ring, i) => { const p = clamp((b - 0.05 - (2 - i) * 0.1) / 0.7), e = 1 - (1 - p) ** 3 * (1 - 0.9 * p); const o_ = soft((left - (2 - i) * 0.1) / 0.8); ring.style.transform = `scale(${(1.5 - 0.34 * i) * e * (0.62 + 0.38 * o_)})`; ring.style.opacity = String(p ? o_ * [0.55, 0.6, 0.75][i] : 0); });
     line.textContent = r.been ? `${percent(was + (r.share - was) * (1 - (1 - clamp(b / 1.5)) ** 2))} lit` : r.note; shout.style.opacity = String(Math.min(clamp((b - 0.25) / 0.45), out)); shout.style.transform = `translateY(${14 * (1 - clamp((b - 0.25) / 0.6)) ** 2}px)`;
     fly?.(b, out, from, [W / 2, landCanvas.offsetTop + k * 0.5]); if (won) { const p = clamp((b - 0.9) / 0.5); won.style.transform = `rotate(${-4 + 14 * (1 - p)}deg) scale(${p ? 1 + 2.6 * (p - 1) ** 3 + 1.6 * (p - 1) ** 2 : 0})`; }
+    if (left < 0.55 && !told && open === code) { told = true; about(code); } // the sheet comes back up as the island settles
     island.redraw(); if (s < T && open === code) requestAnimationFrame(tick); else end(); }; requestAnimationFrame(tick); });
   hurry = null; sun.remove(); behind.remove(); front.remove(); shout.style.opacity = "0"; Object.assign(island, { yaw: 0, bob: 0, size: 1, busy: false, pulse: { id: "", reach: 1, bead: 1, flood: 0, fresh: false } }); island.redraw(); if (open !== code) return;
-  about(code); label();
+  if (!told) about(code); label(S.draft ?? undefined);
 }
 const nth = (n: number) => (n === 1 ? "first" : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`);
 const caps = (name: string) => { const long = Math.max(...name.split(" ").map((w) => w.length)); return h("h1", { className: "caps", style: `font-size:${Math.min(38, Math.max(20, 330 / (long * 0.98)))}px` }, name); };
@@ -160,7 +170,8 @@ function tween(ms: number, f: (t: number) => void) { if (globe.ball.calm) ms = 1
 /** The name above, the stays below. A country with nothing in it goes straight to choosing a town. */
 function about(code: string) {
   const r = rows().find((x) => x.code === code), again = () => { about(code); label(); }; head_(code); if (!r) return add(leave);
-  sheet("land", ...r.lights.map((l) => row(disc(l.stay, l.faint), l.name, [stayLabel(l), l.when].filter(Boolean).join(", "), () => pick({ ...l }, again))), h("button", { className: "row add", onclick: () => add(again) }, h("span", { className: "grow" }, "Add a place"))); up(leave);
+  sheet("land", ...r.lights.map((l) => row(disc(l.stay, l.faint), l.name, [stayLabel(l), l.when].filter(Boolean).join(", "), () => pick({ ...l }, again)))); up(leave);
+  adding = () => add(again); plus.classList.remove("away"); plus.classList.add("in"); // the same plus stays put, and now adds to this country
 }
 function label(only?: Light) {
   const w = landCanvas.clientWidth, taken: number[][] = []; names.replaceChildren(); if (hurry) return;
@@ -197,6 +208,7 @@ function settings() {
   const read = (f: (lights: Light[], spread: number) => void) => { if (phone) return later(); const i = h("input", { type: "file", accept: ".json,application/json" }); i.onchange = async () => { try { const raw = JSON.parse(await i.files![0].text()); if (raw?.version !== 1 || !Array.isArray(raw.lights) || !raw.lights.every((l: any) => typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay])) throw 0; f(raw.lights, raw.spread >= 0.5 && raw.spread <= 4 ? raw.spread : 1.5); } catch { toast("That file isn't a Have Been map. Nothing changed."); } }; i.click(); };
   const show = (text: string) => { home(); globe.sweep(); toast(text); };
   sheet("settings", head("Settings"),
+    h("section", {}, h("h2", {}, "Paper"), h("div", { className: "acts" }, ...PAPERS.map((p) => h("button", { className: S.paper === p ? "line on" : "line", onclick: () => { S.paper = p; home(); globe.redraw(); } }, p)))),
     h("section", {}, h("h2", {}, "Backup"),
       h("div", { className: "acts" }, h("button", { className: "line", onclick: () => { if (phone) return later(); const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify({ version: 1, spread: S.spread, lights: S.lights }, null, 2)], { type: "application/json" })), download: "have-been-backup.json" }); a.click(); toast(`Saved ${plural(S.lights.length, "place", "places")}.`); } }, "Save a copy"),
         h("button", { className: "line", onclick: () => read((lights, spread) => { const n = S.lights.length; if (n && !confirm(`Replace the ${plural(n, "place", "places")} on your map with the ${lights.length} in this copy?`)) return; S.lights = lights; S.spread = spread; show(`Restored ${plural(lights.length, "place", "places")}.`); }) }, "Restore"))),
@@ -209,10 +221,10 @@ function settings() {
 globe.onTap = (lon, lat) => { if (!panel.hidden) { if (panel.dataset.kind === "door") goBack(); return; } const c = globe.country(lon, lat); if (c && countryName.has(c)) void land(c); };
 
 
-/** Coming to: the sky is already there, so the globe fades in under it and its lights come on. Then, until someone touches
- *  it, it drifts towards where they probably are. The time zone's own town is a good enough guess, and needs no permission. */
+/** It starts as night, with only the stars and the Earth's outline, and the sun comes round from behind. Until someone touches
+ *  it, the globe drifts towards where they probably are. */
 export function rouse() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()!.replaceAll("_", " "), longest = [...S.lights].sort((a, b) => b.stay - a.stay)[0], here = cities.find((c) => c.name === zone) ?? longest ?? { lon: 134, lat: -25 };
-  globe.ball.look(here.lon - 105, 18, 1); let touched = false; setTimeout(() => { if (!touched) globe.drift({ lon: here.lon, lat: here.lat, zoom: 3.2 }, 45000); }, 1500); void globe.rouse(); const wake = document.querySelector("#wake"); requestAnimationFrame(() => requestAnimationFrame(() => { app.classList.remove("asleep"); wake?.classList.add("up"); setTimeout(() => wake?.remove(), 2200); }));
-  const stop = () => { touched = true; globe.stop(); }; for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, stop, { once: true, capture: true });
+  globe.ball.look(START.lon, START.lat, 1); globe.dark(); let touched = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector("#wake")?.remove(); globe.sunrise(6500, () => touched); if (!touched) globe.drift({ lon: here.lon, lat: here.lat, zoom: 3.2 }, 48000); setTimeout(() => { app.classList.replace("asleep", "dawn"); setTimeout(() => app.classList.remove("dawn"), 1700); }, touched ? 0 : 3400); }));
+  const stop = () => { touched = true; app.classList.remove("asleep", "dawn"); globe.stop(); }; for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, stop, { once: true, capture: true });
 }

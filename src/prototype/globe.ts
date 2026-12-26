@@ -4,6 +4,7 @@ import { feature, mesh } from "topojson-client";
 import { Ball, handle } from "./ball";
 import { LAYERS } from "./uplands";
 import { S, STAYS, km as apart, shown, type Light } from "./kit";
+import { MID, STARS, lin, size } from "./night";
 
 declare const __COAST__: any;
 const COAST = __COAST__;
@@ -85,16 +86,14 @@ vec3 tint(vec3 r){ vec4 w=vec4(max(r.r-r.g,0.)*1.5,max(r.g-r.b,0.)*1.7,max(r.b-r
 float al(vec3 r){ return clamp(max(r.r,max(r.g,r.b))*1.25,0.,1.)*.92; }
 void main(){ float q=mix(R0,R1,uv.y),b=max(q,1.),m=0.; for(int i=0;i<40;i++) m=max(m,al(textureLod(src,vec2(uv.x,(b+.16*float(i)/40.-R0)/(R1-R0)),0.).rgb)); vec3 r=texture(src,uv).rgb;
   float a=q<1.?max(m*exp(-(1.-q)/.05)*.75,al(r)):m; vec3 c=tint(r); if(q<1.002) c=mix(c,tint(textureLod(src,vec2(uv.x,(1.004-R0)/(R1-R0)),0.).rgb)*.6+C(255.,138.,124.)*.4,clamp((1.002-q)/.002,0.,1.)); o=vec4(c,a); }`;
-/** Paper grain: dark specks, few on open ground and crowding together where light struggles to reach. They belong to the
- *  surface, and stay about the same size on screen by trading one scale for the next as you zoom. */
-export const GRAIN = `uniform highp sampler3D grain; float specks(vec3 w,float fine_,float dense){ float l=log2(fine_), a=floor(l), t=smoothstep(.25,.75,l-a); vec3 q=w*exp2(a)/64.; float n=mix(texture(grain,q).r,texture(grain,q*2.).r,t); return smoothstep(-.05,.07,dense-((n-.5)*1.7+.5)); }
-`;
-export function grain(gl: WebGL2RenderingContext) { const t = gl.createTexture()!, px = new Uint8Array(64 ** 3); let n = 11; for (let i = 0; i < px.length; i++) px[i] = (n = (n * 16807) % 2147483647) % 256; gl.bindTexture(gl.TEXTURE_3D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, px); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); return t; }
+/** Ways of finishing the paper, to choose between. */
+export const PAPERS = ["Plain", "Shaded", "Gradient", "Tinted"];
 export const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*x:.04; c-=f; float p=max(c.r,max(c.g,c.b)); if(p>=.76){ float n=1.-.0576/(p-.52); c*=n/p; c=mix(vec3(n),c,1./(.15*(p-n)+1.)); } c=max(c,0.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }`;
-const main = H + TERRAIN + RING + TONE + GRAIN + `uniform float dot_;uniform sampler2D ao,ring,area,mine,near_,tall,base_;
+const main = H + TERRAIN + RING + TONE + `uniform int paper; uniform sampler2D ids; uniform vec4 morning; uniform sampler2D ao,ring,area,mine,near_,tall,base_;
 float tallAt(vec2 t){ return textureLod(tall,t,0.).r; }
  uniform vec4 flood; uniform vec3 dawn;
  uniform vec2 px,mid; uniform float rad; uniform mat3 turn; uniform int still; out vec4 o;
+vec3 tint_(float id){ int k=int(id*255.+.5)*7%5; return k==0?vec3(1.16,.88,1.06):k==1?vec3(.76,1.02,1.12):k==2?vec3(1.,1.,1.):k==3?vec3(1.26,.94,.88):vec3(.86,.86,1.16); }
 vec3 C(int h){ vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.; return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
 float glint;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -105,6 +104,7 @@ vec2 ask(vec2 f){ vec2 d=.85/vec2(textureSize(scout,0)), t=f/px; vec2 a=textureL
   vec2 lo=min(min(a,b),min(c,e)), hi=max(max(a,b),max(c,e)); span=vec2(lo.y,hi.y); return vec2(lo.x>.999?1.:hi.x<.001?0.:.5, hi.y-lo.y<4e-4?(hi.y+lo.y)*.5:-9.); }
 vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
   vec2 p=(f-mid)/rad; float q=length(p); float O=1.+TALL*STEP;
+  if(morning.w<1.){ float k=clamp(morning.w*1.9-.9*f.y/px.y,0.,1.); k=k*k*(3.-2.*k); col=mix(C(0x0b0820),col*mix(vec3(.5,.22,.8),vec3(1),k*k*k),k); } // day comes up from below
   if(q<O){ float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):-zt; // past the edge, look on over the horizon, so land rises smoothly instead of popping up
     float z=zt,last=zt; bool hit=false; vec3 w; vec2 told=scouted==1?ask(f):vec2(.5,-9.); bool easy=told.y>-1.&&1.+told.y>q; int N=q<.95?int(mix(8.,24.,smoothstep(.45,.95,q))):140; // looking straight down needs few steps
     // Even where neighbours disagree, their lowest and highest say how far to look.
@@ -126,7 +126,7 @@ vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; 
       vec3 vn=n*turn, vw=w*turn;
       vec2 ao_=textureLod(ao,u,0.).rg; float edge=.006+2./rad; vec4 lit_=textureLod(area,u,0.); float been=smoothstep(.53-edge*2.5,.53+edge*2.5,lit_.a), faint=smoothstep(.53-edge*2.5,.53+edge*2.5,lit_.g), warm=lit_.b, a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
-      vec3 SUN=normalize(vec3(-.62,.54,.56)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L); 
+      vec3 SUN=vec3(vec2(-.7541,.6568)*sin(morning.x),cos(morning.x)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L); 
       float  run=min(-bb+sqrt(max(bb*bb-dot(g0,g0)+R1_*R1_,0.)),.2);
       found.y=length(v)-1.; float own_=sun; if(run<=.001) found.x=1.;
       if(cosw>0.&&sun>0.&&run>.001&&told.x!=.5) sun*=told.x; else if(cosw>0.&&sun>0.&&run>.001){ sun=1.; float n=clamp(ceil(run/.012),4.,16.), hp=l*STEP, xp=0., zp=hp; bool known=true; vec2 ka=u;
@@ -146,15 +146,18 @@ vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; 
       float woken=dawn.z>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.z); own*=woken; been*=woken*is*allowed; faint*=woken*is*(1.-been);
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); // Each shelf is paler than the one below. The ones by lit land turn teal, with a clean edge at any zoom.
       float nr=is<1.?textureLod(near_,u,0.).r*woken:0., aa=max(9./rad,.0004), rise=clamp(own_l/DEEP,0.,1.); if(abs(nr-.08)<.05) nr=smoothTex(near_,u).r*woken; vec3 bed=mix(C(0x453a80),C(0xa79be0),rise*rise*.6+rise*.4); bed=mix(bed,C(0x7fb8bd),smoothstep(.08-aa,.08+aa,nr)*smoothstep(.72,.9,rise)*.85+smoothstep(.08-aa,.08+aa,nr)*smoothstep(.4,.55,rise)*(1.-smoothstep(.72,.9,rise))*.4); base=mix(bed,base,is);
-      base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
-      base*=1.+.25*max(l-own_l,0.); col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
-      if(is>0.){ float near_by=max(textureLod(high,u,min(lod+3.,5.)).r-l,0.), far_by=max(textureLod(high,u,min(lod+4.,5.)).r-l,0.); col*=mix(vec3(1),vec3(.60,.47,.72),is*specks(w,rad/dot_,.02+.8*smoothstep(.03,.6,1.-a0)+1.1*min(near_by,.6)+.9*min(far_by,.4)+.16*night)); }
+      base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6))*morning.y;
+      base*=1.+.25*max(l-own_l,0.); col=base*(lightc*max(key,been*.42*night*morning.y)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
+      if(paper>0&&is>0.){ float foot=0.; if(paper==1){ float near_by=max(textureLod(high,u,min(lod+3.,5.)).r-l,0.), far_by=max(textureLod(high,u,min(lod+4.,5.)).r-l,0.); foot=clamp(.8*smoothstep(.03,.6,1.-a0)+1.1*min(near_by,.6)+.9*min(far_by,.4),0.,1.); }
+        if(paper==1) col*=mix(vec3(1),vec3(.34,.18,.62),is*smoothstep(0.,.65,foot));
+        else if(paper==2){ float s=clamp(.5+.62*dot(f-px*vec2(.5,.55),vec2(-.45,.89))/px.y*1.25,0.,1.); col*=mix(mix(vec3(.52,.62,1.12),vec3(1.38,.98,1.02),s),mix(vec3(.98,.80,.92),vec3(1.05,1.02,.98),s),max(been,own*.6)); }
+        else { vec3 k=textureLod(ids,u,0.).rgb; col*=mix(mix(tint_(k.g),tint_(k.r),smoothstep(.22,.78,k.b)),vec3(1),been*.8); } }
       // The sea is a clear sheet over the shelves: deeper is hazier, and the sun catches its surface.
       if(under>0.&&own_l<DEEP+.5){ vec3 vt=top_*turn; float day=max(dot(top_,L),0.)*sun, rim=pow(1.-clamp(vt.z,0.,1.),3.);
         float haze=1.-exp(-under*2.); vec3 body=C(0x8078c0); col=mix(col,body*(C(0xb4aee2)*day+shade_*.5),haze);
-        glint=sun; col+=C(0xc58ac0)*rim*.12; }
-      } }
-  q/=1.+WATER*STEP; if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); glint*=1.-a.a; }
+        glint=sun*morning.y*morning.y; col+=C(0xc58ac0)*rim*.12*morning.y; }
+      col+=C(0x030208)*(1.-morning.y); } }
+  q/=1.+WATER*STEP; if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q)*smoothstep(1.-3.2*morning.z,2.2-3.2*morning.z,dot(p/max(length(p),.01),vec2(-.7541,.6568))); col=mix(col,a.rgb,a.a); glint*=1.-a.a; }
   return col; }
 #ifdef SCOUT
 void main(){ shade(gl_FragCoord.xy); o=vec4(found,0,1); }
@@ -170,9 +173,9 @@ void main(){ vec3 w=toDir(uv); float d=acos(clamp(dot(w,pos),-1.,1.)), x=d/reach
   o=faint==1?vec4(0,ramp,0,0):vec4(in_*max(m.r,m.g),0,lamp,ramp); }`;
 // Stars are fixed in space. We look past the globe at the far side of the sky, so turning the globe carries us past them.
 const starV = `#version 300 es
-in vec2 a; layout(location=3) in vec4 star; uniform mat3 turn; uniform vec2 px,mid; uniform float rad; out vec2 u; out float c;
+in vec2 a; layout(location=3) in vec4 star; uniform mat3 turn; uniform vec2 px,mid; uniform float rad,day; out vec2 u; out float c;
 void main(){ vec3 v=star.xyz*turn; vec2 at=mid+v.xy*2./(1.-v.z)*px.x*1.15; float r=max(px.x*.0013*(.7+.6*star.w),1.), q=length(at-mid)/rad; u=a;
-  c=(.05+.5*star.w*star.w*star.w)*smoothstep(1.02,1.14,q)*smoothstep(.42,.85,at.y/px.y); gl_Position=v.z>0.||q<1.02?vec4(9,9,9,1):vec4((at+a*r*2.)/px*2.-1.,0,1); }`;
+  c=(.05+.5*star.w*star.w*star.w)*mix(1.6,smoothstep(1.02,1.14,q)*smoothstep(.42,.85,at.y/px.y),day); gl_Position=v.z>0.||q<1.009?vec4(9,9,9,1):vec4((at+a*r*2.)/px*2.-1.,0,1); }`;
 const starF = `#version 300 es
 precision highp float; in vec2 u; in float c; out vec4 o; void main(){ o=vec4(vec3(.82,.87,1.)*c*max(exp(-dot(u,u)*4.)-.018,0.),0); }`;
 const beadV = `#version 300 es
@@ -201,12 +204,14 @@ void main(){ vec4 c=texture(src,uv); vec2 s=(uv*px-mid)/rad/1.0104; if(c.a>.01&&
   o=vec4(tone(c.rgb+texture(glow,uv).rgb*amount)+(hash(gl_FragCoord.xy)-.5)/200.,1); }`;
 
 type Tex = { t: WebGLTexture; w: number; h: number };
-const TX = 128, TY = 64, MID = 0.485, RAD = Math.PI / 180;
-export const lin = (h: number) => [h >> 16, (h >> 8) & 255, h & 255].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const TX = 128, TY = 64, RAD = Math.PI / 180;
+export { lin };
 const dirOf = (l: { lon: number; lat: number }) => [Math.cos(l.lat * RAD) * Math.cos(l.lon * RAD), Math.cos(l.lat * RAD) * Math.sin(l.lon * RAD), Math.sin(l.lat * RAD)];
 const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** The main shader with its colours already worked out. */
 const MAIN = main.replace(/C\((0x[0-9a-f]{6})\)/g, (_, h) => `vec3(${lin(+h).map((v) => v.toFixed(5))})`), SCOUT = MAIN.replace("300 es", "300 es\n#define SCOUT");
+/** Where the sun sits by day: low, over the left shoulder. */
+const SUNNY = Math.acos(0.56 / Math.hypot(0.62, 0.54, 0.56));
 const unit = (a: number[]) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -221,7 +226,7 @@ export class LiveGlobe {
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private quad: WebGLBuffer; private fb: WebGLFramebuffer;
   private high!: Tex; private ao!: Tex; private tall!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex;
-  private grain!: WebGLTexture; private ids!: Tex; private stage!: Tex; private stageTall!: Tex; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
+  private ids!: Tex; private stage!: Tex; private stageTall!: Tex; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
   startMs = 0;
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -229,8 +234,7 @@ export class LiveGlobe {
     if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) throw new Error("This phone can't draw to high-range textures.");
     this.gl = gl; this.fb = gl.createFramebuffer()!;
     this.quad = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    { let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, out: number[] = []; for (let i = 0; i < 3200; i++) { const z = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - z * z); out.push(r * Math.cos(a), r * Math.sin(a), z, rnd(), 0, 0, 0); }
-      this.stars = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.stars); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW); }
+    {       this.stars = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.stars); gl.bufferData(gl.ARRAY_BUFFER, STARS, gl.STATIC_DRAW); }
     const t = performance.now(); this.prepare(); this.relight(); gl.finish(); this.startMs = performance.now() - t;
     this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     handle(canvas, this.ball, (x, y) => { const r = this.size(); return [(x - canvas.clientWidth / 2) / r, (this.middle() - y) / r]; }, () => this.wake(), (at) => { const v = this.ball.at(...at); if (v) this.onTap(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); });
@@ -247,7 +251,7 @@ export class LiveGlobe {
     }
     gl.useProgram(e.p); let unitNo = 0; const { p, u } = e;
     const at = (n: string) => { if (!u.has(n)) u.set(n, gl.getUniformLocation(p, n)); return u.get(n)!; };
-    return { cube: (n: string, t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_3D, t); gl.uniform1i(at(n), unitNo++); }, tex: (n: string, t: Tex) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(at(n), unitNo++); }, f: (n: string, ...v: number[]) => (gl as any)[`uniform${v.length}f`](at(n), ...v), i: (n: string, v: number) => gl.uniform1i(at(n), v), all: (n: string, v: Float32Array) => gl.uniform4fv(at(n), v), m: (n: string, v: number[]) => gl.uniformMatrix3fv(at(n), false, v) };
+    return { tex: (n: string, t: Tex) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(at(n), unitNo++); }, f: (n: string, ...v: number[]) => (gl as any)[`uniform${v.length}f`](at(n), ...v), i: (n: string, v: number) => gl.uniform1i(at(n), v), all: (n: string, v: Float32Array) => gl.uniform4fv(at(n), v), m: (n: string, v: number[]) => gl.uniformMatrix3fv(at(n), false, v) };
   }
   private full() { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   private tex(w: number, h: number, fmt: number, smooth = true, mips = 1): Tex {
@@ -295,7 +299,7 @@ export class LiveGlobe {
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);
     { const l = unit([-0.36, 0.4, -0.84]), u = this.use("air", air); this.into(raw); u.f("sun", ...l); this.full(); }
     { const u = this.use("ink", ink); this.into(this.ring); u.tex("src", raw); this.full(); }
-    this.area = this.tex(4096, 2048, gl.RGBA8); this.grain = grain(gl); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(2048, 1024, gl.R16F); this.survey();
+    this.area = this.tex(4096, 2048, gl.RGBA8); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(2048, 1024, gl.R16F); this.survey();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, ...cuts]) gl.deleteTexture(t.t);
   }
   private scout?: Tex;
@@ -369,7 +373,7 @@ export class LiveGlobe {
   }
 
 
-  private size() { return this.canvas.clientWidth / 2.57; }
+  private size() { return size(this.canvas.clientWidth); }
   /** How far up the screen the globe has been moved, as a share of its height. Below about -1 it is out of sight. */
   up = 0; private middle() { return this.canvas.clientHeight * (MID - this.up); }
   onTap: (lon: number, lat: number) => void = () => {};
@@ -409,8 +413,15 @@ export class LiveGlobe {
   settle() { const to = this.left; if (!to) return; this.stop(); this.heading = to; void this.fly(to, 900).then(() => { if (this.heading === to) this.heading = null; }); }
   /** What we are looking at, or on the way back to. */
   aim() { return this.left ?? this.heading ?? this.ball.pose(); }
-  /** The lights come on from one side to the other. */
-  rouse(ms = 2600) { this.dawn = [(this.ball.pose().lon - 100) * RAD, 0, 0]; return this.over(ms, (t) => { this.dawn[2] = t < 1 ? 0.56 * ease(t) : 1; }); }
+  /** Where the sun is round from the front, then how far the light in the shadows, the air and the sky have come up. */
+  private morning: [number, number, number, number] = [SUNNY, 1, 1, 1];
+  /** Before sunrise, with the sun straight behind the Earth. */
+  dark() { this.morning = [Math.PI, 0, 0, 0]; this.paint(); }
+  /** The sun comes round from behind. Hurrying gets it over with, for someone who is already tapping. */
+  sunrise(ms = 6500, hurried = () => false) {
+    let t = 0, was = 0; const soft = (a: number, b: number) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+    this.acts.add((now) => { t = this.ball.calm ? 1 : Math.min(1, t + ((was ? Math.min(50, now - was) : 0) / ms) * (hurried() ? 7 : 1)); was = now; this.morning = [Math.PI + (SUNNY - Math.PI) * soft(0.04, 1), soft(0.3, 0.95), soft(0, 0.62), soft(0.16, 0.92)]; return t < 1; }); this.wake();
+  }
   /** Where a place is on screen once the globe has slid to `goal`, how many pixels a radian covers there, and whether it faces us. */
   where(lon: number, lat: number, up = this.up) { const v = this.ball.toScreen(dirOf({ lon, lat }) as any), r = this.size() * this.ball.zoom; return { x: this.canvas.clientWidth / 2 + v[0] * r, y: this.canvas.clientHeight * (MID - up) - v[1] * r, r, front: v[2] > 0.25 }; }
   /** The country under a point, tiny ones first. */
@@ -463,7 +474,7 @@ export class LiveGlobe {
     // Only patches holding a country whose height has changed since they were last written.
     const a = Math.floor(((w + at + 180) / 360) * TX), b = Math.min(a + TX, Math.ceil(((e + at + 180) / 360) * TX)), y = Math.max(0, Math.floor(((s + 90) / 180) * TY)), top = Math.min(TY, Math.ceil(((n + 90) / 180) * TY)), step_ = this.steps; for (let i = 1; i < 256; i++) step_[i] = Math.round(this.ups[i] * 80);
     const stale = (seen: Int32Array, near: number[][]) => { let k = 0; for (let ty = y; ty < top; ty++) for (let x_ = a; x_ < b; x_++) { const tx = ((x_ % TX) + TX) % TX, t = ty * TX + tx, ids = near[t]; if (!ids.length) continue; let key = 0; for (const id of ids) key = (Math.imul(key, 211) + step_[id]) | 0; if (key !== seen[t]) { seen[t] = key; this.patch[k++] = tx; this.patch[k++] = ty; } } return k / 2; };
-    const f = Math.floor(lod); for (const l of new Set([f, Math.ceil(lod), Math.min(5, f + 3), Math.min(5, f + 4)])) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h], stale((this.seen[l] ??= new Int32Array(TX * TY)), this.within)); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015], stale((this.seen[9] ??= new Int32Array(TX * TY)), this.around));
+    const f = Math.floor(lod), more = { Shaded: [3, 4] }[S.paper] ?? []; for (const l of new Set([f, Math.ceil(lod), ...more.map((q) => Math.min(5, f + q))])) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h], stale((this.seen[l] ??= new Int32Array(TX * TY)), this.within)); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015], stale((this.seen[9] ??= new Int32Array(TX * TY)), this.around));
   }
   private steps = new Int32Array(256); private patch = new Float32Array(TX * TY * 2); private patches?: WebGLBuffer; private seen: Int32Array[] = []; private within: number[][] = []; private around: number[][] = [];
   /** Copy one level of a map across with the raised countries added: some patches of it, or all of it. */
@@ -495,18 +506,18 @@ export class LiveGlobe {
     // Done once at the start whatever is up, or the first country to rise would stutter while its program is made ready.
     const lifted = this.peak > 0; if (lifted || !this.warm) { this.warm = true; this.raise(lod); } this.into(hdr[0]);
     const draw = (name: string, fs: string, by: number, scouted: number) => {
-      const u = this.use(name, fs); u.tex("high", lifted ? this.stage : this.high); u.f("lod", lod); u.f("peak", this.peak); u.tex("base_", this.high); u.cube("grain", this.grain); u.f("dot_", 0.9 * k * by); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", lifted ? this.stageTall : this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
+      const u = this.use(name, fs); u.tex("high", lifted ? this.stage : this.high); u.f("lod", lod); u.f("peak", this.peak); u.tex("base_", this.high); u.tex("ids", this.ids); u.i("paper", PAPERS.indexOf(S.paper)); u.f("morning", ...this.morning); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", lifted ? this.stageTall : this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
       u.f("px", W * by, Hh * by); u.f("mid", mid[0] * by, mid[1] * by); u.f("rad", rad * by); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); u.f("flood", ...this.flood); u.f("dawn", ...this.dawn); this.full();
     };
     const sw = Math.ceil(W / 4), sh = Math.ceil(Hh / 4); if (this.scout?.w !== sw || this.scout.h !== sh) { if (this.scout) gl.deleteTexture(this.scout.t); this.scout = this.tex(sw, sh, gl.RG16F); }
     if (this.moving) { this.into(this.scout); draw("scout", SCOUT, 0.25, 0); this.into(hdr[0]); }
     draw("main", MAIN, 1, this.moving ? 1 : 0);
-    gl.colorMask(true, true, true, false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); { const q = this.use("star", starF, starV); q.f("px", W, Hh); q.f("mid", ...mid); q.f("rad", rad); q.m("turn", [...E, ...N, ...C]); this.each(this.stars, 3200); }
+    gl.colorMask(true, true, true, false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); { const q = this.use("star", starF, starV); q.f("px", W, Hh); q.f("mid", ...mid); q.f("rad", rad); q.f("day", this.morning[3]); q.m("turn", [...E, ...N, ...C]); this.each(this.stars, 3200); }
     // The lamps themselves: tiny and far brighter than anything they light.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const l of shown()) {
       if (l.stay < 0) continue; if (this.dawn[2] < 1 && (((l.lon * RAD - this.dawn[0]) / (2 * Math.PI)) % 1 + 1) % 1 > this.dawn[2]) continue; const d = dirOf(l), v = [dot(d, E), dot(d, N), dot(d, C)]; if (v[2] < 0.03) continue;
-      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; const tall = 1.028 + 0.02 * this.ups[this.lands.findIndex((q) => q.code === l.country) + 1]; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * tall, mid[1] + v[1] * rad * tall); b.f("r", ((this.bead(l) * (l.id === this.pulse.id ? this.pulse.bead : 1)) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
+      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2 * this.morning[1] ** 2; const tall = 1.028 + 0.02 * this.ups[this.lands.findIndex((q) => q.code === l.country) + 1]; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * tall, mid[1] + v[1] * rad * tall); b.f("r", ((this.bead(l) * (l.id === this.pulse.id ? this.pulse.bead : 1)) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
     }
     gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
     for (let i = 1; i < hdr.length; i++) { const q = this.use("down", down); this.into(hdr[i]); q.tex("src", hdr[i - 1]); this.full(); }
