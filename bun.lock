@@ -5,6 +5,8 @@
     "": {
       "name": "have-been",
       "devDependencies": {
+        "@fontsource-variable/figtree": "^6.0.0",
+        "@fontsource/josefin-sans": "^6.0.0",
         "@types/d3-contour": "^3.0.6",
         "d3-contour": "^4.0.3",
         "d3-geo": "^3.1.2",
@@ -19,6 +21,10 @@
     },
   },
   "packages": {
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@6.0.0", "", {}, "sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw=="],
+
+    "@fontsource/josefin-sans": ["@fontsource/josefin-sans@6.0.0", "", {}, "sha512-PyeE5It0w3iyIqsq7YCB8GX32Yo7ynyghdkmF7Sn+9IiY120ORM5W0nLJ4Z5lvddkbwXYl7q8aKEg1LldKoggw=="],
+
     "@types/d3-array": ["@types/d3-array@3.2.2", "", {}, "sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw=="],
 
     "@types/d3-contour": ["@types/d3-contour@3.0.6", "", { "dependencies": { "@types/d3-array": "*", "@types/geojson": "*" } }, "sha512-BjzLgXGnCWjUSYGfH1cpdo41/hgdWETu4YxpezoztawmqsvCeep+8QGfiY6YbDvfgHz/DkjeIkkZVJavB4a3rg=="],
