@@ -67,7 +67,7 @@ vec3 shade(vec2 f){ float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
       vec3 SUN=normalize(vec3(-.62,.54,.56)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L), run=min(-bb+sqrt(max(bb*bb-dot(g0,g0)+R1_*R1_,0.)),.2);
       if(cosw>0.&&sun>0.&&run>.001) for(int i=1;i<=18;i++){ float x=run*(float(i)-.5)/18.; vec3 s=g0+L*x; float R=length(s); sun=min(sun,smoothstep(-.0012,.0008,R-1.-level(toUv(s/R))*STEP)); if(sun<=0.) break; }
-      float key=max(cosw,0.)*sun; float own=smoothstep(.35,.65,textureLod(mine,u,0.).r)*is, wash=textureLod(area,u,0.).a*(1.-is); been*=is*mix(.3,1.,own); faint*=is*(1.-been);
+      float key=max(cosw,0.)*sun; float own=smoothstep(.35,.65,textureLod(mine,u,0.).r)*is, wash=textureLod(area,u,0.).a*(1.-is); been*=is*mix(.07,1.,own); faint*=is*(1.-been);
       vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(1.05,1.6,l)); clay=mix(clay,C(0xf3bfc4),own*(1.-been)*.8); vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
       base*=1.-.3*textureLod(ao,u,0.).g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xffb48c)*1.5,wash*.85); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0xc46a86)*.6,max(been,own*.4));
       col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
