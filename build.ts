@@ -78,8 +78,8 @@ const cut: any = quantize(simplify(fine, 0.5), 1e5);
 const steps = (() => {
   const g: any = (feature(cut, cut.objects.land) as any), geo = g.geometry ?? g.features[0].geometry, rings = geo.coordinates.flat() as [number, number][][];
   const islands = dots.filter((d) => !d[3]).map(([, lon, lat]) => Array.from({ length: 13 }, (_, k) => [(lon as number) + (0.2 * Math.cos((k * Math.PI) / 6)) / Math.cos(((lat as number) * Math.PI) / 180), (lat as number) + 0.2 * Math.sin((k * Math.PI) / 6)] as [number, number]));
-  const t = performance.now(), out = shelves([...rings, ...islands], 95);
-  console.log("shelf", out.shelf.length, "in", Math.round(performance.now() - t), "ms");
+  const t = performance.now(), out = shelves([...rings, ...islands], [75, 190, 360]);
+  console.log("shelves", out.map((s) => s.length).join(" "), "in", Math.round(performance.now() - t), "ms");
   return out;
 })();
 

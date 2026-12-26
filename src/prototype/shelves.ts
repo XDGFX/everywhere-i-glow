@@ -1,4 +1,4 @@
-// PROTOTYPE, build time. The outline of a shelf under the sea, a set distance out from every coast,
+// PROTOTYPE, build time. The outlines of shelves under the sea, set distances out from every coast,
 // cut with the same straight snips as the coast so the whole globe looks made from one material.
 import { contours } from "d3-contour";
 type Ring = [number, number][];
@@ -28,7 +28,8 @@ function snip(ring: Ring, min: number): Ring {
   return [...p, p[0]];
 }
 const size = (r: Ring) => { let s = 0; for (let i = 1; i < r.length; i++) s += (r[i][0] - r[i - 1][0]) * (Math.sin(r[i][1] * R) + Math.sin(r[i - 1][1] * R)); return (Math.abs(s) / 2) * R * KM * KM; };
-export function shelves(outlines: Ring[], shelf: number) {
+/** One set of outlines per distance in km, nearest first; the further out, the simpler the cut. Small ponds between them are filled. */
+export function shelves(outlines: Ring[], out: number[]) {
   const land = outlines.map(unwrap);
   const coast: number[][] = [];
   for (const r of land) for (let i = 1; i < r.length; i++) {
@@ -36,11 +37,11 @@ export function shelves(outlines: Ring[], shelf: number) {
     const n = Math.max(1, Math.ceil(Math.hypot((c - a) * Math.cos(b * R), d - b) / 0.25)); for (let k = 0; k < n; k++) coast.push([a + ((c - a) * k) / n, b + ((d - b) * k) / n]);
   }
   const trace = (v: Float32Array, w: number, h: number, level: number, small: number, min: number) =>
-    contours().size([w, h]).contour(Array.from(v), level).coordinates.flatMap((poly) => poly as Ring[]).map((r) => r.map(([x, y]) => [+((x / w) * 360 - 180).toFixed(2), +(90 - (y / h) * 180).toFixed(2)] as [number, number])).filter((r) => size(r) > small).map((r) => snip(r, min).map(([x, y]) => [x < -179.6 ? -181 : x > 179.6 ? 181 : x, y] as [number, number]));
+    contours().size([w, h]).contour(Array.from(v), level).coordinates.flatMap((poly) => (poly as Ring[]).map((r) => r.map(([x, y]) => [+((x / w) * 360 - 180).toFixed(2), +(90 - (y / h) * 180).toFixed(2)] as [number, number])).filter((r, i) => !i || size(r) > small)).map((r) => snip(r, min).map(([x, y]) => [x < -179.6 ? -181 : x > 179.6 ? 181 : x, y] as [number, number]));
   // Out to sea: how close each cell is to land, only looked at near coasts.
-  const w = 1440, h = 720, near = new Float32Array(w * h), sea = fill(land, w, h), reach = shelf * 1.8;
+  const w = 1440, h = 720, near = new Float32Array(w * h), sea = fill(land, w, h), reach = Math.max(...out) * 1.15;
   for (const [lon, lat] of coast) { const q = vec(lon, lat), dy = Math.ceil(reach / KM / R * 4), y0 = Math.floor((90 - lat) * 4), x0 = Math.floor((lon + 540) * 4), dx = Math.min(w / 2, Math.ceil(dy / Math.max(0.05, Math.cos((Math.abs(lat) + dy / 4) * R))));
     for (let y = Math.max(0, y0 - dy); y <= Math.min(h - 1, y0 + dy); y++) for (let x = x0 - dx; x <= x0 + dx; x++) { const i = y * w + (x % w), v = vec(((x + 0.5) / 4) - 540, 90 - (y + 0.5) / 4), d = Math.acos(Math.min(1, v[0] * q[0] + v[1] * q[1] + v[2] * q[2])) * KM; near[i] = Math.max(near[i], 1 - d / reach); } }
   for (let i = 0; i < w * h; i++) if (sea[i]) near[i] = 1;
-  return { shelf: trace(near, w, h, 1 - shelf / reach, 0, 0.45) };
+  return out.map((km) => trace(near, w, h, 1 - km / reach, km * 900, km / 160));
 }
