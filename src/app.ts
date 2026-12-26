@@ -1,0 +1,253 @@
+import { geoEqualEarth, geoPath } from "d3-geo";
+import { select } from "d3-selection";
+import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
+import { feature } from "topojson-client";
+import { STAYS, areaOf, falloff, km, litShare, type Light } from "./light";
+
+declare const __PLACES__: { code: string; name: string }[];
+declare const __TOPO__: any;
+declare const __CITIES__: string;
+declare const __EXAMPLE__: Light[] | null;
+
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const countryName = new Map(__PLACES__.map((p) => [p.code, p.name]));
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+type City = { name: string; key: string; country: string; lat: number; lon: number };
+const cities: City[] = __CITIES__.split("\n").map((l) => {
+  const [name, country, lat, lon] = l.split("\t");
+  return { name, key: fold(name), country, lat: +lat, lon: +lon };
+});
+const el = (tag: string, cls = "", text = "") => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  n.textContent = text;
+  return n;
+};
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const say = (t: string) => { $("#status").textContent = t; };
+
+// Storage
+const KEY = "have-been.v1";
+const DEFAULT_SPREAD = 1.5;
+let spread = DEFAULT_SPREAD;
+function parse(text: string): { lights: Light[]; spread: number } {
+  const raw = JSON.parse(text);
+  const ok = raw?.version === 1 && Array.isArray(raw.lights) && raw.lights.every((l: any) =>
+    typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) &&
+    Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay]);
+  if (!ok) throw new Error("That file isn't a backup of this map.");
+  return { lights: raw.lights, spread: raw.spread >= 0.5 && raw.spread <= 4 ? raw.spread : DEFAULT_SPREAD };
+}
+let lights: Light[] = __EXAMPLE__ ?? [];
+if (!__EXAMPLE__) try {
+  const s = localStorage.getItem(KEY);
+  if (s) ({ lights, spread } = parse(s));
+} catch (e) { console.error("Could not load saved lights", e); }
+function changed() {
+  if (!__EXAMPLE__) try { localStorage.setItem(KEY, JSON.stringify({ version: 1, spread, lights })); say(""); }
+  catch { say("This browser won't store your map. Export a backup before you close the page."); }
+  draw(); words();
+}
+
+// Map
+const W = 960, H = 468;
+const projection = geoEqualEarth().rotate([-11, 0]).fitExtent([[4, 4], [W - 4, H - 4]], { type: "Sphere" } as any);
+const perKm = projection.scale() / 6371;
+const shapes = new Map<string, any>();
+for (const f of (feature(__TOPO__, __TOPO__.objects.countries) as any).features) {
+  const had = shapes.get(f.id);
+  if (!had) { shapes.set(f.id, f); continue; }
+  const polys = (g: any) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates);
+  shapes.set(f.id, { ...had, geometry: { type: "MultiPolygon", coordinates: [...polys(had.geometry), ...polys(f.geometry)] } });
+}
+const outlines = new Map([...shapes].map(([id, s]) => [id, new Path2D(geoPath(projection)(s) ?? "")]));
+const world = [...shapes.values()].reduce((n, s) => n + areaOf(s), 0);
+
+const LAND = [43, 52, 84], WARM = [255, 184, 77], HOT = [255, 244, 214], COOL = [112, 138, 205];
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
+const css = (c: number[]) => `rgb(${c.map(Math.round).join()})`;
+const tone = (v: number, faint?: boolean) =>
+  css(faint ? mix(LAND, COOL, v * 0.75) : v < 0.7 ? mix(LAND, WARM, v / 0.7) : mix(WARM, HOT, (v - 0.7) / 0.3));
+
+const canvas = $<HTMLCanvasElement>("#map");
+const ctx = canvas.getContext("2d")!;
+let view: ZoomTransform = zoomIdentity;
+let fit = { s: 1, x: 0, y: 0 };
+const toScreen = (l: { lon: number; lat: number }) => {
+  const [x, y] = projection([l.lon, l.lat])!;
+  return view.apply([x * fit.s + fit.x, y * fit.s + fit.y]);
+};
+function draw() {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) {
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+  }
+  const s = Math.min(r.width / W, r.height / H);
+  fit = { s, x: (r.width - W * s) / 2, y: (r.height - H * s) / 2 };
+  const k = view.k * s;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#141a33";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (view.x + view.k * fit.x), dpr * (view.y + view.k * fit.y));
+  ctx.fillStyle = css(LAND);
+  for (const p of outlines.values()) ctx.fill(p);
+  for (const [code, group] of Map.groupBy(lights, (l) => l.country)) {
+    const outline = outlines.get(code);
+    if (!outline) continue;
+    ctx.save();
+    ctx.clip(outline);
+    ctx.globalCompositeOperation = "lighten";
+    for (const l of group) {
+      const [x, y] = projection([l.lon, l.lat])!, stay = STAYS[l.stay], reach = stay.reach * spread * perKm;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, reach);
+      for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, tone(stay.glow * falloff(i / 12), l.faint));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, reach, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.strokeStyle = "#5a669a88";
+  ctx.lineWidth = 0.6 / k;
+  for (const p of outlines.values()) ctx.stroke(p);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const l of lights) {
+    const [x, y] = toScreen(l);
+    ctx.beginPath(); ctx.arc(x, y, 1.4 + l.stay * 0.2, 0, 7);
+    ctx.fillStyle = l.faint ? "#8fa8f0" : "#fffaf0"; ctx.fill();
+    ctx.lineWidth = 0.7; ctx.strokeStyle = "#141a33"; ctx.stroke();
+  }
+}
+const target = select<HTMLCanvasElement, unknown>(canvas);
+const zoomer = zoom<HTMLCanvasElement, unknown>().scaleExtent([1, 40]).on("zoom", (e) => { view = e.transform; requestAnimationFrame(draw); });
+new ResizeObserver(() => {
+  const r = canvas.getBoundingClientRect();
+  zoomer.extent([[0, 0], [r.width, r.height]]).translateExtent([[0, 0], [r.width, r.height]]);
+  draw();
+}).observe(canvas);
+target.call(zoomer);
+$("#zoomin").onclick = () => target.call(zoomer.scaleBy, 2);
+$("#zoomout").onclick = () => target.call(zoomer.scaleBy, 0.5);
+$("#zoomreset").onclick = () => target.call(zoomer.transform, zoomIdentity);
+
+canvas.onclick = (e) => {
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const near = lights.map((l) => ({ l, d: Math.hypot(toScreen(l)[0] - x, toScreen(l)[1] - y) })).sort((a, b) => a.d - b.d)[0];
+  if (near && near.d < 14) return edit(near.l, true);
+  const [vx, vy] = view.invert([x, y]);
+  const mx = (vx - fit.x) / fit.s, my = (vy - fit.y) / fit.s;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const country = [...outlines].find(([, p]) => ctx.isPointInPath(p, mx, my))?.[0];
+  if (!country || !countryName.has(country)) return;
+  const [lon, lat] = projection.invert!([mx, my])!;
+  let city: City | undefined, best = Infinity;
+  for (const c of cities) if (c.country === country) { const d = km(lat, lon, c.lat, c.lon); if (d < best) { best = d; city = c; } }
+  edit(fresh(city ? `Near ${city.name}` : countryName.get(country)!, country, lat, lon), false);
+};
+
+// Words
+const percent = (v: number) => (v <= 0 ? "0%" : v < 0.001 ? "under 0.1%" : `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`);
+function words() {
+  const rows = [...Map.groupBy(lights, (l) => l.country)].map(([code, group]) => {
+    const shape = shapes.get(code);
+    return { code, group, share: shape ? litShare(shape, group, spread) : 0, area: shape ? areaOf(shape) : 0, hasShape: !!shape };
+  }).sort((a, b) => b.share - a.share);
+  const total = rows.reduce((n, r) => n + r.share * r.area, 0) / world;
+  $("#total").textContent = !lights.length ? "Light up where you've been."
+    : total > 0 ? `You've lit up ${percent(total)} of the world's land.` : "Nothing you remember is lit yet.";
+  $("#partly").textContent = lights.length ? `${plural(lights.length, "place", "places")} in ${plural(rows.length, "country or territory", "countries and territories")}.`
+    : "Search for a town, or tap the map. The longer you were there, the further the light reaches.";
+  $("#list").replaceChildren(...rows.map((r) => {
+    const box = el("section", "country"), head = el("div", "head"), bar = el("div", "bar");
+    const lit = el("i"); lit.style.width = `${r.share * 100}%`; bar.append(lit);
+    head.append(el("h3", "", countryName.get(r.code)), el("span", "tally", r.group.every((l) => l.faint) ? "Don't remember" : r.hasShape ? `${percent(r.share)} lit` : ""));
+    const chips = el("div", "chips");
+    for (const l of [...r.group].sort((a, b) => b.stay - a.stay)) {
+      const b = el("button", "chip" + (l.faint ? " faint" : "")) as HTMLButtonElement;
+      b.append(el("span", "", l.name), el("small", "", STAYS[l.stay].name));
+      b.onclick = () => edit(l, true);
+      chips.append(b);
+    }
+    box.append(head, bar, chips);
+    return box;
+  }));
+}
+
+// Search
+const search = $<HTMLInputElement>("#search");
+search.oninput = () => {
+  const q = fold(search.value.trim());
+  const [town, where] = q.split(",").map((s) => s.trim());
+  const pool = q.length < 2 ? [] : cities.filter((c) => c.key.startsWith(town) && (!where || fold(countryName.get(c.country)!).startsWith(where)));
+  $("#results").replaceChildren(...pool.slice(0, 8).map((c) => {
+    const b = el("button", "result") as HTMLButtonElement;
+    b.append(el("span", "", c.name), el("small", "", countryName.get(c.country)));
+    b.onclick = () => {
+      search.value = ""; $("#results").replaceChildren();
+      const had = lights.find((l) => l.lat === c.lat && l.lon === c.lon);
+      edit(had ?? fresh(c.name, c.country, c.lat, c.lon), !!had);
+    };
+    return b;
+  }), ...(q.length >= 2 && !pool.length ? [el("p", "none", "No town by that name. Zoom in and tap the map instead.")] : []));
+};
+
+// Editor
+const fresh = (name: string, country: string, lat: number, lon: number): Light =>
+  ({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name, country, lat: +lat.toFixed(3), lon: +lon.toFixed(3), stay: -1 });
+const sheet = $<HTMLDialogElement>("#sheet");
+let now: Light;
+function edit(l: Light, exists: boolean) {
+  now = { ...l };
+  $("#place").textContent = l.name;
+  $("#where").textContent = countryName.get(l.country)!;
+  $("#stays").replaceChildren(...STAYS.map((s, i) => {
+    const label = el("label", "stay"), input = document.createElement("input"), orb = el("span", "orb");
+    Object.assign(input, { type: "radio", name: "stay", checked: l.stay === i });
+    input.onchange = () => { now.stay = i; $<HTMLButtonElement>("#save").disabled = false; };
+    const size = 8 + i * 5;
+    orb.style.cssText = `width:${size}px;height:${size}px;background:${tone(s.glow)};box-shadow:0 0 ${i * 3}px ${tone(s.glow)}`;
+    const cell = el("span", "cell"); cell.append(orb);
+    label.append(input, cell, el("span", "", s.name), el("small", "", `reaches ${Math.round(s.reach * spread)} km`));
+    return label;
+  }));
+  $<HTMLInputElement>("#faint").checked = !!l.faint;
+  $<HTMLInputElement>("#when").value = l.when ?? "";
+  $("#save").textContent = exists ? "Save changes" : "Light it up";
+  $<HTMLButtonElement>("#save").disabled = l.stay < 0;
+  $<HTMLButtonElement>("#remove").hidden = !exists;
+  sheet.showModal();
+}
+$("#save").onclick = () => {
+  const { faint: _f, when: _w, ...rest } = now, when = $<HTMLInputElement>("#when").value.trim();
+  const next: Light = { ...rest, ...($<HTMLInputElement>("#faint").checked && { faint: true }), ...(when && { when }) };
+  lights = lights.some((l) => l.id === next.id) ? lights.map((l) => (l.id === next.id ? next : l)) : [...lights, next];
+  sheet.close(); changed();
+};
+$("#remove").onclick = () => { lights = lights.filter((l) => l.id !== now.id); sheet.close(); changed(); };
+$("#cancel").onclick = () => sheet.close();
+sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
+
+// How far light spreads
+const slider = $<HTMLInputElement>("#spread");
+const showSpread = () => { slider.value = String(spread); $("#spreadvalue").textContent = `${spread}×`; };
+slider.oninput = () => { spread = +slider.value; showSpread(); changed(); };
+showSpread();
+
+// Backup
+$("#export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, spread, lights }, null, 2)], { type: "application/json" }));
+  a.download = "have-been-backup.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$<HTMLInputElement>("#import").onchange = async (ev) => {
+  const input = ev.target as HTMLInputElement, file = input.files?.[0];
+  if (!file) return;
+  try {
+    const next = parse(await file.text());
+    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) { ({ lights, spread } = next); showSpread(); changed(); }
+  } catch (e) { say(e instanceof SyntaxError ? "That file isn't a backup of this map." : (e as Error).message); }
+  input.value = "";
+};
+draw(); words();

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+.claude/worktrees/
+# Location history is private: never commit it.
+Timeline*.json
+location-history*.json
+have-been-backup*.json
