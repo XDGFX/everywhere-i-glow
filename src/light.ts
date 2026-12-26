@@ -1,13 +1,14 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
+import { km } from "./distance";
 
 /** Reach is how far the light carries in km; glow is how bright it is at the centre. */
 export const STAYS = [
-  { name: "Passed through", reach: 30, glow: 0.25 },
-  { name: "A day", reach: 80, glow: 0.45 },
-  { name: "A few days", reach: 200, glow: 0.65 },
-  { name: "A few weeks", reach: 400, glow: 0.8 },
-  { name: "Months", reach: 650, glow: 0.9 },
-  { name: "Lived there", reach: 1000, glow: 1 },
+  { name: "Passed through", reach: 45, glow: 0.25 },
+  { name: "A day", reach: 120, glow: 0.45 },
+  { name: "A few days", reach: 300, glow: 0.65 },
+  { name: "A few weeks", reach: 600, glow: 0.8 },
+  { name: "Months", reach: 975, glow: 0.9 },
+  { name: "Lived there", reach: 1500, glow: 1 },
 ] as const;
 
 export type Light = { id: string; name: string; country: string; lat: number; lon: number; stay: number; faint?: boolean; when?: string };
@@ -18,19 +19,12 @@ export const falloff = (t: number) => {
   return 1 - u * u * (3 - 2 * u);
 };
 
-const RAD = Math.PI / 180;
-export function km(aLat: number, aLon: number, bLat: number, bLon: number) {
-  const h = Math.sin(((bLat - aLat) * RAD) / 2) ** 2 +
-    Math.cos(aLat * RAD) * Math.cos(bLat * RAD) * Math.sin(((bLon - aLon) * RAD) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
 const cache = new Map<string, number>();
 /** Average brightness over a country, 0 to 1. Overlapping lights take the brighter one, as drawn. */
-export function litShare(shape: any, lights: Light[], spread: number): number {
+export function litShare(shape: any, lights: Light[]): number {
   const seen = lights.filter((l) => !l.faint);
   if (!seen.length) return 0;
-  const key = shape.id + spread + "|" + seen.map((l) => `${l.lat},${l.lon},${l.stay}`).sort().join("|");
+  const key = shape.id + "|" + seen.map((l) => `${l.lat},${l.lon},${l.stay}`).sort().join("|");
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const N = 200, [lon, lat] = geoCentroid(shape);
@@ -50,7 +44,7 @@ export function litShare(shape: any, lights: Light[], spread: number): number {
     let best = 0;
     for (const l of seen) {
       const s = STAYS[l.stay];
-      best = Math.max(best, s.glow * falloff(km(p[1], p[0], l.lat, l.lon) / (s.reach * spread)));
+      best = Math.max(best, s.glow * falloff(km(p[1], p[0], l.lat, l.lon) / s.reach));
     }
     lit += a * best;
   }

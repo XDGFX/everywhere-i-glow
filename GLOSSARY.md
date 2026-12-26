@@ -5,7 +5,7 @@ A personal map of where someone has been, drawn as light rather than ticked-off 
 ## Language
 
 **Area**:
-One of a fixed set of patches of the world, spaced about 30 km apart everywhere, named after its main town. Every town belongs to exactly one.
+One of a fixed set of patches of the world, spaced about 30 km apart wherever there are towns, and named after its best-known one. It never crosses a border. Every town belongs to exactly one.
 _Avoid_: Region, city, pin
 
 **Stay**:
@@ -17,14 +17,11 @@ A stay where they never left the airport, or crossed without stopping. It glows,
 _Avoid_: Transit, layover (a layover spent in the city is a stay of a day or less)
 
 **Light**:
-What an area gives off because of the longest stay there. An area has at most one.
+What an area gives off because of the longest stay there. An area has at most one. It is remembered if any stay there is.
 _Avoid_: Marker, pin
 
 **Reach**:
-How far a light carries, set by its stay.
-
-**Spread**:
-The one setting that scales every light's reach.
+How far a light carries, set by its stay alone.
 
 **Not remembered**:
 A stay the person can't recall, usually from childhood. It glows blue and never counts.

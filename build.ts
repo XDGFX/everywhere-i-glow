@@ -46,11 +46,13 @@ const example = { version: 1, countsFrom: 2, places: {
 
 const alpha3 = new Map(countries.map((c: any) => [c.cca2, c.cca3]));
 alpha3.set("XK", "UNK");
-const cities = (await Bun.file("data/cities.tsv").text()).trim().split("\n").flatMap((l) => {
-  const [name, cc, lat, lon] = l.split("\t");
+const towns = (await Bun.file("data/towns.tsv").text()).trim().split("\n").map((l) => {
+  const [name, cc, ...rest] = l.split("\t");
   const code = alpha3.get(cc);
-  return code ? [[name, code, (+lat).toFixed(2), (+lon).toFixed(2)].join("\t")] : [];
+  if (!code) throw new Error(`No country for ${name}, ${cc}`);
+  return [name, code, ...rest].join("\t");
 }).join("\n");
+const packedTowns = Buffer.from(Bun.gzipSync(Buffer.from(towns), { level: 9 })).toString("base64");
 
 const at = (name: string, country: string, lat: number, lon: number, stay: number, faint = false) =>
   ({ id: name, name, country, lat, lon, stay, ...(faint && { faint }) });
@@ -67,7 +69,7 @@ const exampleLights = [
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string };
 async function page({ out, html, entry, example, embed = "", tail = "" }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __TOWNS__: JSON.stringify(packedTowns), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
