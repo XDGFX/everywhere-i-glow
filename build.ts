@@ -79,5 +79,6 @@ const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
 await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
+await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
-await Bun.write("dist/android/index.html", Bun.file("dist/prototype.html"));
+await Bun.write("dist/android/index.html", Bun.file("dist/live.html"));

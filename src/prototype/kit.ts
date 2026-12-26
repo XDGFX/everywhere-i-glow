@@ -273,7 +273,7 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const RAD = Math.PI / 180;
 export type Cam = { lon: number; lat: number; z: number };
 /** Shared camera: a point at the middle, and pixels per radian of the earth's surface there. */
-abstract class Mover {
+export abstract class Mover {
   cam: Cam = { lon: 135, lat: -12, z: 1 };
   /** How much of the bottom is covered, so the middle sits in what's left. */
   covered = 0;

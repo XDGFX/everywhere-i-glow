@@ -31,7 +31,7 @@ class MainActivity : Activity() {
         frame.addView(web)
         frame.setOnApplyWindowInsetsListener { v, insets ->
             val i = insets.getInsets(
-                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+                WindowInsets.Type.ime()
             )
             v.setPadding(i.left, i.top, i.right, i.bottom)
             WindowInsets.CONSUMED
