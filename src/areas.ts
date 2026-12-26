@@ -14,29 +14,29 @@ export function nearest<T extends Spot>(from: Spot, all: Iterable<T>): T | undef
   return best;
 }
 
-/** A light sits on its area's main town, so two lights in one area are in exactly the same place. */
+/** A light sits on its area's best-known town, so two lights in one area are in exactly the same place. */
 export const sameArea = (a: Spot, b: Spot) => a.country === b.country && a.lat === b.lat && a.lon === b.lon;
 
 /** Any stay someone remembers beats one they don't; then the longer stay wins. Above 0, `a` is the brighter. */
 export const compare = (a: Light, b: Light) => Number(!a.faint) - Number(!b.faint) || a.stay - b.stay;
 
-/**
- * Adds a light, or changes the one with its id, keeping one light per area. `other` is the light it met there, if
- * any: `kept` says whether that one stayed, which it does unless the new light is brighter.
- */
-export function put(lights: Light[], light: Light): { lights: Light[]; other?: Light; kept?: boolean } {
-  if (lights.some((l) => l.id === light.id)) return { lights: lights.map((l) => (l.id === light.id ? light : l)) };
+/** Adds a light, keeping one per area. `other` is the light already there, if any; `kept` says the new one didn't replace it. */
+export function add(lights: Light[], light: Light): { lights: Light[]; other?: Light; kept: boolean } {
   const other = lights.find((l) => sameArea(l, light));
-  if (!other) return { lights: [...lights, light] };
+  if (!other) return { lights: [...lights, light], kept: false };
   return compare(light, other) > 0
     ? { lights: lights.map((l) => (l === other ? light : l)), other, kept: false }
     : { lights, other, kept: true };
 }
 
-/** Moves lights saved before areas were fixed onto their areas. Those sharing an area become its brightest one. */
+/** Puts each light on its area, keeping the brightest where several share one. Repeated ids are made different. */
 export function settle(lights: Light[], areas: Spot[]): Light[] {
+  const ids = new Set<string>();
   return lights.reduce<Light[]>((all, l) => {
+    let id = l.id;
+    while (ids.has(id)) id += "+";
+    ids.add(id);
     const area = nearest(l, areas);
-    return put(all, area ? { ...l, lat: area.lat, lon: area.lon } : l).lights;
+    return add(all, { ...l, id, ...(area && { lat: area.lat, lon: area.lon }) }).lights;
   }, []);
 }

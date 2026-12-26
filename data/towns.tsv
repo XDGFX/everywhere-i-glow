@@ -4181,7 +4181,7 @@ Kingisepp	RU	Leningradskaya Oblast'	59.38	28.61	1
 Midland	US	Texas	32	-102.08	1
 Kibuye	RW	Western Province	-2.06	29.35	1
 San Lorenzo	PY	Central Department	-25.34	-57.51	
-Logan City	AU	Queensland	-27.64	153.11	
+Logan City	AU	Queensland	-27.64	153.11	1
 Budaun	IN	Uttar Pradesh	28.04	79.13	1
 Kyaukpyu	MM	Rakhine	19.43	93.55	1
 Modi‘in Makkabbim Re‘ut	IL	Central District	31.89	35.02	
@@ -11220,7 +11220,7 @@ Semiluki	RU	Voronezh Oblast	51.68	39.03
 Romulus	US	Michigan	42.22	-83.4	
 Tiquipaya	BO	Cochabamba	-17.34	-66.22	
 Humble	US	Texas	30	-95.26	
-Palmerston	AU	Northern Territory	-12.49	130.98	
+Palmerston	AU	Northern Territory	-12.49	130.98	1
 Çubuk	TR	Ankara	40.24	33.03	1
 Ashuganj City	BD	Chittagong	24.04	91.01	
 Luodian	CN	Shanghai	31.42	121.33	
@@ -20461,7 +20461,7 @@ Charlesbourg	CA	Quebec	46.9	-71.31
 Mawu	CN	Chongqing	29.59	107.31	
 Wysokie Mazowieckie	PL	Podlasie	52.92	22.52	1
 Jardim Helena	BR	São Paulo	-23.48	-46.41	
-Kalamunda	AU	Western Australia	-31.97	116.06	
+Kalamunda	AU	Western Australia	-31.97	116.06	1
 Kampil	IN	Uttar Pradesh	27.61	79.28	
 Atani	NG	Anambra	6.01	6.75	
 Shīrvān	IR	North Khorasan	37.4	57.93	1
@@ -20585,7 +20585,7 @@ Zuni Pueblo	US	New Mexico	35.07	-108.85	1
 Polýkastro	GR	Central Macedonia	40.99	22.57	
 Argenta	IT	Emilia-Romagna	44.61	11.84	
 Langenau	DE	Baden-Wurttemberg	48.5	10.12	
-Barkā’	OM	Al Batinah South	23.68	57.89	
+Barkā’	OM	Al Batinah South	23.68	57.89	1
 Chaska	US	Minnesota	44.79	-93.6	
 Quickborn	DE	Schleswig-Holstein	53.73	9.91	
 Pico Truncado	AR	Santa Cruz	-46.8	-67.96	1
@@ -22755,7 +22755,7 @@ Pampatar	VE	Nueva Esparta	11	-63.79
 Ararat village	AM	Ararat	39.83	44.7	
 Ouled Mimoun	DZ	Tlemcen	34.9	-1.03	
 Wölfersheim	DE	Hesse	50.4	8.82	
-Chilliwack	CA	British Columbia	49.17	-121.95	
+Chilliwack	CA	British Columbia	49.17	-121.95	1
 East Orange	US	New Jersey	40.77	-74.2	
 Suksun	RU	Perm Krai	57.15	57.4	1
 Puerto Leguízamo	CO	Putumayo Department	-0.19	-74.78	1
@@ -23445,7 +23445,7 @@ Fano	IT	The Marches	43.84	13.02
 Teisendorf	DE	Bavaria	47.85	12.82	
 Żuromin	PL	Mazovia	53.07	19.91	1
 Tyachiv	UA	Zakarpattia	48.01	23.57	
-Tweed Heads	AU	New South Wales	-28.18	153.55	
+Tweed Heads	AU	New South Wales	-28.18	153.55	1
 Bedworth	GB	England	52.48	-1.47	
 Borna	DE	Saxony	51.12	12.5	
 Buluan	PH	Autonomous Region in Muslim Mindanao	6.72	124.8	
@@ -30452,7 +30452,7 @@ Urazovo	RU	Belgorod Oblast	50.08	38.04
 Plumas Lake	US	California	39.02	-121.56	
 Markaz-e Ḩukūmat-e Sulţān-e Bakwāh	AF	Farah	32.24	62.95	1
 Ḩalfāyā	SY	Hama	35.26	36.61	
-Mie	JP	Oita	32.97	131.58	
+Mie	JP	Oita	32.97	131.58	1
 Ceyu	CN	Hebei	37.79	114.09	
 Aflou	DZ	Laghouat	34.11	2.1	1
 Big Rapids	US	Michigan	43.7	-85.48	1
@@ -32412,7 +32412,7 @@ Maó	ES	Balearic Islands	39.89	4.27	1
 Blue Earth	US	Minnesota	43.64	-94.1	1
 Muikamachi	JP	Niigata	37.07	138.88	
 Wells	US	Minnesota	43.75	-93.73	1
-Iwaizumi	JP	Iwate	39.85	141.8	
+Iwaizumi	JP	Iwate	39.85	141.8	1
 Old Tappan	US	New Jersey	41.01	-73.99	
 North Alamo	US	Texas	26.22	-98.13	
 Ping’an	CN	Chongqing	29.47	108.14	
@@ -40094,7 +40094,7 @@ Elverta	US	California	38.71	-121.46
 Guangcun	CN	Hainan	19.64	109.35	
 Jucurutu	BR	Rio Grande do Norte	-6.03	-37.02	1
 Aksubayevo	RU	Tatarstan Republic	54.85	50.8	1
-Kikonai	JP	Hokkaido	41.68	140.43	
+Kikonai	JP	Hokkaido	41.68	140.43	1
 Massenbachhausen	DE	Baden-Wurttemberg	49.18	9.04	
 Dāvūdābād	IR	Markazi	34.29	49.86	
 Corrigan	US	Texas	31	-94.83	1
@@ -40332,7 +40332,7 @@ Manduria	IT	Apulia	40.4	17.64	1
 Taft Heights	US	California	35.13	-119.47	
 Vijfhuizen	NL	North Holland	52.35	4.68	
 Pervomayskyi	UA	Donetsk	47.97	38.79	
-Ferntree Gully	AU	Victoria	-37.88	145.3	
+Ferntree Gully	AU	Victoria	-37.88	145.3	1
 Judaydat Yābūs	SY	Rif-dimashq	33.65	35.97	
 Amboasary	MG	Anosy	-25.03	46.38	1
 De Bilt	NL	Utrecht	52.11	5.18	
@@ -43163,7 +43163,7 @@ Dayr Istiyā	PS	West Bank	32.13	35.14
 Caldogno-Rettorgole-Cresole	IT	Veneto	45.61	11.5	
 Ron	IN	Karnataka	15.7	75.73	1
 Maurānwān	IN	Uttar Pradesh	26.43	80.88	1
-Sha'biyyat Al Hiyar	AE	Abu Dhabi	24.58	55.75	
+Sha'biyyat Al Hiyar	AE	Abu Dhabi	24.58	55.75	1
 Sidi Alouane	TN	Mahdia Governorate	35.38	10.94	
 Hiré	CI	Goh-Djiboua	6.19	-5.29	
 Fayence	FR	Provence-Alpes-Côte d'Azur	43.63	6.7	
@@ -46959,7 +46959,7 @@ Bla	ML	Ségou	12.95	-5.76	1
 Zeeland	NL	North Brabant	51.7	5.68	
 São Tiago de Custoias	PT	Porto	41.2	-8.63	
 Wilson	US	Kansas	38.83	-98.48	1
-Teseney	ER	Gash-Barka	15.11	36.66	
+Teseney	ER	Gash-Barka	15.11	36.66	1
 Cercy-la-Tour	FR	Bourgogne-Franche-Comté	46.86	3.65	
 Pälkäne	FI	Pirkanmaa	61.33	24.27	
 Sobolivka	UA	Vinnytsia	48.62	29.49	
@@ -47096,7 +47096,7 @@ Sar Āb Bīz-e Bālā	IR	Kohgiluyeh and Boyer-Ahmad	30.39	51.08
 Washington	US	Indiana	38.66	-87.17	
 Chianciano Terme	IT	Tuscany	43.04	11.81	
 Dianra	CI	Woroba	8.94	-6.25	
-Maloye Ganyushkino	KZ	Atyrau Oblisi	46.6	49.27	
+Maloye Ganyushkino	KZ	Atyrau Oblisi	46.6	49.27	1
 Ospino	VE	Portuguesa	9.3	-69.45	1
 Sâncraiu de Mureş	RO	Mureș County	46.55	24.53	
 Taşlıçay	TR	Ağrı	39.63	43.37	
@@ -57605,7 +57605,7 @@ Yellāpur	IN	Karnataka	14.96	74.71	1
 Schofield-Wheeler	US	Hawaii	21.48	-158.05	
 Espinasse-Vozelle	FR	Auvergne-Rhône-Alpes	46.13	3.32	
 Okoboji	US	Iowa	43.39	-95.15	
-Mường Lay	VN	Điện Biên Province	22	103.13	
+Mường Lay	VN	Điện Biên Province	22	103.13	1
 Sverdlov	AM	Lori	41.1	44.4	
 Neckenmarkt	AT	Burgenland	47.6	16.55	
 Santec	FR	Brittany	48.7	-4.03	
@@ -59455,7 +59455,7 @@ La Sauceda	MX	Guanajuato	20.9	-101.19
 Careaçu	BR	Minas Gerais	-22.04	-45.7	
 Alzenau in Unterfranken	DE	Bavaria	50.09	9.06	
 Zasechnoye	RU	Penza Oblast	53.11	45.08	
-Kochubey	RU	Dagestan	44.39	46.58	
+Kochubey	RU	Dagestan	44.39	46.58	1
 Saxon	CH	Valais	46.15	7.18	
 Matiari	PK	Sindh	25.6	68.45	
 Sosándra	GR	Central Macedonia	41	22.03	
@@ -72330,7 +72330,7 @@ Serhiyivka	UA	Donetsk	48.67	37.37
 Panorama Hills	CA	Alberta	51.15	-114.08	
 Duacı	TR	Antalya	36.97	30.65	
 Mullovka	RU	Ulyanovsk	54.2	49.4	
-Villa Alhué	CL	Santiago Metropolitan	-34.03	-71.1	
+Villa Alhué	CL	Santiago Metropolitan	-34.03	-71.1	1
 Fleetwood	US	Pennsylvania	40.45	-75.82	
 Adampur	IN	Haryana	29.28	75.47	
 Rāmpura	IN	Uttar Pradesh	26.35	79.18	
@@ -73394,7 +73394,7 @@ Clinton	US	Ohio	40.93	-81.63
 Marudūr	IN	Tamil Nadu	10.92	78.45	
 Goreloye	RU	Tambov Oblast	52.94	41.5	
 Shwegyin	MM	Bago Region	17.92	96.88	
-Puyehue	CL	Los Ríos Region	-40.66	-72.6	
+Puyehue	CL	Los Ríos Region	-40.66	-72.6	1
 Asfeld	FR	Grand Est	49.47	4.12	
 Keolu Hills	US	Hawaii	21.38	-157.73	
 Judenbach	DE	Thuringia	50.4	11.22	
@@ -107834,7 +107834,7 @@ Giv‘at Koaẖ	IL	Central District	32.03	34.94
 Cieneguilla	MX	Oaxaca	16.18	-96.39	
 Haojiaqiao	CN	Ningxia	38.02	106.28	
 Stuhr	DE	Lower Saxony	53.03	8.75	
-La Ensenada	CL	Los Lagos Region	-41.21	-72.54	
+La Ensenada	CL	Los Lagos Region	-41.21	-72.54	1
 Čabar	HR	Primorje-Gorski Kotar	45.6	14.65	
 Sagrado	IT	Friuli Venezia Giulia	45.87	13.48	
 Nokor Pheas	KH	Siem Reap	13.65	103.73	
@@ -114156,7 +114156,7 @@ Viggiù	IT	Lombardy	45.87	8.91
 Bagni di Lucca	IT	Tuscany	44.01	10.55	
 Tiger Point	US	Florida	30.38	-87.06	
 Clear Lake Riviera	US	California	38.95	-122.72	
-Garfield	AU	Victoria	-38.09	145.68	
+Garfield	AU	Victoria	-38.09	145.68	1
 Lemu	FI	Southwest Finland	60.57	21.97	
 Sitalá	MX	Chiapas	17.02	-92.31	
 Jaciara	BR	Mato Grosso	-15.97	-54.97	
@@ -122444,7 +122444,7 @@ Montestruc-sur-Gers	FR	Occitanie	43.79	0.63
 Lussac-les-Églises	FR	New Aquitaine	46.35	1.17	
 Izvorul Rece	RO	Dolj	44.36	23.75	
 Hryhoro-Bryhadyrivka	UA	Poltava	48.97	33.89	
-Palm Island	AU	Queensland	-18.74	146.58	
+Palm Island	AU	Queensland	-18.74	146.58	1
 Arden	DK	North Denmark	56.77	9.86	
 Saint-Germain-la-Blanche-Herbe	FR	Normandy	49.18	-0.4	
 Brăneşti	RO	Gorj County	44.65	23.47	
@@ -124280,7 +124280,7 @@ Anglès	FR	Occitanie	43.56	2.56
 Varımlı	TR	Şırnak	37.19	41.83	
 Kovalivka	UA	Cherkasy	50.17	32.06	
 Nizami	AM	Ararat	40.09	44.41	
-Howard	AU	Queensland	-25.32	152.56	
+Howard	AU	Queensland	-25.32	152.56	1
 Feričanci	HR	County of Osijek-Baranja	45.53	17.98	
 Artane	IE	Leinster	53.39	-6.21	
 Passo di Treia	IT	The Marches	43.29	13.33	
@@ -125263,7 +125263,7 @@ Kloppenheim	DE	Hesse	50.09	8.31
 Longstanton	GB	England	52.28	0.05	
 Tigbao	PH	Bicol Region	12.55	123.34	
 Scăeşti	RO	Dolj	44.47	23.58	
-Huentelauquén	CL	Coquimbo Region	-31.58	-71.53	
+Huentelauquén	CL	Coquimbo Region	-31.58	-71.53	1
 Saint-Pierre-des-Échaubrognes	FR	New Aquitaine	46.99	-0.74	
 Colonia Renacimiento	MX	Guerrero	16.76	-98.18	
 Santa Cruz de la Loma (Tepetates)	MX	Jalisco	20.49	-103.55	
@@ -151551,7 +151551,7 @@ Torre di Ruggiero	IT	Calabria	38.65	16.37
 Paso San Juan	MX	Veracruz	19.2	-96.32	
 Carrizalillo	MX	Guerrero	16.61	-98.76	
 Valea Nicovani	RO	Prahova	44.96	26.19	
-The Rock	AU	New South Wales	-35.27	147.11	
+The Rock	AU	New South Wales	-35.27	147.11	1
 Godveerdegem	BE	Flanders	50.86	3.82	
 Sankt Peterzell	CH	Saint Gallen	47.32	9.18	
 Susacón	CO	Boyacá	6.23	-72.69	
@@ -154755,7 +154755,7 @@ Kisasa	TZ	Dodoma	-6.18	35.79
 Tra Que Vegetable Village	VN	Da Nang City	15.9	108.34	
 Jadder Cemetery	YE	Amanat Alasimah	15.47	44.18	
 Orange Farm	ZA	Gauteng	-26.48	27.87	
-San José de la Mariquina	CL	Los Ríos Region	-39.54	-72.97	
+San José de la Mariquina	CL	Los Ríos Region	-39.54	-72.97	1
 San Luis de Planes	HN	Santa Bárbara Department	14.98	-88.13	
 Santiaguito (Santiaguito de Velázquez)	MX	Jalisco	20.73	-102.24	
 Çiftepınar	TR	Mersin	36.71	34.35	
@@ -168549,7 +168549,7 @@ Oriskany Falls	US	New York	42.94	-75.46
 Mount Pleasant	CA	Alberta	51.07	-114.08	
 Kildare-Redonda	CA	Manitoba	49.9	-96.99	
 Aranguren	AR	Entre Rios	-32.24	-60.16	
-Teralba	AU	New South Wales	-32.97	151.6	
+Teralba	AU	New South Wales	-32.97	151.6	1
 Molendinar	AU	Queensland	-27.97	153.36	
 Franklin	AU	Australian Capital Territory	-35.2	149.14	
 Coux	FR	Auvergne-Rhône-Alpes	44.73	4.62	
@@ -180354,7 +180354,7 @@ Biddestone	GB	England	51.46	-2.2
 Farindola	IT	Abruzzo	42.44	13.82	
 Navarro	PE	San Martín Department	-6.33	-75.75	
 Ubinas	PE	Moquegua Department	-16.4	-70.87	
-Whitsundays	AU	Queensland	-20.12	148.91	
+Whitsundays	AU	Queensland	-20.12	148.91	1
 Edjambo	CI	Comoé District	5.2	-2.96	
 Saloh	IN	Punjab	31.11	76.13	
 Wanzele	BE	Flanders	50.97	3.96	
@@ -180376,7 +180376,7 @@ Estacion	PH	Central Luzon	15.7	120.61
 Fortaleza dos Valos	BR	Rio Grande do Sul	-28.8	-53.22	
 Donnington	GB	England	51.95	-1.72	
 Sāmanattam	IN	Tamil Nadu	9.87	78.15	
-Bluewater	AU	Queensland	-19.18	146.56	
+Bluewater	AU	Queensland	-19.18	146.56	1
 Ormeignies	BE	Wallonia	50.6	3.75	
 Nangrékro	CI	Sassandra-Marahoue	6.93	-5.86	
 Komorní Lhotka	CZ	Moravian-Silesian Region	49.66	18.53	
@@ -188188,7 +188188,7 @@ Novo Itacolomi	BR	Paraná	-23.76	-51.51
 Saint-Alphonse-de-Granby	CA	Quebec	45.33	-72.82	
 Tafolo	CI	Vallée du Bandama District	8.27	-4.99	
 Ulmarra	AU	New South Wales	-29.63	153.03	
-St George	AU	Queensland	-27.95	148.61	
+St George	AU	Queensland	-27.95	148.61	1
 Embleton	AU	Western Australia	-31.9	115.91	
 Folx-les-Caves	BE	Wallonia	50.66	4.94	
 Adliswil / Buttenau	CH	Zurich	47.3	8.53	
@@ -202709,7 +202709,7 @@ Eltham	NZ	Taranaki Region	-39.43	174.3
 Normandale	NZ	Wellington Region	-41.2	174.88	
 Seven Hills	AU	Queensland	-27.48	153.07	
 Muthmannsdorf	AT	Lower Austria	47.84	16.11	
-Tyalgum	AU	New South Wales	-28.36	153.21	
+Tyalgum	AU	New South Wales	-28.36	153.21	1
 Hallidays Point	AU	New South Wales	-32.07	152.5	
 Hoelbeek	BE	Flanders	50.87	5.56	
 Port Stanley	CA	Ontario	42.67	-81.22	
@@ -207317,7 +207317,7 @@ Kahen-Zagna	CI	Montagnes	6.97	-7.55
 Niujiapai	CN	Tianjin	39.52	117.29	
 Champs-sur-Yonne	FR	Bourgogne-Franche-Comté	47.73	3.6	
 Obermieming	AT	Tyrol	47.31	10.97	
-Sun Village	ZA	North West	-25.36	27.1	
+Sun Village	ZA	North West	-25.36	27.1	1
 Neils Pond Estates	CA	Newfoundland and Labrador	47.53	-52.86	
 Viñuela	ES	Andalusia	36.86	-4.14	
 Saint-Manvieu	FR	Normandy	49.18	-0.5	
@@ -207497,7 +207497,7 @@ Zeccone	IT	Lombardy	45.26	9.2
 San Carlos	PA	Chiriquí Province	8.52	-82.5	
 La Mesa	PA	Los Santos Province	7.66	-80.62	
 Gullspång	SE	Västra Götaland	58.99	14.1	
-Wurrumiyanga	AU	Northern Territory	-11.76	130.63	
+Wurrumiyanga	AU	Northern Territory	-11.76	130.63	1
 Beulah Park	AU	South Australia	-34.92	138.65	
 Welschingen	DE	Baden-Wurttemberg	47.82	8.76	
 Merișani	RO	Teleorman County	44.25	24.88	
@@ -208316,7 +208316,7 @@ Roccabruna	IT	Piedmont	44.47	7.34
 Lierop	NL	North Brabant	51.42	5.68	
 Duizel	NL	North Brabant	51.37	5.3	
 Rădești	RO	Galați County	46.07	27.79	
-Dampier Peninsula	AU	Western Australia	-16.93	122.87	
+Dampier Peninsula	AU	Western Australia	-16.93	122.87	1
 Garstedt	DE	Lower Saxony	53.28	10.16	
 Ryhall	GB	England	52.69	-0.47	
 Godshill	GB	England	50.63	-1.25	
@@ -210235,7 +210235,7 @@ Cortenova	IT	Lombardy	46	9.38
 Bucșești	RO	Bacău County	46.48	26.58	
 Wemmershoek	ZA	Western Cape	-33.87	19.04	
 Renmark West	AU	South Australia	-34.17	140.71	
-St George Ranges	AU	Western Australia	-18.98	125.01	
+St George Ranges	AU	Western Australia	-18.98	125.01	1
 Sandringham	AU	New South Wales	-33.99	151.14	
 Waldheim	CA	Saskatchewan	52.62	-106.65	
 Anamakro	CI	Lacs District	7.36	-4	
@@ -220485,7 +220485,7 @@ Crescent Beach	CA	British Columbia	49.05	-122.88
 Mont-Carmel	CA	Quebec	47.44	-69.86	
 Kouyatouo	CI	Montagnes	7.05	-8.09	
 Koulokakaha	CI	Savanes District	9.47	-5.57	
-La Junta	CL	Aysén	-43.97	-72.41	
+La Junta	CL	Aysén	-43.97	-72.41	1
 Puerto Bogotá	CO	Cundinamarca	5.2	-74.73	
 Niederlangen	DE	Lower Saxony	52.86	7.28	
 Manschnow	DE	Brandenburg	52.55	14.55	
@@ -221109,7 +221109,7 @@ Gnénaholoké	CI	Bas-Sassandra District	4.61	-7.38
 Tchassanankaha	CI	Savanes District	9.6	-5.25	
 Dangrézo	CI	Woroba	8.05	-7.09	
 Luncșoara	RO	Bihor County	47.04	22.54	
-Wellesley Islands	AU	Queensland	-16.63	139.4	
+Wellesley Islands	AU	Queensland	-16.63	139.4	1
 Huntspill	GB	England	51.21	-2.99	
 Gainford	GB	England	54.55	-1.74	
 Pieve Fissiraga	IT	Lombardy	45.26	9.46	
@@ -221219,7 +221219,7 @@ Montegalda	IT	Veneto	45.45	11.68
 Jawornik Polski	PL	Subcarpathia	49.89	22.29	
 Pınar	TR	Ağrı	39.55	42.76	
 Senala Village	TV	Funafuti	-8.52	179.2	
-Gunbalanya	AU	Northern Territory	-12.32	133.05	
+Gunbalanya	AU	Northern Territory	-12.32	133.05	1
 Hayes Subdivision	CA	Nova Scotia	45.06	-64.59	
 Pohan	CI	Montagnes	6.59	-8.09	
 Agbakro	CI	Lacs District	7.76	-3.97	
@@ -223261,7 +223261,7 @@ Arendtsville	US	Pennsylvania	39.92	-77.3
 Highland Hills	US	Ohio	41.45	-81.52	
 Koongamia	AU	Western Australia	-31.91	116.04	
 Sakassou	CI	Lacs District	6.55	-4.82	
-San Juan Bautista	CL	Valparaiso	-33.64	-78.83	
+San Juan Bautista	CL	Valparaiso	-33.64	-78.83	1
 Kilham	GB	England	54.06	-0.38	
 Drezzo	IT	Lombardy	45.82	8.99	
 Ahuatenco	MX	México	18.95	-99.33	
@@ -224693,7 +224693,7 @@ Deerfield	US	Michigan	41.89	-83.78
 West Winfield	US	New York	42.89	-75.19	
 Log Lane Village	US	Colorado	40.27	-103.83	
 Pierce	US	Colorado	40.64	-104.76	
-Kakadu	AU	Northern Territory	-12.87	132.47	
+Kakadu	AU	Northern Territory	-12.87	132.47	1
 Devon Park	AU	South Australia	-34.89	138.58	
 Saint-David	CA	Quebec	45.96	-72.86	
 Yakokoroko	CI	Zanzan District	8.07	-3.08	
@@ -226699,7 +226699,7 @@ Waverly	US	Florida	27.98	-81.61
 Black Creek	US	North Carolina	35.64	-77.93	
 Lost City	US	Oklahoma	35.99	-95.14	
 Kelchsau	AT	Tyrol	47.38	12.13	
-King Leopold Ranges	AU	Western Australia	-17.11	125.48	
+King Leopold Ranges	AU	Western Australia	-17.11	125.48	1
 Littleton	AU	New South Wales	-33.5	150.14	
 Bladen	BZ	Toledo District	16.47	-88.62	
 Zadéhe	CI	Zanzan District	8.27	-3.1	
@@ -229114,7 +229114,7 @@ Woods Bay	US	Montana	48	-114.05
 Karnburg	AT	Carinthia	46.69	14.31	
 Gepps Cross	AU	South Australia	-34.84	138.6	
 Kiels Mountain	AU	Queensland	-26.66	153.01	
-Miniyeri	AU	Northern Territory	-15.23	134.08	
+Miniyeri	AU	Northern Territory	-15.23	134.08	1
 Villers-Saint-Ghislain	BE	Wallonia	50.43	4.04	
 Blackman Eddy	BZ	Cayo District	17.22	-88.92	
 Saint-Gabriel-Lalemant	CA	Quebec	47.38	-69.93	
@@ -229202,7 +229202,7 @@ Widuchowa	PL	Świętokrzyskie	50.49	20.8
 Borkowice	PL	Mazovia	51.32	20.68	
 Cueni	RO	Vâlcea County	44.89	24.08	
 Condrea	RO	Galați County	45.71	27.43	
-Telfer	AU	Western Australia	-21.21	123.26	
+Telfer	AU	Western Australia	-21.21	123.26	1
 Nunderi	AU	New South Wales	-28.32	153.46	
 Pato	CI	Vallée du Bandama District	7.33	-5.34	
 Kouadio-Tanoukro	CI	Vallée du Bandama District	7.53	-5.08	
@@ -229223,7 +229223,7 @@ Lemon Grove	US	Florida	27.56	-81.68
 Malta	US	Ohio	39.65	-81.86	
 Bokchito	US	Oklahoma	34.02	-96.14	
 Dorf	AT	Upper Austria	47.9	13.95	
-Lake Clifton	AU	Western Australia	-32.81	115.69	
+Lake Clifton	AU	Western Australia	-32.81	115.69	1
 White Lake	CA	British Columbia	50.88	-119.3	
 Slavkov pod Hostýnem	CZ	Zlín	49.38	17.67	
 Pržno	CZ	Zlín	49.39	17.94	
@@ -229302,7 +229302,7 @@ Chili	US	New Mexico	36.11	-106.15
 Thernberg	AT	Lower Austria	47.65	16.18	
 Innertreffling	AT	Upper Austria	48.35	14.38	
 Bickley	AU	Western Australia	-32	116.11	
-Sandover	AU	Northern Territory	-21.96	135.51	
+Sandover	AU	Northern Territory	-21.96	135.51	1
 Cannons Creek	AU	Victoria	-38.21	145.32	
 King's Point	CA	Newfoundland and Labrador	49.58	-56.18	
 Paraladougou	CI	Vallée du Bandama District	8.41	-4.71	
@@ -229471,7 +229471,7 @@ Cutler	US	Maine	44.66	-67.2
 Shoshoni	US	Wyoming	43.24	-108.11	1
 Fish Springs	US	Nevada	38.95	-119.65	
 Deutsch Jahrndorf	AT	Burgenland	48.01	17.11	
-Gabbadah	AU	Western Australia	-31.29	115.51	
+Gabbadah	AU	Western Australia	-31.29	115.51	1
 Mmokolodi	BW	Kweneng	-24.7	25.82	
 Garson	CA	Manitoba	50.08	-96.71	
 Hopewell Cape	CA	New Brunswick	45.85	-64.58	
@@ -230299,7 +230299,7 @@ Cordun	RO	Mehedinți County	44.69	23.04
 Grove City	US	Minnesota	45.15	-94.68	
 Kinsman Center	US	Ohio	41.45	-80.58	
 Schöfens	AT	Tyrol	47.13	11.46	
-Kulnura	AU	New South Wales	-33.21	151.18	
+Kulnura	AU	New South Wales	-33.21	151.18	1
 Virgin Arm-Carter's Cove	CA	Newfoundland and Labrador	49.53	-54.78	
 Saint-Léolin	CA	New Brunswick	47.77	-65.17	
 Gaponoroguhé	CI	Sassandra-Marahoue	6.51	-6.6	
@@ -231118,7 +231118,7 @@ Saint David	US	Illinois	40.49	-90.05
 Mühlbach	AT	Salzburg	47.92	13.02	
 Vorderbruck	AT	Lower Austria	47.88	15.91	
 Marryatville	AU	South Australia	-34.93	138.65	
-Moreton Island	AU	Queensland	-27.22	153.39	
+Moreton Island	AU	Queensland	-27.22	153.39	1
 Baugnies	BE	Wallonia	50.56	3.55	
 Carmacks	CA	Yukon	62.09	-136.29	1
 McBride	CA	British Columbia	53.3	-120.17	1
@@ -232380,7 +232380,7 @@ Beschling	AT	Vorarlberg	47.19	9.68
 Aufhausen	AT	Salzburg	47.3	12.76	
 Stanford Merthyr	AU	New South Wales	-32.82	151.49	
 Heatherbrae	AU	New South Wales	-32.79	151.74	
-Beswick	AU	Northern Territory	-14.56	133.12	
+Beswick	AU	Northern Territory	-14.56	133.12	1
 Lockyer Waters	AU	Queensland	-27.45	152.41	
 Touloukoro	CI	Woroba	7.82	-6.2	
 Fembiasso	CI	Denguélé District	9.64	-6.93	

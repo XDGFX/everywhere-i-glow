@@ -16,12 +16,12 @@ if (!folder) throw new Error("Usage: bun scripts/areas.ts <folder with cities500
 const lines = async (path: string) => (await Bun.file(path).text()).trim().split("\n");
 
 const regions = new Map((await lines(`${folder}/admin1CodesASCII.txt`)).map((l) => l.split("\t").slice(0, 2) as [string, string]));
-const known = new Set(countries.map((c: any) => c.cca2)).add("XK");
+const codes = new Set(countries.map((c: any) => c.cca2)).add("XK");
 const round = (s: string) => +(+s).toFixed(2);
 
 const towns: Town[] = (await lines(`${folder}/cities500.txt`)).flatMap((l) => {
   const f = l.split("\t"), kind = f[7], cc = f[8], population = +f[14];
-  if (!known.has(cc) || / city centre$/i.test(f[1])) return [];
+  if (!codes.has(cc) || / city centre$/i.test(f[1])) return [];
   // How many names a town has across languages says more about fame than its population does.
   const names = f[3] ? f[3].split(",").length : 0;
   const fame = Math.log10(Math.max(population, 300)) + 2 * Math.log10(1 + names) + (kind === "PPLC" ? 2 : kind === "PPLA" ? 0.4 : 0);
@@ -39,22 +39,22 @@ towns.sort((a, b) => b.fame - a.fame);
 const distance = (a: Town, b: Town) => km(a.lat, a.lon, b.lat, b.lon);
 const areas = new Set<Town>();
 for (const own of Map.groupBy(towns, (t) => t.cc).values()) {
-  const named = own.filter((t) => !t.district), candidates = named.length ? named : own;
-  // Sorted by latitude, so a search only looks at the band that could be close enough.
+  // A district only names an area where there's no town nearby.
+  const candidates = own.filter((t) => !t.district), districts = own.filter((t) => t.district);
   let centres: Town[] = [];
   const free = (t: Town, gap: number, except?: Town) =>
     centres.every((c) => c === except || Math.abs(c.lat - t.lat) > gap / 110 || distance(c, t) >= gap);
-  for (const t of candidates) if (free(t, SPACING)) centres.push(t);
+  for (const t of [...candidates, ...districts]) if (free(t, SPACING)) centres.push(t);
   const nearest = (t: Town) => {
     let best = centres[0], d = Infinity;
     for (const c of centres) { if (Math.abs(c.lat - t.lat) > SPACING / 110) continue; const e = distance(c, t); if (e < d) { d = e; best = c; } }
     return best;
   };
   // Moving one area changes which towns its neighbours hold, so go round until nothing moves.
-  for (let round = 0, moved = true; moved && round < 10; round++) {
+  for (let pass = 0, moved = true; moved && pass < 10; pass++) {
     moved = false;
     for (const [centre, group] of Map.groupBy(candidates, nearest)) {
-      const better = group.find((t) => t === centre || free(t, NEAREST, centre))!;
+      const better = group.find((t) => t === centre || free(t, NEAREST, centre)) ?? centre;
       if (better === centre) continue;
       centres = centres.map((c) => (c === centre ? better : c));
       moved = true;

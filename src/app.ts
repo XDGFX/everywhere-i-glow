@@ -2,7 +2,7 @@ import { geoEqualEarth, geoPath } from "d3-geo";
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { feature } from "topojson-client";
-import { nearest, put, sameArea, settle } from "./areas";
+import { add, nearest, sameArea, settle } from "./areas";
 import { STAYS, areaOf, falloff, litShare, type Light } from "./light";
 
 declare const __PLACES__: { code: string; name: string; country: boolean }[];
@@ -44,17 +44,20 @@ function parse(text: string): Light[] {
 /** Says so when lights just settled into their areas had to share one. */
 function sayShared(before: number) {
   const shared = before - lights.length;
-  if (shared) say(`${plural(shared, "place", "places")} shared an area with a longer stay, which now stands for both.`);
+  if (shared) say(`${plural(shared, "place", "places")} shared an area with another, which now stands for both.`);
 }
 let lights: Light[] = settle(__EXAMPLE__ ?? [], areas);
 if (!__EXAMPLE__) try {
   const s = localStorage.getItem(KEY);
   if (s) { const saved = parse(s); lights = settle(saved, areas); sayShared(saved.length); }
 } catch (e) { console.error("Could not load saved lights", e); }
+/** Redraws and saves. False means the browser wouldn't store it, and the page says so. */
 function changed() {
+  let stored = true;
   if (!__EXAMPLE__) try { localStorage.setItem(KEY, JSON.stringify({ version: 1, lights })); say(""); }
-  catch { say("This browser won't store your map. Export a backup before you close the page."); }
+  catch { stored = false; say("This browser won't store your map. Export a backup before you close the page."); }
   draw(); words();
+  return stored;
 }
 
 // Map
@@ -187,7 +190,9 @@ search.oninput = () => {
   const q = fold(search.value.trim());
   const [town, where] = q.split(",").map((s) => s.trim());
   const pool = q.length < 2 ? [] : towns.filter((c) => c.key.startsWith(town) && (!where || [c.region, countryName.get(c.country)!].some((w) => fold(w).startsWith(where))));
-  $("#results").replaceChildren(...pool.slice(0, 8).map((c) => {
+  // A town typed in full always shows, however many better-known ones start the same way.
+  const exact = pool.filter((c) => c.key === town), shown = [...exact, ...pool.filter((c) => c.key !== town).slice(0, Math.max(0, 8 - exact.length))];
+  $("#results").replaceChildren(...shown.map((c) => {
     const b = el("button", "result") as HTMLButtonElement;
     b.append(el("span", "", c.name), el("small", "", [c.region, countryName.get(c.country)].filter(Boolean).join(", ")));
     b.onclick = () => {
@@ -233,10 +238,11 @@ const alreadyLit = (other: Light, l: Light) =>
 $("#save").onclick = () => {
   const { faint: _f, when: _w, ...rest } = now, when = $<HTMLInputElement>("#when").value.trim();
   const next: Light = { ...rest, ...($<HTMLInputElement>("#faint").checked && { faint: true }), ...(when && { when }) };
-  const { lights: all, other, kept } = put(lights, next);
   sheet.close();
-  if (!kept) { lights = all; changed(); }
-  if (other) say(kept ? alreadyLit(other, next) : `${next.name} now lights this area instead of ${other.name}.`);
+  if (lights.some((l) => l.id === next.id)) { lights = lights.map((l) => (l.id === next.id ? next : l)); changed(); return; }
+  const { lights: all, other, kept } = add(lights, next);
+  lights = all;
+  if ((kept || changed()) && other) say(kept ? alreadyLit(other, next) : `${next.name} now lights this area instead of ${other.name}.`);
 };
 $("#remove").onclick = () => { lights = lights.filter((l) => l.id !== now.id); sheet.close(); changed(); };
 $("#cancel").onclick = () => sheet.close();
@@ -254,7 +260,7 @@ $<HTMLInputElement>("#import").onchange = async (ev) => {
   if (!file) return;
   try {
     const next = parse(await file.text());
-    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) { lights = settle(next, areas); changed(); sayShared(next.length); }
+    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) { lights = settle(next, areas); if (changed()) sayShared(next.length); }
   } catch (e) { say(e instanceof SyntaxError ? "That file isn't a backup of this map." : (e as Error).message); }
   input.value = "";
 };

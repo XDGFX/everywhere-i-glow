@@ -23,6 +23,7 @@ Open `dist/index.html` for an empty map, or `dist/example.html` for one with mad
 Code is [GPL-3.0](LICENSE). Bundled data keeps its own licence:
 
 - Towns: [GeoNames](https://www.geonames.org) `cities500`, CC BY 4.0, trimmed to `data/towns.tsv` by `scripts/areas.ts`, which also
-  picks the towns that name an area
+  picks the towns that name an area. The same file has Antarctic stations from `data/antarctica.tsv`, and places
+  with no town from mledoze/countries (ODbL)
 - Country names and codes: [mledoze/countries](https://github.com/mledoze/countries), ODbL 1.0
 - Borders: [Natural Earth](https://www.naturalearthdata.com), public domain, simplified at build time
