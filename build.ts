@@ -1,5 +1,6 @@
 import countries from "world-countries";
 import atlas from "world-atlas/countries-50m.json";
+import land from "world-atlas/land-10m.json";
 import { presimplify, quantile, simplify } from "topojson-simplify";
 import { feature, quantize } from "topojson-client";
 import { geoCentroid } from "d3-geo";
@@ -41,6 +42,8 @@ const weighted = presimplify(topo);
 const small = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
 const rough = quantize(simplify(weighted, quantile(weighted, 0.87)), 1e4);
 
+const fineLand = presimplify(land as any);
+
 const example = { version: 1, countsFrom: 2, places: {
   AUS: { level: 4 }, NZL: { level: 3 }, USA: { level: 2, faint: true, years: "Age 2", note: "One city" }, GBR: { level: 3 }, FRA: { level: 2 },
   ITA: { level: 3 }, DEU: { level: 2 }, JPN: { level: 3 }, SGP: { level: 0 }, ARE: { level: 0 }, IDN: { level: 2 }, VAT: { level: 1 }, CHE: { level: 1 }, HKG: { level: 2 }, CAN: { level: 2, faint: true } } };
@@ -65,10 +68,10 @@ const exampleLights = [
   at("Singapore", "SGP", 1.29, 103.85, 0), at("Dubai", "ARE", 25.07, 55.17, 0),
 ];
 
-type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string };
-async function page({ out, html, entry, example, embed = "", tail = "" }: Page) {
+type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
+async function page({ out, html, entry, example, embed = "", tail = "", coast = null }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __RELIEF__: JSON.stringify(coast ? Buffer.from(await Bun.file("data/relief.webp").arrayBuffer()).toString("base64") : ""), __ROADS__: JSON.stringify(coast ? Buffer.from(await Bun.file("data/roads.bin").arrayBuffer()).toString("base64") : ""), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
@@ -79,6 +82,6 @@ const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
 await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
-await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null });
+await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(fineLand, quantile(fineLand, 0.35)), 4e4) });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
 await Bun.write("dist/android/index.html", Bun.file("dist/live.html"));
