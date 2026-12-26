@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the map, and to Google only when the phone can encrypt it end to end. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="trips/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="trips/" />
+    </device-transfer>
+</data-extraction-rules>

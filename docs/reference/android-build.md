@@ -27,5 +27,5 @@ Without them, `bun run android` still works but the release APK comes out unsign
 
 ## Things that would lose trips
 
-Trips are in the WebView's local storage, tied to the app's ID and to the made-up address in
-`HOME` in `MainActivity.kt`. Changing either starts an empty map.
+Trips are files belonging to the app's ID, `io.github.xdgfx.havebeen`. Changing the ID starts an empty
+map, and uninstalling deletes them. [Trip storage](trip-storage.md) covers the files and backups.

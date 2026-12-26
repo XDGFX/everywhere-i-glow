@@ -4,6 +4,7 @@ import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { feature } from "topojson-client";
 import { add, nearest, sameArea, settle } from "./areas";
 import { STAYS, areaOf, falloff, litShare, type Light } from "./light";
+import { exportBackup, openTrips, saveTrips } from "./trips";
 
 declare const __PLACES__: { code: string; name: string; country: boolean }[];
 declare const __TOPO__: any;
@@ -29,10 +30,19 @@ const el = (tag: string, cls = "", text = "") => {
   return n;
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const say = (t: string) => { $("#status").textContent = t; };
+/** The map an import replaced, offered back beside every message until the next change. */
+let replaced: Light[] | undefined;
+function say(t: string) {
+  $("#status").replaceChildren(t);
+  if (replaced) {
+    const undo = el("button", "btn", "Undo import"), before = replaced;
+    undo.onclick = () => { lights = before; changed(); };
+    $("#status").append(" ", undo);
+  }
+  if (t) $("#status").scrollIntoView({ block: "nearest" });
+}
 
 // Storage
-const KEY = "have-been.v1";
 function parse(text: string): Light[] {
   const raw = JSON.parse(text);
   const ok = raw?.version === 1 && Array.isArray(raw.lights) && raw.lights.every((l: any) =>
@@ -41,23 +51,36 @@ function parse(text: string): Light[] {
   if (!ok) throw new Error("That file isn't a backup of this map.");
   return raw.lights;
 }
-/** Says so when lights just settled into their areas had to share one. */
-function sayShared(before: number) {
+const backup = () => JSON.stringify({ version: 1, lights }, null, 2);
+/** What to say when lights just settled into their areas had to share one. */
+function sharedAreas(before: number) {
   const shared = before - lights.length;
-  if (shared) say(`${plural(shared, "place", "places")} shared an area with another, which now stands for both.`);
+  return shared ? `${plural(shared, "place", "places")} shared an area with another, which now stands for both.` : "";
 }
 let lights: Light[] = settle(__EXAMPLE__ ?? [], areas);
+let canSave = !__EXAMPLE__;
+const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
 if (!__EXAMPLE__) try {
-  const s = localStorage.getItem(KEY);
-  if (s) { const saved = parse(s); lights = settle(saved, areas); sayShared(saved.length); }
-} catch (e) { console.error("Could not load saved lights", e); }
-/** Redraws and saves. False means the browser wouldn't store it, and the page says so. */
-function changed() {
-  let stored = true;
-  if (!__EXAMPLE__) try { localStorage.setItem(KEY, JSON.stringify({ version: 1, lights })); say(""); }
-  catch { stored = false; say("This browser won't store your map. Export a backup before you close the page."); }
+  const { trips, trouble } = openTrips(parse);
+  lights = settle(trips ?? [], areas);
+  if (trips) say(sharedAreas(trips.length));
+  if (trouble === "recovered") say("Your map couldn't be opened, so this is how it was before your last change.");
+  if (trouble === "lost") say("Your saved map couldn't be read, so this one starts empty. The old one has been kept. If you have a backup, import it.");
+} catch (e) {
+  // Saving now could replace a map that is still there.
+  canSave = false;
+  console.error("Could not open the saved map", e);
+  say(UNREACHABLE);
+}
+/** Redraws and saves. False means the change wasn't stored, and the page says so. */
+function changed(): boolean {
+  let trouble = canSave || __EXAMPLE__ ? "" : UNREACHABLE;
+  if (canSave) try { saveTrips(backup()); }
+  catch (e) { console.error("Could not save the map", e); trouble = "Your last change couldn't be saved. Export a backup before you close Have Been."; }
+  replaced = undefined;
+  say(trouble);
   draw(); words();
-  return stored;
+  return !trouble;
 }
 
 // Map
@@ -251,18 +274,18 @@ $("#cancel").onclick = () => sheet.close();
 sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
 
 // Backup
-$("#export").onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, lights }, null, 2)], { type: "application/json" }));
-  a.download = "have-been-backup.json"; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+$("#export").onclick = () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup());
+addEventListener("exported", (e) => say((e as CustomEvent<boolean>).detail ? "Backup saved." : "The backup couldn't be saved. Try another folder."));
 $<HTMLInputElement>("#import").onchange = async (ev) => {
   const input = ev.target as HTMLInputElement, file = input.files?.[0];
   if (!file) return;
   try {
     const next = parse(await file.text());
-    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) { lights = settle(next, areas); if (changed()) sayShared(next.length); }
+    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) {
+      const before = lights;
+      lights = settle(next, areas);
+      if (changed()) { replaced = before; say(`Your map now has the ${plural(lights.length, "place", "places")} from this backup. ${sharedAreas(next.length)}`.trim()); }
+    }
   } catch (e) { say(e instanceof SyntaxError ? "That file isn't a backup of this map." : (e as Error).message); }
   input.value = "";
 };
