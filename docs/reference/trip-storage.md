@@ -1,6 +1,6 @@
 # Trip storage and backups
 
-The saved map and an exported backup are the same JSON, so the app and the web version open each
+The map in the app and a copy saved from it are the same JSON, so the app and the web version open each
 other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt` on Android.
 
 ```json
@@ -15,7 +15,7 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 - `country` is the three-letter code, and `stay` is an index into `STAYS` in `src/light.ts`.
 - `faint` (not remembered) and `when` (free text) are left out when unset.
 - `name` is the town the person picked, and `lat` and `lon` are its area's best-known town. On opening
-  or importing, each light moves to the nearest area, so the list of areas can change.
+  or restoring, each light moves to the nearest area, so the list of areas can change.
 - Unknown fields are ignored. Older backups have a `spread`, which is no longer used.
 
 ## Where it lives
@@ -31,8 +31,8 @@ deleted or overwritten.
 
 ## Backups
 
-- **By hand:** Export and Import use Android's own file screens, or the browser's on the web. Importing
-  replaces the whole map.
+- **By hand:** Save a copy and Restore, in Settings, use Android's own file screens, or the browser's on
+  the web. Restoring replaces the whole map, and can be undone until the next change or restart.
 - **Moving to a new phone:** Android's phone-to-phone copy includes the map. Android has no setting
   to require encryption for that.
 - **Google's:** Android backs up `files/trips/` about once a night and keeps only the latest copy.

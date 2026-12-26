@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Insets
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowInsets
@@ -50,16 +51,15 @@ class MainActivity : Activity() {
         val frame = FrameLayout(this)
         frame.addView(web)
         frame.setOnApplyWindowInsetsListener { v, insets ->
-            val i = insets.getInsets(
-                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
-            )
-            v.setPadding(i.left, i.top, i.right, i.bottom)
-            WindowInsets.CONSUMED
+            // The page draws behind the system bars and is told how big they are. Only the keyboard shrinks it.
+            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+            v.setPadding(0, 0, 0, keyboard)
+            WindowInsets.Builder(insets).setInsets(WindowInsets.Type.ime(), Insets.NONE).build()
         }
         setContentView(frame)
 
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-            web.evaluateJavascript(CLOSE_SHEET) { closed -> if (closed != "true") moveTaskToBack(true) }
+            web.evaluateJavascript("goBack()") { went -> if (went != "true") moveTaskToBack(true) }
         }
         web.loadUrl(HOME)
     }
@@ -171,10 +171,5 @@ class MainActivity : Activity() {
             }
             return true
         }
-    }
-
-    private companion object {
-        const val CLOSE_SHEET =
-            "(() => { const d = document.querySelector('dialog[open]'); d?.close(); return !!d; })()"
     }
 }

@@ -1,48 +1,16 @@
 import countries from "world-countries";
-import atlas from "world-atlas/countries-50m.json";
-import { presimplify, quantile, simplify } from "topojson-simplify";
-import { feature, quantize } from "topojson-client";
-import { geoCentroid } from "d3-geo";
+import small from "./data/small.json";
+import { outlines } from "./scripts/outlines";
 
 const OBSERVERS = new Set(["VAT", "PSE"]);
 const continent = (c: any) =>
-  c.region !== "Americas" ? c.region : c.subregion === "South America" ? "South America" : "North America";
+  c.region === "Antarctic" ? "Antarctica" : c.region !== "Americas" ? c.region : c.subregion === "South America" ? "South America" : "North America";
 const places = countries
   .map((c: any) => ({ code: c.cca3, name: c.name.common, continent: continent(c), country: c.unMember || OBSERVERS.has(c.cca3), at: c.latlng }))
   .sort((a, b) => a.name.localeCompare(b.name, "en-AU"));
 const n = places.filter((p) => p.country).length;
 if (n !== 195) throw new Error(`Expected 195 UN members and observers, got ${n}`);
-
-const byNumber = new Map(countries.map((c: any) => [c.ccn3, c.cca3]));
-const BY_NAME: Record<string, string> = { Kosovo: "UNK", Somaliland: "SOM", "N. Cyprus": "CYP" };
-const topo: any = structuredClone(atlas);
-delete topo.objects.land;
-for (const g of topo.objects.countries.geometries) {
-  const name = g.properties.name;
-  g.id = BY_NAME[name] ?? byNumber.get(g.id) ?? "";
-  if (!g.id) console.log("not selectable on the map:", name);
-  delete g.properties;
-}
-// The atlas draws France's overseas departments as part of France; the list has them as separate places.
-const fra = topo.objects.countries.geometries.find((g: any) => g.id === "FRA");
-const overseas = ([lon, lat]: [number, number]) =>
-  lon < -50 ? (lat > 15.3 ? "GLP" : lat > 10 ? "MTQ" : "GUF") : lon > 50 ? "REU" : lon > 40 ? "MYT" : "FRA";
-const split: Record<string, any[]> = {};
-for (const arcs of fra.arcs) {
-  const c = geoCentroid(feature(topo, { type: "Polygon", arcs } as any) as any) as [number, number];
-  const code = overseas(c);
-  (split[code] ??= []).push(arcs);
-}
-topo.objects.countries.geometries.splice(topo.objects.countries.geometries.indexOf(fra), 1,
-  ...Object.entries(split).map(([id, arcs]) => ({ type: "MultiPolygon", id, arcs })));
-console.log("France split into", Object.keys(split).join(", "));
-
-const weighted = presimplify(topo);
-const small = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
-
-const example = { version: 1, countsFrom: 2, places: {
-  AUS: { level: 4 }, NZL: { level: 3 }, USA: { level: 2, faint: true, years: "Age 2", note: "One city" }, GBR: { level: 3 }, FRA: { level: 2 },
-  ITA: { level: 3 }, DEU: { level: 2 }, JPN: { level: 3 }, SGP: { level: 0 }, ARE: { level: 0 }, IDN: { level: 2 }, VAT: { level: 1 }, CHE: { level: 1 }, HKG: { level: 2 }, CAN: { level: 2, faint: true } } };
+const { rough, coast, close, tiny, shelves } = outlines(places);
 
 const alpha3 = new Map(countries.map((c: any) => [c.cca2, c.cca3]));
 alpha3.set("XK", "UNK");
@@ -66,18 +34,29 @@ const exampleLights = [
   at("Singapore", "SGP", 1.29, 103.85, 0), at("Dubai", "ARE", 25.07, 55.17, 0),
 ];
 
-type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string };
-async function page({ out, html, entry, example, embed = "", tail = "" }: Page) {
-  const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __TOWNS__: JSON.stringify(packedTowns), __EXAMPLE__: JSON.stringify(example) } });
+const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2212", EXTENDED = "U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1EFF";
+const face = async (family: string, file: string, weight: string, range: string) => {
+  const font = Buffer.from(await Bun.file(`node_modules/@fontsource${file}-normal.woff2`).arrayBuffer()).toString("base64");
+  return `@font-face{font-family:"${family}";font-weight:${weight};unicode-range:${range};src:url(data:font/woff2;base64,${font})}`;
+};
+const fonts = (await Promise.all([
+  face("Figtree", "-variable/figtree/files/figtree-latin-wght", "300 900", LATIN),
+  face("Figtree", "-variable/figtree/files/figtree-latin-ext-wght", "300 900", EXTENDED),
+  face("Josefin Sans", "/josefin-sans/files/josefin-sans-latin-600", "600", LATIN),
+  face("Josefin Sans", "/josefin-sans/files/josefin-sans-latin-100", "100", LATIN),
+  face("Josefin Sans", "/josefin-sans/files/josefin-sans-latin-ext-100", "100", EXTENDED),
+])).join("\n");
+
+/** `tail` is run after the app, for checking it. */
+async function page(out: string, example: unknown, tail = "") {
+  const data = { __PLACES__: places.map(({ at, ...p }) => p), __ZONES__: await Bun.file("data/zones.tsv").text(), __EXAMPLE__: example };
+  const r = await Bun.build({ entrypoints: ["src/main.ts"], minify: true, target: "browser", define: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)])) });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
-  await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
+  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*FONTS*/", fonts).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, shelves })).replace("/*APP*/", () => js));
   console.log(out, Math.round(Bun.file(out).size / 1024), "KB");
 }
-const app = { html: "src/index.html", entry: "src/app.ts" };
-const embed = "body{background:none}main{padding:0 8px}";
-await page({ ...app, out: "dist/index.html", example: null });
-await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
-if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
+await page("dist/index.html", null);
+await page("dist/example.html", exampleLights);
+if (process.argv[2]) await page("dist/check.html", null, await Bun.file(process.argv[2]).text());
 await Bun.write("dist/android/index.html", Bun.file("dist/index.html"));

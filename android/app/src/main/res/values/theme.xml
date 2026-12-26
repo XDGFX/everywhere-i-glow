@@ -1,12 +1,13 @@
 <resources>
-    <color name="page">#fdfdff</color>
-    <color name="night">#141a33</color>
-    <bool name="light_bars">true</bool>
-    <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <color name="page">#000000</color>
+    <color name="night">#31265f</color>
+    <style name="App" parent="@android:style/Theme.DeviceDefault">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowBackground">@color/page</item>
-        <item name="android:windowLightStatusBar">@bool/light_bars</item>
-        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+        <item name="android:windowSplashScreenBackground">@color/page</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>
