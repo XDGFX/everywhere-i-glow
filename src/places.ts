@@ -34,6 +34,28 @@ export function towns() {
 }
 /** The towns that name an area. */
 export const areas = () => (some ??= all.length === lines.length ? all.filter((t) => t.area) : lines.filter((l) => l.endsWith("\t1")).map(read));
+let grouped: Map<string, string[]> | undefined;
+const spots = new Map<string, [number, number][]>();
+/** Where every town in a country is, without reading the rest of the world's. */
+export function spotsIn(code: string): [number, number][] {
+  const had = spots.get(code);
+  if (had) return had;
+  if (!grouped) {
+    grouped = new Map();
+    for (const l of lines) {
+      const at = l.indexOf("\t") + 1, c = l.slice(at, l.indexOf("\t", at)), group = grouped.get(c);
+      if (group) group.push(l);
+      else grouped.set(c, [l]);
+    }
+  }
+  const found = (grouped.get(code) ?? []).map((l): [number, number] => {
+    const [, , , lat, lon] = l.split("\t");
+    return [+lat, +lon];
+  });
+  spots.set(code, found);
+  return found;
+}
+export const townCount = () => lines.length;
 /** Reads the towns a little at a time, so the first search doesn't have to wait for them. */
 export function getReady() {
   if (readMore(4)) setTimeout(getReady, 12);

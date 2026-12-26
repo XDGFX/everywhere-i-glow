@@ -254,6 +254,10 @@ export class Globe {
     this.morning = [Math.PI, 0, 0, 0];
     this.redraw();
   }
+  /** How far the sun has come round, from behind the Earth at 0 to its place by day at 1. */
+  private rise(t: number) {
+    this.morning = [Math.PI + (DAY - Math.PI) * smooth(0.04, 1, t), smooth(0.34, 0.97, t), smooth(0.16, 0.78, t), smooth(0, 0.95, t)];
+  }
   /** The sun comes round from behind. Hurrying gets it over with, for someone who is already tapping. */
   sunrise(ms: number, hurried: () => boolean) {
     // Already on its way, as there is nothing but an outline to see until it is.
@@ -261,16 +265,27 @@ export class Globe {
     this.acts.add((now) => {
       t = this.ball.calm ? 1 : Math.min(1, t + ((was ? Math.min(50, now - was) : 0) / ms) * (hurried() ? 7 : 1));
       was = now;
-      this.morning = [Math.PI + (DAY - Math.PI) * smooth(0.04, 1, t), smooth(0.34, 0.97, t), smooth(0.16, 0.78, t), smooth(0, 0.95, t)];
+      this.rise(t);
       return t < 1;
     });
     this.wake();
   }
 
+  /** One moment of the sun coming up on a country that is finished: how far it has risen, and how far light has spread. */
+  finale(at: Look, day: number, l: Light, wide: number, spread: number) {
+    this.stop();
+    this.ball.look(at.lon, at.lat, at.zoom);
+    this.rise(day);
+    if (spread !== this.spread) this.lighting.finish(l, wide, (this.spread = spread));
+    this.wake();
+  }
+  private spread = -1;
+
   // Light
   /** Call when trips change. */
   relight() {
     if (!this.ready) return;
+    this.spread = -1;
     this.lighting.update();
     this.redraw();
   }
@@ -358,6 +373,7 @@ export class Globe {
       u.i("still", this.moving ? 0 : 1);
       u.f("morning", ...this.morning);
       u.f("flood", ...lighting.flood);
+      u.f("filling", ...lighting.filling);
       u.f("dawn", ...this.sweeping);
       p.fill();
     };
@@ -407,7 +423,7 @@ export class Globe {
     for (const l of this.lights()) {
       if (round < 1 && ((((l.lon * RAD - from) / (2 * Math.PI)) % 1) + 1) % 1 > round) continue;
       const v = this.ball.toScreen(toward(l));
-      if (v[2] < 0.03) continue;
+      if (v[2] < 0.03 || lighting.waiting(l)) continue;
       const u = p.use(SHADERS.bead), high = 1.028 + 0.02 * this.relief.heightOf(l.country), size = 0.0042 + 0.0016 * l.stay;
       u.f("px", w, h);
       u.f("at", mid[0] + v[0] * rad * high, mid[1] + v[1] * rad * high);

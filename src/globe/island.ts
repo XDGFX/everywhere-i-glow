@@ -1,5 +1,6 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath, type GeoProjection } from "d3-geo";
 import { BLEND, STAYS, makesBeen, type Light } from "../light";
+import { whole } from "../share";
 import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
@@ -14,7 +15,7 @@ const RANGES = 2.5e6;
 /** How far the land's top stands above the middle of the island. */
 const TOP = 0.09;
 
-/** One light being chosen or lit, as a share of its own size, and how far a new country's colour has spread from it. */
+/** One light being chosen or lit, as a share of its own size, and how far a new country's colour, or the last of its light, has spread from it. */
 export type Pulse = { id: string; reach: number; bead: number; flood: number; fresh: boolean };
 export const STILL: Pulse = { id: "", reach: 1, bead: 1, flood: 0, fresh: false };
 
@@ -152,9 +153,10 @@ export class Island {
     const { p, canvas, pulse } = this, { gl } = p, dpr = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!this.code || !w || !h) return;
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-    // The longest stays matter most, should there be more than it can show.
-    const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => b.stay - a.stay).slice(0, LAMPS);
+    // The longest stays matter most, should there be more than it can show, after the one that is changing.
+    const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => +(b.id === pulse.id) - +(a.id === pulse.id) || b.stay - a.stay).slice(0, LAMPS);
     const own = lights.find((l) => l.id === pulse.id), unit = this.unit * dpr, been = lights.some((l) => makesBeen(l) && !(pulse.fresh && l === own));
+    const all = this.lights(), full = whole(this.code, all), before = own ? whole(this.code, all.filter((l) => l !== own)) : full;
     p.onto(w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -170,13 +172,15 @@ export class Island {
     u.f("blend", (BLEND / EARTH) * this.scale);
     u.i("still", this.busy ? 0 : 1);
     u.i("visited", been ? 1 : 0);
+    // 2 while the last of the country is still filling in.
+    u.i("whole", before ? 1 : full ? 2 : 0);
     u.i("count", lights.length);
     u.f("flood", ...(own ? this.flat([own.lon, own.lat]) : [0, 0]), pulse.flood || -1);
     const lamps = new Float32Array(LAMPS * 4), beads = new Float32Array(LAMPS * 4);
     lights.forEach((l, i) => {
       const reach = (STAYS[l.stay].reach / EARTH) * this.scale * (l === own ? pulse.reach : 1);
       lamps.set([...this.flat(ashore(this.code, [l.lon, l.lat])), reach, l.faint ? 1 : 0], i * 4);
-      beads[i * 4] = l === own ? pulse.bead : 1;
+      beads.set([l === own ? pulse.bead : 1, STAYS[l.stay].heat], i * 4);
     });
     u.four("lamp", lamps);
     u.four("bead_", beads);

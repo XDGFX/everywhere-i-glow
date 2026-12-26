@@ -1,20 +1,23 @@
-import { BLEND, STAYS, makesBeen, type Light } from "../light";
+import { BLEND, STAYS, TAIL, makesBeen, type Light } from "../light";
+import { completes, whole } from "../share";
 import { TINY, coast, drawnAs, partsOf } from "../outlines";
 import type { Painter, Tex } from "./painter";
-import { SHADERS, TAIL } from "./shaders";
+import { SHADERS } from "./shaders";
 import type { Terrain } from "./terrain";
 import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 
 /** Where light falls. Worked out into maps when trips change, so that each frame just reads them. */
 export class Lighting {
-  /** Red for countries been to, dim red for ones only passed through or not remembered, green for one being coloured in. */
+  /** Red for countries been to, with green if wholly lit; dim red for ones only passed through or not remembered; green alone for one being coloured in. */
   countries: Tex;
-  /** Every light added up at each spot: green for not remembered, alpha for remembered. Red is the land in reach, for the shore. */
+  /** Every light added up at each spot: green for not remembered, alpha for remembered. Blue is alpha by how hot each light burns, and red the land in reach, for the shore. */
   area: Tex;
   /** How near the sea is to light, to pick out its stretch of shelf. */
   shore: Tex;
   /** Where a new country's colour is spreading from, and how far it has got. */
   flood = [0, 0, 0, 0];
+  /** Whether the country being coloured in was been before, whether it ends up wholly lit, and whether its light is hidden until the colour gets there. */
+  filling = [0, 0, 0];
   /** One light's size while it is being lit, as a share of its own. */
   pulse = { id: "", reach: 1, bead: 1 };
   private fresh = "";
@@ -47,6 +50,7 @@ export class Lighting {
       u.f("pos", ...toward(l));
       u.f("reach", reach);
       u.f("blend", BLEND / EARTH);
+      u.f("heat", STAYS[l.stay].heat);
       u.i("faint", l.faint ? 1 : 0);
       // A box on the map that holds the whole light, drawn again either side so it can cross the map's edge.
       const far = reach + (TAIL * BLEND) / EARTH, top = Math.abs(l.lat * RAD) + far;
@@ -56,6 +60,10 @@ export class Lighting {
         p.fill();
       }
     }
+    // A country that is wholly lit has all its shore picked out.
+    const u = p.use(SHADERS.wholly);
+    u.tex("mine", this.countries);
+    p.fill();
     gl.disable(gl.BLEND);
     terrain.soften(this.area, this.spare, this.shore, 120);
   }
@@ -66,13 +74,24 @@ export class Lighting {
       this.fresh = "";
       this.pulse = { id: "", reach: 1, bead: 1 };
     } else {
+      const full = completes(l, this.lights()), spreads = first || full;
       const drawn = ease(clamp(t / 0.22)), out = clamp((t - 0.22) / 0.78), over = 1 - (1 - out) ** 3 * (1 + 1.4 * out);
-      this.fresh = first ? l.country : "";
+      this.fresh = spreads ? l.country : "";
       this.pulse = { id: l.id, reach: out ? 0.25 + 0.75 * over : 1 - 0.75 * drawn, bead: out ? 1 + 2.4 * (1 - out) ** 2 : 1 + 2.4 * drawn };
-      this.flood = [...toward(l), first ? this.width(l) * 1.05 * (1 - (1 - out) ** 2) : 0];
+      this.flood = [...toward(l), spreads ? this.width(l) * 1.05 * (1 - (1 - out) ** 2) : 0];
+      this.filling = [first ? 0 : 1, full ? 1 : 0, 0];
     }
     this.update();
   }
+  /** Lights a finished country from nothing, spreading from one light over some radians. `t` runs from 0 to 1. */
+  finish(l: Light, wide: number, t: number) {
+    this.fresh = t < 1 ? l.country : "";
+    this.flood = [...toward(l), t < 1 ? wide * t : 0];
+    this.filling = [0, 1, 1];
+    this.update();
+  }
+  /** Whether the colour being spread has yet to get to a light. */
+  waiting(l: Light) { return l.country === this.fresh && this.filling[2] === 1 && angle(toward(l), this.flood.slice(0, 3)) > this.flood[3]; }
   /** How far a country reaches from a light in it. */
   private width(l: Light) {
     const shape = coast.get(l.country), from = toward(l), corners = shape ? partsOf(shape).flatMap((rings) => rings[0].filter((_, i) => i % 3 === 0)) : [];
@@ -83,9 +102,10 @@ export class Lighting {
   private colour() {
     const { p, terrain } = this, { gl } = p, want = new Map<string, string>(), { w: W, h: H } = this.countries;
     for (const l of this.lights()) {
-      if (makesBeen(l) && l.country !== this.fresh) want.set(l.country, "#f00");
-      else if (want.get(l.country) !== "#f00") want.set(l.country, "#300");
+      if (makesBeen(l)) want.set(l.country, "#f00");
+      else if (!want.has(l.country)) want.set(l.country, "#300");
     }
+    for (const [code, tone] of want) if (tone === "#f00" && whole(code, this.lights())) want.set(code, "#ff0");
     if (this.fresh) want.set(this.fresh, "#0f0");
     const changed = [...new Set([...want.keys(), ...this.tones.keys()])].filter((c) => want.get(c) !== this.tones.get(c));
     if (!changed.length && !this.blank) return;

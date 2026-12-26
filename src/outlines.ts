@@ -36,7 +36,7 @@ function byCode(topo: any) {
   }
   return all;
 }
-/** For adding up land, and for finding what is near. */
+/** For finding what is near. */
 export const rough = later(() => byCode(made.rough));
 /** As cut on the globe. */
 export const coast = byCode(made.coast);
@@ -45,8 +45,6 @@ const close = later(() => byCode(made.close));
 const redrawn = new Map(Object.entries(made.small).map(([id, coordinates]) => [id, { type: "Feature", id, geometry: { type: "MultiPolygon", coordinates } } as any]));
 /** Quick to draw, but with all the islands of a small country. */
 export const sketch = (code: string) => redrawn.get(code) ?? coast.get(code) ?? rough().get(code);
-/** For working out how much of a country is lit. */
-export const measured = (code: string) => redrawn.get(code) ?? rough().get(code) ?? coast.get(code);
 /** The finest outline there is. */
 export const closest = (code: string) => redrawn.get(code) ?? close().get(code) ?? coast.get(code) ?? rough().get(code);
 const size = (r: Ring[]) => {
@@ -80,8 +78,6 @@ export function ashore(code: string, at: [number, number]): [number, number] {
   spots.set(key, spot);
   return spot;
 }
-
-export const world = later(() => [...rough().values()].reduce((n, f) => n + geoArea(f), 0));
 
 export const TINY = new Map(made.tiny.map(([code, lon, lat, inland]) => [code, { code, lon, lat, inland: inland === 1 }]));
 export type Tiny = NonNullable<ReturnType<typeof TINY.get>>;

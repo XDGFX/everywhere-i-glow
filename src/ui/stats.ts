@@ -1,7 +1,8 @@
 import { makesBeen } from "../light";
 import { lights } from "../map";
 import { official } from "../places";
-import { continents, countBeen, countries, landLit, percent } from "../tally";
+import { worldShare } from "../share";
+import { continents, countBeen, countries, percent } from "../tally";
 import { lift } from "./country";
 import { h, icon } from "./dom";
 import { home } from "./home";
@@ -15,7 +16,7 @@ export function stats() {
   const fact = (n: string, what: string) => h("div", {}, h("b", {}, n), h("span", {}, what));
   const end = (what: string, name: string) => h("p", {}, h("span", { className: "soft" }, what), name);
   sheet("stats", h("div", { className: "find" }, backButton("Close"), icon("tune", "Settings", settings)),
-    h("div", { className: "facts" }, fact(String(countBeen(lights)), `of ${official.size} countries`), fact(String(parts.filter((c) => c.lit).length), `of ${parts.length} continents`), fact(percent(landLit(all)).replace("under ", "<"), "of land lit")),
+    h("div", { className: "facts" }, fact(String(countBeen(lights)), `of ${official.size} countries`), fact(String(parts.filter((c) => c.lit).length), `of ${parts.length} continents`), fact(percent(worldShare(all.map((c) => c.code), lights)).replace("under ", "<"), "of towns lit")),
     h("div", { className: "continents" }, ...parts.map((c) => {
       const share = c.all ? c.been / c.all : +c.lit, note = c.all ? `${c.been} of ${c.all}` : c.lit ? "Been" : "";
       return h("div", { className: c.lit ? "" : "soft" }, h("span", {}, c.name), h("span", { className: "bar", style: `--n:${share}` }), h("span", { className: "num soft" }, note));
