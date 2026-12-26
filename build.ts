@@ -39,6 +39,7 @@ console.log("France split into", Object.keys(split).join(", "));
 
 const weighted = presimplify(topo);
 const small = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
+const rough = quantize(simplify(weighted, quantile(weighted, 0.87)), 1e4);
 
 const example = { version: 1, countsFrom: 2, places: {
   AUS: { level: 4 }, NZL: { level: 3 }, USA: { level: 2, faint: true, years: "Age 2", note: "One city" }, GBR: { level: 3 }, FRA: { level: 2 },
@@ -67,7 +68,7 @@ const exampleLights = [
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string };
 async function page({ out, html, entry, example, embed = "", tail = "" }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
@@ -77,5 +78,6 @@ const app = { html: "src/index.html", entry: "src/app.ts" };
 const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
+await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
-await Bun.write("dist/android/index.html", Bun.file("dist/index.html"));
+await Bun.write("dist/android/index.html", Bun.file("dist/prototype.html"));

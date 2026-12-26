@@ -60,6 +60,6 @@ class MainActivity : Activity() {
 
     private companion object {
         const val CLOSE_SHEET =
-            "(() => { const d = document.querySelector('dialog[open]'); d?.close(); return !!d; })()"
+            "window.goBack()"
     }
 }

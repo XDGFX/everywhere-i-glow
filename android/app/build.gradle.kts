@@ -25,12 +25,15 @@ android {
             keyPassword = keys.getProperty("storePassword")
         }
     }
-    buildFeatures { buildConfig = true }
+    buildFeatures { buildConfig = true; resValues = true }
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".prototype"
+            resValue("string", "app_label", "Lights prototype")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
-        release { signingConfig = signingConfigs.findByName("release") }
+        release {
+            resValue("string", "app_label", "Have Been")
+            signingConfig = signingConfigs.findByName("release") }
     }
 }
