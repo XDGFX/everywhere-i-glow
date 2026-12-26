@@ -3,6 +3,7 @@ import atlas from "world-atlas/countries-50m.json";
 import atlasFine from "world-atlas/countries-10m.json";
 import { filter, planarRingArea, presimplify, quantile, simplify } from "topojson-simplify";
 import { feature, mergeArcs, neighbors, quantize } from "topojson-client";
+import { terraces } from "./src/prototype/terraces";
 import { geoArea, geoCentroid } from "d3-geo";
 
 const OBSERVERS = new Set(["VAT", "PSE"]);
@@ -60,6 +61,8 @@ const { fine, dots } = (() => {
   for (const g of geoms) { const l = Math.min(0.5, (main.get(g.id)?.deg ?? 99) * 0.012); for (const a of (g.arcs ?? []).flat(9)) { const i = a < 0 ? ~a : a; limit.set(i, Math.min(l, limit.get(i) ?? 1)); } }
   for (const [i, l] of limit) for (const pt of t.arcs[i]) pt[2] *= 0.5 / l;
   t.objects.land = mergeArcs(t, geoms);
+  // Slivers left between disputed borders are not lakes.
+  t.objects.land.arcs = t.objects.land.arcs.map((poly: any) => poly.filter((arcs: any, i: number) => !i || planarRingArea(coords(arcs)) > 8));
   const next = neighbors(geoms), listed = new Set(places.filter((x) => x.country).map((x) => x.code)), at = new Map(places.map((x) => [x.code, x.at]));
   const dots = [...listed].flatMap((code) => {
     const m = main.get(code), shape: any = m && { type: "Polygon", coordinates: [m.ring.map((c: any) => [c[0], c[1]])] }, km2 = m?.km2 ?? 0;
@@ -69,6 +72,15 @@ const { fine, dots } = (() => {
   });
   console.log("discs for", dots.length, "tiny countries:", dots.map((d) => d[0] + (d[3] ? "*" : "")).join(" "));
   return { fine: t, dots };
+})();
+
+const cut: any = quantize(simplify(fine, 0.5), 1e5);
+const steps = (() => {
+  const g: any = (feature(cut, cut.objects.land) as any), geo = g.geometry ?? g.features[0].geometry, rings = geo.coordinates.flat() as [number, number][][];
+  const islands = dots.filter((d) => !d[3]).map(([, lon, lat]) => Array.from({ length: 13 }, (_, k) => [(lon as number) + (0.2 * Math.cos((k * Math.PI) / 6)) / Math.cos(((lat as number) * Math.PI) / 180), (lat as number) + 0.2 * Math.sin((k * Math.PI) / 6)] as [number, number]));
+  const t = performance.now(), out = terraces([...rings, ...islands], [140, 480], 95);
+  console.log("terraces", out.levels.map((l) => l.length).join(" and "), "shelf", out.shelf.length, "in", Math.round(performance.now() - t), "ms");
+  return out;
 })();
 
 const example = { version: 1, countsFrom: 2, places: {
@@ -98,7 +110,7 @@ const exampleLights = [
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
 async function page({ out, html, entry, example, embed = "", tail = "", coast = null }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __DOTS__: JSON.stringify(coast ? dots : []), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __STEPS__: JSON.stringify(coast ? steps : null), __DOTS__: JSON.stringify(coast ? dots : []), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
@@ -109,6 +121,6 @@ const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
 await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
-await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(fine, 0.5), 1e5) });
+await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: cut });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
 await Bun.write("dist/android/index.html", Bun.file("dist/live.html"));

@@ -8,6 +8,8 @@ declare const __COAST__: any;
 const COAST = __COAST__;
 /** Countries too small to see, drawn as a disc: code, lon, lat, and 1 if it borders another country. */
 declare const __DOTS__: [string, number, number, 0 | 1][];
+type Rings = [number, number][][];
+declare const __STEPS__: { levels: Rings[]; shelf: Rings };
 const DOTS = __DOTS__, disc = ([, lon, lat, inside]: (typeof DOTS)[number]) => geoCircle().center([lon, lat]).radius((inside ? 27 : 22) / 111.2)(), all = (...geometries: any[]) => ({ type: "GeometryCollection", geometries });
 const V = `#version 300 es
 in vec2 a; out vec2 uv; void main(){ uv=a*.5+.5; gl_Position=vec4(a,0,1); }`;
@@ -16,7 +18,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 `;
 const TERRAIN = `
 uniform sampler2D high; uniform float lod;
-const float STEP=.02,TALL=2.;
+const float STEP=.02,TALL=2.55,DEEP=.26;
 vec2 toUv(vec3 w){ return vec2(atan(w.y,w.x)/(2.*PI)+.5, asin(clamp(w.z,-1.,1.))/PI+.5); }
 vec3 toDir(vec2 t){ float o=(t.x-.5)*2.*PI, l=(t.y-.5)*PI; return vec3(cos(l)*cos(o),cos(l)*sin(o),sin(l)); }
 vec4 smoothAt(sampler2D s,vec2 t,float L){ vec2 z=vec2(textureSize(s,int(L+.5))),p=t*z-.5,f=fract(p); p-=f; vec2 f2=f*f,f3=f2*f, a=(1.-3.*f+3.*f2-f3)/6., b=(4.-6.*f2+3.*f3)/6., c=(1.+3.*f+3.*f2-3.*f3)/6., d=f3/6., g=a+b, k=c+d; vec2 l=(p-.5+b/g)/z, h=(p+1.5+d/k)/z;
@@ -33,11 +35,14 @@ vec3 normalAt(vec3 w,float eps){ vec3 e,n; frame(w,e,n);
 const blur = H + `uniform sampler2D src; uniform vec2 dir; uniform float km; uniform float cut; out vec4 o;
 void main(){ float c=max(cos((uv.y-.5)*PI),.04); vec2 s=dir.x>0.?vec2(km/40030./c,0.):vec2(0.,km/20015.); float t=0.,w=0.;
   for(int i=-10;i<=10;i++){ float x=float(i)*.27, g=exp(-x*x*.5); t+=g*texture(src,uv+s*x).r; w+=g; } t/=w; o=vec4(cut>0.?step(cut,t):t,0,0,1); }`;
-// One simple shape: a slab, and a single terrace that follows the same outline further in.
-const build = H + `uniform sampler2D shore,inland,line,stud; uniform float wide; out vec4 o; void main(){ float c=smoothstep(.5-wide,.5+wide,texture(shore,uv).r); o=vec4(mix(c+.7*c*smoothstep(.855,.925,texture(inland,uv).r)-.12*c*smoothstep(.12,.55,texture(line,uv).r),1.95,smoothstep(.3,.7,texture(stud,uv).r)),0,0,1); }`;
+// One material, cut in crisp levels: deep sea, a shelf round every coast, the land, and one or two terraces.
+const build = H + `uniform sampler2D shore,in1,in2,shelf,line,stud; out vec4 o; float k(sampler2D s){ return smoothstep(.2,.8,texture(s,uv).r); }
+void main(){ float c=k(shore), h=.26*max(k(shelf),c)+c+.55*c*k(in1)+.55*c*k(in2); o=vec4(mix(h-.12*c*smoothstep(.12,.55,texture(line,uv).r),max(h,1.26)+.4,smoothstep(.3,.7,texture(stud,uv).r)),0,0,1); }`;
 const ambient = H + TERRAIN + `uniform sampler2D line; out vec4 o; void main(){ vec3 w=toDir(uv),e,n; frame(w,e,n); float h0=level(uv)*STEP, a=0.;
   for(int i=0;i<14;i++){ float t=float(i)*PI/7.; vec3 d=cos(t)*e+sin(t)*n; float m=0.; for(int j=1;j<=8;j++){ float x=.0022*pow(1.55,float(j-1)); m=max(m,(level(toUv(normalize(w+d*x)))*STEP-h0-x*x*.5)/x); } a+=m/sqrt(1.+m*m); }
   o=vec4(1.-.85*a/14.,smoothstep(.12,.6,texture(line,uv).r),0,1); }`;
+// The highest thing within about 100 km, so shadows can skip empty ground.
+const tallest = H + `uniform sampler2D src; uniform vec2 dir; out vec4 o; void main(){ float c=max(cos((uv.y-.5)*PI),.04), m=0.; vec2 s=dir.x>0.?vec2(min(100./40030./c,.4),0.):vec2(0.,100./20015.); for(int i=-20;i<=20;i++) m=max(m,textureLod(src,uv+s*float(i)/20.,0.).r); o=vec4(m,0,0,1); }`;
 const lampV = `#version 300 es
 in vec2 a; uniform vec3 at; uniform vec2 box; out vec2 uv; void main(){ vec2 c=at.xy+a*box; uv=c+vec2(at.z,0); gl_Position=vec4(uv*2.-1.,0,1); }`;
 // Scattering as in looks/atmos.py, on a ring: x is the angle, y the distance from the middle.
@@ -56,7 +61,7 @@ float al(vec3 r){ return clamp(max(r.r,max(r.g,r.b))*1.25,0.,1.)*.92; }
 void main(){ float q=mix(R0,R1,uv.y),b=max(q,1.),m=0.; for(int i=0;i<40;i++) m=max(m,al(textureLod(src,vec2(uv.x,(b+.16*float(i)/40.-R0)/(R1-R0)),0.).rgb)); vec3 r=texture(src,uv).rgb;
   float a=q<1.?max(m*exp(-(1.-q)/.05)*.75,al(r)):m; vec3 c=tint(r); if(q<1.002) c=mix(c,tint(textureLod(src,vec2(uv.x,(1.004-R0)/(R1-R0)),0.).rgb)*.6+C(255.,138.,124.)*.4,clamp((1.002-q)/.002,0.,1.)); o=vec4(c,a); }`;
 const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*x:.04; c-=f; float p=max(c.r,max(c.g,c.b)); if(p>=.76){ float n=1.-.0576/(p-.52); c*=n/p; c=mix(vec3(n),c,1./(.15*(p-n)+1.)); } c=max(c,0.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }`;
-const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,wide_; 
+const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,tall; 
  uniform vec2 px,mid; uniform float rad; uniform mat3 turn; uniform int still; out vec4 o;
 vec3 C(int h){ vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.; return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -65,17 +70,24 @@ vec3 shade(vec2 f){ float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),
   if(q<O){ float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):0.; float z=zt,last=zt; bool hit=false; vec3 w; int N=int(mix(9.,24.,smoothstep(.45,.95,q))); // looking straight down needs few steps
     for(int i=1;i<=N;i++){ z=mix(zt,zb,float(i)/float(N)); vec3 v=vec3(p,z); float R=length(v); w=turn*(v/R); if(R-1.<=level(toUv(w))*STEP+1e-5){ hit=true; break; } last=z; }
     if(hit||q<1.){ float a=last,b=z; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec3 v=vec3(p,m); float R=length(v); vec2 k=toUv(turn*(v/R)); if(R-1.<=(i<3?level(k):fine(k))*STEP) b=m; else a=m; }
-      vec3 v=vec3(p,b); w=turn*normalize(v); vec2 u=toUv(w); float l=fine(u); vec3 n=l>.004&&!flat_(u)?normalAt(w,max(.0005,.7/rad)):w; vec3 vn=n*turn, vw=w*turn;
-      float been=textureLod(area,u,0.).a, faint=textureLod(area,u,0.).g, warm=textureLod(area,u,0.).b, a0=textureLod(ao,u,0.).r, is=smoothstep(.03,.2,l);
+      vec3 v=vec3(p,b); w=turn*normalize(v); vec2 u=toUv(w); float l=fine(u); vec3 n=!flat_(u)?normalAt(w,max(.0005,.7/rad)):w; vec3 vn=n*turn, vw=w*turn;
+      float been=textureLod(area,u,0.).a, faint=textureLod(area,u,0.).g, warm=textureLod(area,u,0.).b, a0=textureLod(ao,u,0.).r, is=smoothstep(DEEP+.03,DEEP+.2,l), shelf=smoothstep(.06,.2,l);
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
       vec3 SUN=normalize(vec3(-.62,.54,.56)), L=turn*SUN, g0=w*(1.+l*STEP+.0006); float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L), run=min(-bb+sqrt(max(bb*bb-dot(g0,g0)+R1_*R1_,0.)),.2);
-      if(cosw>0.&&sun>0.&&run>.001) for(int i=1,k=still==1?56:16;i<=k;i++){ float x=run*(float(i)-.5)/float(k); vec3 s=g0+L*x; float R=length(s); sun=min(sun,smoothstep(-.0012,.0008,R-1.-level(toUv(s/R))*STEP)); if(sun<=0.) break; }
+      if(cosw>0.&&sun>0.&&run>.001){ float n=still==1?12.:8., hp=l*STEP, xp=0., zp=hp; bool known=true;
+        for(float i=0.;i<n&&sun>0.;i++){ float xa=run*i/n, za=length(g0+L*xa)-1.;
+          // Nothing near this stretch is tall enough to matter, so step right over it.
+          if(textureLod(tall,toUv(normalize(g0+L*(xa+run*.5/n))),0.).r*STEP<za){ known=false; continue; }
+          if(!known){ hp=level(toUv(normalize(g0+L*xa)))*STEP; xp=xa; zp=za; known=true; }
+          for(float q=1.;q<=5.;q++){ float x=xa+run/n*q/5.; vec3 s=g0+L*x; float R=length(s), h=level(toUv(s/R))*STEP, gap=R-1.-h;
+            // Ground that rose through the ray since the last look: find the cliff itself and measure there, so the shadow's edge doesn't step.
+            if(h>zp&&h>hp+.0015){ float a=xp,b=x; for(int j=0;j<4;j++){ float m=(a+b)*.5; vec3 e=g0+L*m; float r_=length(e); if(level(toUv(e/r_))*STEP>(hp+h)*.5) b=m; else a=m; } gap=min(gap,length(g0+L*b)-1.-h); }
+            sun=min(sun,smoothstep(-.0009,.0006,gap)); if(sun<=0.) break; zp=R-1.; hp=h; xp=x; } } }
       float key=max(cosw,0.)*sun; float own=smoothstep(.3,.6,smoothTex(mine,u).r)*is; been*=is*mix(.07,1.,own); faint*=is*(1.-been);
-      vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(1.05,1.6,l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
+      vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(DEEP+1.05,DEEP+2.1,l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); base=mix(base,mix(C(0x7468ac),C(0x7fb0b8),smoothstep(.07,.1,textureLod(near_,u,0.).r)),shelf*(1.-is)*.75);
       base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*textureLod(ao,u,0.).g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
       col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
-      // Light under the water: brightest at the shore of somewhere been, sinking away into blue. The land's shadow still falls on it.
-      if(is<1.){ float g=textureLod(near_,u,0.).r*.55+textureLod(wide_,u,0.).r*1.05; g=1.-exp(-1.9*g); col+=(1.-is)*g*mix(C(0x2c56c8),C(0x74e4dc),g)*.8*(.4+.6*sun); } } }
+      } }
   if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); }
   return col; }
 void main(){ vec2 f=gl_FragCoord.xy; vec3 c=still==1?(shade(f+vec2(-.375,-.125))+shade(f+vec2(.125,-.375))+shade(f+vec2(.375,.125))+shade(f+vec2(-.125,.375)))/4.:shade(f); o=vec4(c,1); }`;
@@ -83,7 +95,7 @@ void main(){ vec2 f=gl_FragCoord.xy; vec3 c=still==1?(shade(f+vec2(-.375,-.125))
 const area = H + TERRAIN + `uniform sampler2D mine; uniform vec3 pos; uniform float reach; uniform int faint; out vec4 o;
 float wave(vec3 p){ return (sin(p.x*1.7+p.y*2.3)+sin(p.y*1.9-p.z*2.7+1.3)+sin(p.z*2.1+p.x*2.9+4.1))/3.; }
 void main(){ vec3 w=toDir(uv); float d=acos(clamp(dot(w,pos),-1.,1.)), x=d/reach; if(x>=1.09) discard; x/=1.+.075*wave(w*14.)+.035*wave(w*37.); // a hand-cut edge, not a compass one
-  float all=smoothstep(1.,.975,x), in_=all*smoothstep(.25,.6,textureLod(high,uv,1.).r), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*all; o=faint==1?vec4(0,in_,0,0):vec4(in_*mix(.07,1.,smoothstep(.35,.65,texture(mine,uv).r)),0,lamp,all); }`;
+  float all=smoothstep(1.,.975,x), in_=all*smoothstep(.5,.8,textureLod(high,uv,1.).r), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*all; o=faint==1?vec4(0,in_,0,0):vec4(in_*mix(.07,1.,smoothstep(.35,.65,texture(mine,uv).r)),0,lamp,all); }`;
 // Stars are fixed in space. We look past the globe at the far side of the sky, so turning the globe carries us past them.
 const starV = `#version 300 es
 in vec2 a; layout(location=3) in vec4 star; uniform mat3 turn; uniform vec2 px,mid; uniform float rad; out vec2 u; out float c;
@@ -113,7 +125,7 @@ export class LiveGlobe {
   readonly gl: WebGL2RenderingContext;
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private quad: WebGLBuffer; private fb: WebGLFramebuffer;
-  private high!: Tex; private ao!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex; private levels = new Map<string, number>();
+  private high!: Tex; private ao!: Tex; private tall!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex; private levels = new Map<string, number>();
   /** Drawing scale, lowered while moving if the phone can't keep up. */
   private scale = 1; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
   startMs = 0;
@@ -158,9 +170,9 @@ export class LiveGlobe {
   }
   private land(u: ReturnType<LiveGlobe["use"]>, lod = 1) { u.tex("high", this.high); u.f("lod", lod); }
   /** Draw a map shape into a texture, in tiles, so it can be sharper than one canvas allows. */
-  private chart(out: Tex, shape: any, stroke = 0, holes: any = null) {
+  private chart(out: Tex, shape: any | Rings, stroke = 0, holes: any = null) {
     const gl = this.gl, W = 4096, Hh = 2048, big = out.w / W, c = (this.sheet ??= Object.assign(document.createElement("canvas"), { width: W, height: Hh })), x = c.getContext("2d")!;
-    const all = new Path2D(geoPath(geoEquirectangular().scale(out.w / (2 * Math.PI)).translate([out.w / 2, out.h / 2]).precision(0.1))(shape) ?? ""), cut = holes && new Path2D(geoPath(geoEquirectangular().scale(out.w / (2 * Math.PI)).translate([out.w / 2, out.h / 2]))(holes) ?? "");
+    const all = Array.isArray(shape) ? new Path2D(shape.map((q: Rings[number]) => "M" + q.map(([a, b]) => `${((a + 180) / 360) * out.w},${((90 - b) / 180) * out.h}`).join("L") + "Z").join("")) : new Path2D(geoPath(geoEquirectangular().scale(out.w / (2 * Math.PI)).translate([out.w / 2, out.h / 2]).precision(0.1))(shape) ?? ""), cut = holes && new Path2D(geoPath(geoEquirectangular().scale(out.w / (2 * Math.PI)).translate([out.w / 2, out.h / 2]))(holes) ?? "");
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (let i = 0; i < big; i++) for (let j = 0; j < big; j++) {
       x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, W, Hh); x.setTransform(1, 0, 0, 1, -i * W, -j * Hh); x.fillStyle = x.strokeStyle = "#fff"; x.lineWidth = stroke; x.lineJoin = "round"; if (stroke) x.stroke(all); else x.fill(all); if (cut) { x.fillStyle = "#000"; x.fill(cut); }
@@ -177,15 +189,18 @@ export class LiveGlobe {
     this.chart(ink_, all(mesh(COAST, COAST.objects.countries, (a: any, b: any) => a !== b && !tiny.has(a.id) && !tiny.has(b.id))), 0.85 * big);
     const studs = this.tex(W, Hh, gl.R8), stud = this.tex(W, Hh, gl.R16F); this.chart(studs, all(...DOTS.filter((d) => d[3]).map(disc)));
     const soften = this.soften = (src: Tex, tmp: Tex, out: Tex, km: number, cut: number) => { let u = this.use("blur", blur); this.into(tmp); u.tex("src", src); u.f("dir", 1, 0); u.f("km", km); u.f("cut", 0); this.full(); u = this.use("blur", blur); this.into(out); u.tex("src", tmp); u.f("dir", 0, 1); u.f("cut", cut); this.full(); };
-    const BW = W * big, BH = Hh * big, wide = this.tex(BW, BH, gl.R16F), shore = this.tex(BW, BH, gl.R16F), inland = this.tex(W, Hh, gl.R16F);
-    const line = this.tex(BW, BH, gl.R16F); soften(huge, wide, shore, 9, 0); soften(shore, a, inland, 95, 0); soften(ink_, wide, line, 4, 0); soften(studs, a, stud, 6, 0);
-    this.high = this.tex(BW, BH, gl.R16F, true, 8); { const u = this.use("build", build); this.into(this.high); u.tex("shore", shore); u.tex("inland", inland); u.tex("line", line); u.tex("stud", stud); u.f("wide", 0.3); this.full(); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.high.t); gl.generateMipmap(gl.TEXTURE_2D);
+    const BW = W * big, BH = Hh * big, wide = this.tex(BW, BH, gl.R16F), shore = this.tex(BW, BH, gl.R16F);
+    const line = this.tex(BW, BH, gl.R16F); soften(huge, wide, shore, 9, 0);
+    const cuts = [...__STEPS__.levels, __STEPS__.shelf].map((q) => { const raw_ = this.tex(BW, BH, gl.R8), out = this.tex(BW, BH, gl.R16F); this.chart(raw_, q); soften(raw_, wide, out, 9, 0); gl.deleteTexture(raw_.t); return out; });
+    soften(ink_, wide, line, 4, 0); soften(studs, a, stud, 6, 0);
+    this.high = this.tex(BW, BH, gl.R16F, true, 8); { const u = this.use("build", build); this.into(this.high); u.tex("shore", shore); ["in1", "in2", "shelf"].forEach((n, i) => u.tex(n, cuts[i])); u.tex("line", line); u.tex("stud", stud); this.full(); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.high.t); gl.generateMipmap(gl.TEXTURE_2D);
+    { const half = this.tex(1024, BH, gl.R16F); this.tall = this.tex(1024, 512, gl.R16F); let u = this.use("tallest", tallest); this.into(half); u.tex("src", this.high); u.f("dir", 1, 0); this.full(); u = this.use("tallest", tallest); this.into(this.tall); u.tex("src", half); u.f("dir", 0, 1); this.full(); gl.deleteTexture(half.t); }
     this.ao = this.tex(4096, 2048, gl.RG8); { const u = this.use("ao", ambient); this.into(this.ao); this.land(u); u.tex("line", line); this.full(); }
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);
     { const l = unit([-0.36, 0.4, -0.84]), u = this.use("air", air); this.into(raw); u.f("sun", ...l); this.full(); }
     { const u = this.use("ink", ink); this.into(this.ring); u.tex("src", raw); this.full(); }
     this.area = this.tex(4096, 2048, gl.RGBA8, true, 9);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, inland]) gl.deleteTexture(t.t);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, ...cuts]) gl.deleteTexture(t.t);
   }
   private bead(l: Light) { return 0.0042 + 0.0016 * l.stay; }
   /** Redo the light. Only needed when trips or the spread change. */
@@ -204,8 +219,8 @@ export class LiveGlobe {
     }
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.area.t); gl.generateMipmap(gl.TEXTURE_2D);
-    // Its light under the water, near the shore and further out.
-    { const tmp = this.tex(1024, 512, gl.R16F); [45, 150].forEach((km, i) => this.soften(this.area, tmp, (this.glows[i] ??= this.tex(1024, 512, gl.R16F)), km, 0)); gl.deleteTexture(tmp.t); }
+    // How near the sea is to it, to pick out its stretch of shelf.
+    { const tmp = this.tex(1024, 512, gl.R16F); [120].forEach((km, i) => this.soften(this.area, tmp, (this.glows[i] ??= this.tex(1024, 512, gl.R16F)), km, 0)); gl.deleteTexture(tmp.t); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.redraw();
   }
   /** The bright picture and its smaller copies, remade when the size changes. */
@@ -235,13 +250,13 @@ export class LiveGlobe {
     if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
     gl.activeTexture(gl.TEXTURE0); const hdr = this.stack(W, Hh); this.into(hdr[0]);
     const [E, N, C] = this.ball.m, zoom = this.ball.zoom, rad = this.size() * zoom * k, mid = [W / 2, Hh * (1 - MID)];
-    const u = this.use("main", main), km = 6371 / rad, lod = Math.max(0, Math.min(5, Math.log2((km * this.high.w) / 40030) + 0.6)); this.land(u, lod); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("wide_", this.glows[1]); u.tex("ao", this.ao); u.tex("ring", this.ring); u.f("px", W, Hh); u.f("mid", ...mid); u.f("rad", rad); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); this.full();
+    const u = this.use("main", main), km = 6371 / rad, lod = Math.max(0, Math.min(5, Math.log2((km * this.high.w) / 40030) + 0.6)); this.land(u, lod); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); u.f("px", W, Hh); u.f("mid", ...mid); u.f("rad", rad); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); this.full();
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); { const q = this.use("star", starF, starV); q.f("px", W, Hh); q.f("mid", ...mid); q.f("rad", rad); q.m("turn", [...E, ...N, ...C]); this.each(this.stars, 3200); }
     // The lamps themselves: tiny and far brighter than anything they light.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const l of shown()) {
       const d = dirOf(l), v = [dot(d, E), dot(d, N), dot(d, C)]; if (v[2] < 0.03) continue;
-      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * 1.022, mid[1] + v[1] * rad * 1.022); b.f("r", (this.bead(l) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
+      const b = this.use("bead", beadF, beadV), dim = Math.min(1, Math.max(0, v[2] - 0.1) * 3) ** 2; b.f("dim", dim); b.f("px", W, Hh); b.f("at", mid[0] + v[0] * rad * 1.028, mid[1] + v[1] * rad * 1.028); b.f("r", (this.bead(l) / Math.sqrt(zoom)) * rad); b.f("rgb", ...lin(l.faint ? 0xc8d8ff : 0xffe2b4).map((x) => x * (l.faint ? 1.2 : 9))); this.full();
     }
     gl.disable(gl.BLEND);
     for (let i = 1; i < hdr.length; i++) { const q = this.use("down", down); this.into(hdr[i]); q.tex("src", hdr[i - 1]); this.full(); }
