@@ -1,9 +1,9 @@
 import countries from "world-countries";
 import atlas from "world-atlas/countries-50m.json";
 import atlasFine from "world-atlas/countries-10m.json";
-import { filter, filterWeight, presimplify, quantile, simplify } from "topojson-simplify";
-import { feature, quantize } from "topojson-client";
-import { geoCentroid } from "d3-geo";
+import { filter, planarRingArea, presimplify, quantile, simplify } from "topojson-simplify";
+import { feature, mergeArcs, neighbors, quantize } from "topojson-client";
+import { geoArea, geoCentroid } from "d3-geo";
 
 const OBSERVERS = new Set(["VAT", "PSE"]);
 const continent = (c: any) =>
@@ -45,8 +45,31 @@ const weighted = presimplify(topo);
 const small = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
 const rough = quantize(simplify(weighted, quantile(weighted, 0.87)), 1e4);
 
-// Coast and borders come from one topology, so they simplify together and always meet.
-const fine = presimplify(label(structuredClone(atlasFine)));
+// Coast and borders come from one topology, so they simplify together and always meet. Every country survives:
+// its largest piece is always kept, small ones are simplified less, and the tiniest also get a disc of a visible size.
+const { fine, dots } = (() => {
+  let t: any = presimplify(label(structuredClone(atlasFine)));
+  const main = new Map<string, { ring: any; km2: number; deg: number; arcs: string }>(), coords = (arcs: any): any => (feature(t, { type: "Polygon", arcs: [arcs] } as any) as any).geometry.coordinates[0];
+  for (const g of t.objects.countries.geometries) for (const poly of g.type === "Polygon" ? [g.arcs] : g.arcs) {
+    const ring = coords(poly[0]), a = geoArea({ type: "Polygon", coordinates: [ring.map((c: any) => [c[0], c[1]])] } as any), km2 = Math.min(a, 4 * Math.PI - a) * 6371 ** 2; if (km2 > (main.get(g.id)?.km2 ?? 0)) main.set(g.id, { ring, km2, deg: planarRingArea(ring), arcs: poly[0].join() });
+  }
+  const keep = new Set([...main.values()].map((m) => m.arcs));
+  delete t.objects.land;
+  t = filter(t, (arcs: any, hole: boolean) => (!hole && keep.has(arcs.join())) || planarRingArea(coords(arcs)) >= 0.5);
+  const geoms = t.objects.countries.geometries, limit = new Map<number, number>();
+  for (const g of geoms) { const l = Math.min(0.5, (main.get(g.id)?.deg ?? 99) * 0.012); for (const a of (g.arcs ?? []).flat(9)) { const i = a < 0 ? ~a : a; limit.set(i, Math.min(l, limit.get(i) ?? 1)); } }
+  for (const [i, l] of limit) for (const pt of t.arcs[i]) pt[2] *= 0.5 / l;
+  t.objects.land = mergeArcs(t, geoms);
+  const next = neighbors(geoms), listed = new Set(places.filter((x) => x.country).map((x) => x.code)), at = new Map(places.map((x) => [x.code, x.at]));
+  const dots = [...listed].flatMap((code) => {
+    const m = main.get(code), shape: any = m && { type: "Polygon", coordinates: [m.ring.map((c: any) => [c[0], c[1]])] }, km2 = m?.km2 ?? 0;
+    if (km2 > 1500) return [];
+    const [lon, lat] = shape ? geoCentroid(shape) : [at.get(code)![1], at.get(code)![0]], i = geoms.findIndex((g: any) => g.id === code);
+    return [[code, +lon.toFixed(2), +lat.toFixed(2), code === "VAT" || code === "SMR" || (i >= 0 && next[i].length > 0) ? 1 : 0]];
+  });
+  console.log("discs for", dots.length, "tiny countries:", dots.map((d) => d[0] + (d[3] ? "*" : "")).join(" "));
+  return { fine: t, dots };
+})();
 
 const example = { version: 1, countsFrom: 2, places: {
   AUS: { level: 4 }, NZL: { level: 3 }, USA: { level: 2, faint: true, years: "Age 2", note: "One city" }, GBR: { level: 3 }, FRA: { level: 2 },
@@ -75,7 +98,7 @@ const exampleLights = [
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
 async function page({ out, html, entry, example, embed = "", tail = "", coast = null }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __DOTS__: JSON.stringify(coast ? dots : []), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
@@ -86,6 +109,6 @@ const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
 await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
-await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(filter(fine, filterWeight(fine, 0.5)), 0.5), 4e4) });
+await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(fine, 0.5), 1e5) });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
 await Bun.write("dist/android/index.html", Bun.file("dist/live.html"));
