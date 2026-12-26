@@ -151,13 +151,7 @@ export class Relief {
     }
   }
   private share() {
-    const { x: across, y: down } = PATCHES, sets = Array.from({ length: COUNT }, () => new Set<number>()), near = 1 / 2048;
-    this.terrain.eachSpot((x, y, id) => {
-      for (const i of [-near, near]) for (const j of [-near, near]) {
-        const ty = Math.floor((y + j) * down);
-        if (ty >= 0 && ty < down) sets[ty * across + Math.floor(((x + i + 1) % 1) * across)].add(id);
-      }
-    });
+    const { x: across, y: down } = PATCHES, sets = Array.from({ length: COUNT }, (_, t) => this.terrain.within(t % across / across, Math.floor(t / across) / down, 1 / across, 1 / down));
     this.within = sets.map((s) => [...s]);
     this.around = sets.map((_, t) => {
       const ty = Math.floor(t / across), tx = t % across, narrow = Math.max(0.03, Math.cos(((ty + 0.5) / down - 0.5) * Math.PI)), all = new Set<number>();

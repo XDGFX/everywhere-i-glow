@@ -1,4 +1,4 @@
-import { unpack } from "./places";
+import { getReady, unpack } from "./places";
 
 const wake = document.querySelector<HTMLElement>("#wake")!, bar = wake.querySelector("i")!;
 const progress = (share: number) => bar.style.setProperty("--n", String(share));
@@ -16,6 +16,7 @@ async function start() {
   if (trouble) warn(say);
   await rise((share) => progress(0.15 + 0.85 * share), wake);
   if (!trouble) toast(say);
+  getReady();
 }
 start().catch((e) => {
   console.error(e);

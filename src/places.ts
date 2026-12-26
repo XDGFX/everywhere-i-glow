@@ -1,6 +1,4 @@
 declare const __PLACES__: { code: string; name: string; continent: string; country: boolean }[];
-/** Towns as in data/towns.tsv, gzipped, in base64. */
-declare const __TOWNS__: string;
 /** Time zones as in data/zones.tsv. */
 declare const __ZONES__: string;
 
@@ -11,17 +9,34 @@ export const continentOf = new Map(__PLACES__.map((p) => [p.code, p.continent]))
 /** The 195 countries. Everywhere else can be lit, but isn't counted as one. */
 export const official = new Set(__PLACES__.filter((p) => p.country).map((p) => p.code));
 
-/** Every town, best known first, and the ones that name an area. Empty until `unpack` is done. */
-export let towns: Town[] = [];
-export let areas: Town[] = [];
+let lines: string[] = [], all: Town[] = [], some: Town[] | undefined;
+/** Has to be done before anything else here is asked for. */
 export async function unpack() {
-  const packed = Uint8Array.from(atob(__TOWNS__), (c) => c.charCodeAt(0));
-  const text = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  towns = text.split("\n").map((line) => {
-    const [name, country, region, lat, lon, area] = line.split("\t");
-    return { name, key: fold(name), country, region, lat: +lat, lon: +lon, area: area === "1" };
-  });
-  areas = towns.filter((t) => t.area);
+  const text = atob(document.querySelector("#towns")!.textContent!), packed = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) packed[i] = text.charCodeAt(i);
+  lines = (await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).text()).split("\n");
+}
+function read(line: string): Town {
+  const [name, country, region, lat, lon, area] = line.split("\t");
+  return { name, key: fold(name), country, region, lat: +lat, lon: +lon, area: area === "1" };
+}
+/** Reads more towns, for up to some milliseconds. Returns whether there are any left. */
+function readMore(ms: number) {
+  const end = performance.now() + ms;
+  while (all.length < lines.length && performance.now() < end)
+    for (const stop = Math.min(lines.length, all.length + 500); all.length < stop; ) all.push(read(lines[all.length]));
+  return all.length < lines.length;
+}
+/** Every town, best known first. */
+export function towns() {
+  readMore(Infinity);
+  return all;
+}
+/** The towns that name an area. */
+export const areas = () => (some ??= all.length === lines.length ? all.filter((t) => t.area) : lines.filter((l) => l.endsWith("\t1")).map(read));
+/** Reads the towns a little at a time, so the first search doesn't have to wait for them. */
+export function getReady() {
+  if (readMore(4)) setTimeout(getReady, 12);
 }
 
 /** Without accents or capitals. Most names have no accents, and checking first is much quicker over every town. */
@@ -34,7 +49,7 @@ export const fold = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : s.normalize("
 export function findTowns(text: string, limit: number, within?: string): Town[] {
   const [name, where] = fold(text.trim()).split(",").map((s) => s.trim());
   if (name.length < (within ? 1 : 2)) return [];
-  const found = towns.filter((t) => (!within || t.country === within) && t.key.startsWith(name) &&
+  const found = towns().filter((t) => (!within || t.country === within) && t.key.startsWith(name) &&
     (!where || [t.region, countryName.get(t.country)!].some((w) => fold(w).startsWith(where))));
   const exact = found.filter((t) => t.key === name);
   return [...exact, ...found.filter((t) => t.key !== name).slice(0, Math.max(0, limit - exact.length))];

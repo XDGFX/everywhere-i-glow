@@ -48,14 +48,14 @@ canvas{display:block;touch-action:none}
 @keyframes nudge{40%{transform:translateX(5px)}}
 
 /* Opening: black until the globe is ready, then lifted off its night sky. */
-#wake{position:absolute;inset:0;background:#000;z-index:8;pointer-events:none;transition:opacity 1.8s cubic-bezier(.45,0,.55,1)}
+#wake{position:absolute;inset:0;background:#000;z-index:8;pointer-events:none;transition:opacity .9s cubic-bezier(.45,0,.55,1)}
 #wake.up{opacity:0}
 #wake i{position:absolute;left:50%;top:48.5%;width:112px;height:1px;margin-left:-56px;overflow:hidden;background:#fdf0ea2e;transition:opacity .4s}
 #wake i::after{content:"";position:absolute;inset:0;background:var(--ink);transform-origin:0 0;transform:scaleX(var(--n,0));transition:transform .35s linear}
 #wake.made i{opacity:0;transition-delay:.05s}
 #wake.stuck{display:grid;place-items:center;padding:32px;text-align:center}
 .asleep .tally,.asleep .plus{opacity:0}
-.dawn .tally,.dawn .plus{transition:opacity 1.6s}
+.dawn .tally,.dawn .plus{transition:opacity .8s}
 
 /* The sheet: two pieces of paper, cut a little differently. */
 .sheet{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:auto;padding-top:9px;background:var(--tooth) var(--fold);clip-path:polygon(0 15px,38% 3px,71% 11px,100% 0,100% calc(100% + 900px),0 calc(100% + 900px))}
@@ -159,6 +159,9 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 </head>
 <body>
 <div id="app" class="asleep"><div id="messages" role="status"></div><div id="wake"><i></i></div></div>
+<!-- Kept out of the script, where they would be slow to read. -->
+<script type="text/plain" id="towns">/*TOWNS*/</script>
+<script type="application/json" id="outlines">/*OUTLINES*/</script>
 <script type="module">/*APP*/</script>
 </body>
 </html>

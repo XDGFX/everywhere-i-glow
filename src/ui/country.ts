@@ -179,7 +179,7 @@ export function swiping() {
   const tap = (e: PointerEvent) => {
     slip = lean = 0;
     put();
-    const spot = island.at(e.clientX, e.clientY - isle.offsetTop), code = open, town = spot && nearest({ country: code, lon: spot[0], lat: spot[1] }, towns);
+    const spot = island.at(e.clientX, e.clientY - isle.offsetTop), code = open, town = spot && nearest({ country: code, lon: spot[0], lat: spot[1] }, towns());
     rest();
     if (town) pick(lightFor(town), () => about(code));
   };

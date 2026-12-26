@@ -15,7 +15,7 @@ const pictures = new Map<string, Element>(), edges = new Map<string, [number, nu
 /** How far a country is from a spot. */
 function away(code: string, spot: [number, number]) {
   let edge = edges.get(code);
-  if (!edge) edges.set(code, (edge = partsOf(rough.get(code) ?? closest(code)).flat(2) as unknown as [number, number][]));
+  if (!edge) edges.set(code, (edge = partsOf(rough().get(code) ?? closest(code)).flat(2) as unknown as [number, number][]));
   return edge.reduce((d, c) => Math.min(d, geoDistance(c, spot)), Infinity);
 }
 const kind = (c?: Country) => (!c ? "dark" : c.been ? "been" : c.lights.every((l) => l.faint) ? "faint" : "");

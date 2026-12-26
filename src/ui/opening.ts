@@ -6,13 +6,13 @@ import { home } from "./home";
 import { app, globe, goBack, onPlus, onTally, showing } from "./stage";
 import { stats } from "./stats";
 
-const SUNRISE = 6500;
+const SUNRISE = 4500;
 /** Where to start for someone whose time zone has no town of its own. */
 const SOMEWHERE = { lon: 134, lat: -25 };
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
- * Black, then stars round the Earth's outline, then the sun comes round from behind, over roughly where they are.
+ * Black, then the sun comes round from behind the Earth, over roughly where they are.
  * Until someone touches it, the globe drifts closer.
  */
 export async function rise(progress: (share: number) => void, wake: HTMLElement) {
@@ -41,17 +41,15 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   globe.dark();
   await globe.load(progress);
   wake.classList.add("made");
-  await wait(420);
   for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, touch, { once: true, capture: true });
   wake.classList.add("up");
-  setTimeout(() => wake.remove(), 1900);
-  await wait(1300);
+  setTimeout(() => wake.remove(), 1000);
   globe.sunrise(SUNRISE, () => touched);
   if (touched) return;
   globe.drift({ lon, lat, zoom: 3.2 }, 48000);
-  await wait(3400);
+  await wait(1500);
   if (touched) return;
   app.classList.replace("asleep", "dawn");
-  await wait(1700);
+  await wait(900);
   app.classList.remove("dawn");
 }

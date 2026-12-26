@@ -42,12 +42,12 @@ function sharedAreas(before: number) {
 /** Opens the saved map. Returns anything the person should know, and whether it is a problem. */
 export function open(): { say: string; trouble: boolean } {
   if (__EXAMPLE__) {
-    lights = settle(__EXAMPLE__, areas);
+    lights = settle(__EXAMPLE__, areas());
     return { say: "", trouble: false };
   }
   try {
     const { trips, trouble } = openTrips(parse);
-    lights = settle(trips ?? [], areas);
+    lights = trips?.length ? settle(trips, areas()) : [];
     if (trouble === "recovered") return { say: "Your map couldn't be opened, so this is how it was before your last change.", trouble: true };
     if (trouble === "lost") return { say: "Your saved map couldn't be read, so this one starts empty. The old one has been kept. If you have a copy, restore it from Settings.", trouble: true };
     return { say: sharedAreas(trips?.length ?? 0), trouble: false };
@@ -74,13 +74,13 @@ function change(next: Light[]) {
 
 /** The town's own light if it has one, otherwise a new one for its area, with no stay chosen yet. */
 export function lightFor(town: Town): Light {
-  const { lat, lon } = nearest(town, areas)!;
+  const { lat, lon } = nearest(town, areas())!;
   return { ...(saved(town) ?? { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: town.name, country: town.country, lat, lon, stay: -1 }) };
 }
 /** The light a town already has under its own name. */
 export function saved(town: Spot & { name: string }) {
   const named = lights.filter((l) => l.name === town.name && l.country === town.country);
-  return named.length ? named.find((l) => sameArea(l, { ...nearest(town, areas)!, country: town.country })) : undefined;
+  return named.length ? named.find((l) => sameArea(l, { ...nearest(town, areas())!, country: town.country })) : undefined;
 }
 export const isSaved = (l: Light) => lights.some((x) => x.id === l.id);
 
@@ -107,7 +107,7 @@ export function readBackup(text: string): Light[] | null {
 /** Replaces the whole map. */
 export function restore(next: Light[]): string {
   const before = lights;
-  change(settle(next, areas));
+  change(settle(next, areas()));
   if (!trouble) replaced = before;
   return `Your map now has the ${places(lights.length)} from this backup. ${sharedAreas(next.length)}`.trim();
 }

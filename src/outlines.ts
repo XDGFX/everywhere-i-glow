@@ -3,16 +3,24 @@ import { feature, mesh } from "topojson-client";
 
 export type Ring = [number, number][];
 
-// Made by scripts/outlines.ts, from roughest to finest.
-declare const __ROUGH__: any;
-declare const __COAST__: any;
-declare const __CLOSE__: any;
-/** Rings round every coast at set distances out to sea, nearest first. */
-declare const __SHELVES__: Ring[][];
-/** Better outlines of small places, by country. Made by scripts/small.ts. */
-declare const __SMALL__: Record<string, Ring[][]>;
-/** Countries too small to see: code, lon, lat, and 1 if it borders another country. */
-declare const __TINY__: [string, number, number, 0 | 1][];
+type Outlines = {
+  // Made by scripts/outlines.ts, from roughest to finest.
+  rough: any;
+  coast: any;
+  close: any;
+  /** Better outlines of small places, by country. Made by scripts/small.ts. */
+  small: Record<string, Ring[][]>;
+  /** Countries too small to see: code, lon, lat, and 1 if it borders another country. */
+  tiny: [string, number, number, 0 | 1][];
+  /** Rings round every coast at set distances out to sea, nearest first. */
+  shelves: Ring[][];
+};
+const made: Outlines = JSON.parse(document.querySelector("#outlines")!.textContent!);
+/** Leaves something until it is first asked for. */
+function later<T>(make: () => T) {
+  let it: T | undefined;
+  return () => (it ??= make());
+}
 
 export const partsOf = (f: any): Ring[][] => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates);
 export const polygon = (rings: Ring[]): any => ({ type: "Polygon", coordinates: rings });
@@ -29,14 +37,17 @@ function byCode(topo: any) {
   return all;
 }
 /** For adding up land, and for finding what is near. */
-export const rough = byCode(__ROUGH__);
+export const rough = later(() => byCode(made.rough));
 /** As cut on the globe. */
-export const coast = byCode(__COAST__);
+export const coast = byCode(made.coast);
 /** For a country on its own. */
-const close = byCode(__CLOSE__), better: Record<string, Ring[][]> = __SMALL__;
-for (const [id, coordinates] of Object.entries(better)) close.set(id, { type: "Feature", id, geometry: { type: "MultiPolygon", coordinates } });
+const close = later(() => {
+  const all = byCode(made.close);
+  for (const [id, coordinates] of Object.entries(made.small)) all.set(id, { type: "Feature", id, geometry: { type: "MultiPolygon", coordinates } });
+  return all;
+});
 /** The finest outline there is. */
-export const closest = (code: string) => close.get(code) ?? coast.get(code) ?? rough.get(code);
+export const closest = (code: string) => close().get(code) ?? coast.get(code) ?? rough().get(code);
 const size = (r: Ring[]) => {
   const a = geoArea(polygon(r));
   return Math.min(a, 4 * Math.PI - a);
@@ -64,7 +75,7 @@ const SCATTERED = 0.15;
 const spots = new Map<string, [number, number]>();
 /** Where to show a town on its country's finest outline. Towns are only placed to a km or so, which can be out at sea on a tiny island. */
 export function ashore(code: string, at: [number, number]): [number, number] {
-  if (!(code in better)) return at;
+  if (!(code in made.small)) return at;
   const key = `${code},${at}`, known = spots.get(key);
   if (known) return known;
   const piece = pieceAt(partsOf(closest(code)), at);
@@ -81,9 +92,9 @@ export function ashore(code: string, at: [number, number]): [number, number] {
   return spot;
 }
 
-export const world = [...rough.values()].reduce((n, f) => n + geoArea(f), 0);
+export const world = later(() => [...rough().values()].reduce((n, f) => n + geoArea(f), 0));
 
-export const TINY = new Map(__TINY__.map(([code, lon, lat, inland]) => [code, { code, lon, lat, inland: inland === 1 }]));
+export const TINY = new Map(made.tiny.map(([code, lon, lat, inland]) => [code, { code, lon, lat, inland: inland === 1 }]));
 export type Tiny = NonNullable<ReturnType<typeof TINY.get>>;
 /** A tiny country is drawn as a disc big enough to see. */
 export const disc = (t: Tiny) => geoCircle().center([t.lon, t.lat]).radius((t.inland ? 27 : 22) / 111.2)();
@@ -92,9 +103,9 @@ export const drawnAs = (code: string): any[] => [coast.get(code), TINY.has(code)
 export const drawn = [...new Set([...coast.keys(), ...TINY.keys()])];
 export const middleOf = (code: string) => geoCentroid(drawnAs(code)[0]);
 
-export const land = together((feature(__COAST__, __COAST__.objects.land) as any).geometry, ...[...TINY.values()].map(disc));
+export const land = together((feature(made.coast, made.coast.objects.land) as any).geometry, ...[...TINY.values()].map(disc));
 /** Borders on land. A tiny country's disc stands in for its own. */
-export const borders = mesh(__COAST__, __COAST__.objects.countries, (a: any, b: any) => a !== b && a.id !== b.id && !TINY.has(a.id) && !TINY.has(b.id));
+export const borders = mesh(made.coast, made.coast.objects.countries, (a: any, b: any) => a !== b && a.id !== b.id && !TINY.has(a.id) && !TINY.has(b.id));
 /** The discs that stand up out of the land round them. */
 export const studs = together(...[...TINY.values()].filter((t) => t.inland).map(disc));
-export const shelves = __SHELVES__;
+export const shelves = made.shelves;

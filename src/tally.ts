@@ -7,7 +7,7 @@ export const stayName = (l: Light) => STAYS[l.stay].name + (l.faint ? ", not rem
 
 export type Country = { code: string; name: string; lights: Light[]; been: boolean; share: number; note: string };
 export function country(code: string, all: Light[]): Country {
-  const lights = all.filter((l) => l.country === code).sort((a, b) => b.stay - a.stay), been = lights.some(makesBeen), shape = rough.get(code) ?? closest(code);
+  const lights = all.filter((l) => l.country === code).sort((a, b) => b.stay - a.stay), been = lights.some(makesBeen), shape = rough().get(code) ?? closest(code);
   const share = shape ? litShare(shape, lights) : 0;
   const note = been ? `${percent(share)} lit` : !lights.length ? "Not been yet" : lights.every((l) => l.faint) ? "Not remembered" : "Passed through";
   return { code, name: countryName.get(code)!, lights, been, share, note };
@@ -16,7 +16,7 @@ export function country(code: string, all: Light[]): Country {
 export const countries = (all: Light[]) => [...new Set(all.map((l) => l.country))].map((code) => country(code, all))
   .sort((a, b) => +b.been - +a.been || b.share - a.share);
 /** The share of the world's land that is lit. */
-export const landLit = (all: Country[]) => all.reduce((n, c) => n + (rough.has(c.code) ? c.share * areaOf(rough.get(c.code)) : 0), 0) / world;
+export const landLit = (all: Country[]) => all.reduce((n, c) => n + (rough().has(c.code) ? c.share * areaOf(rough().get(c.code)) : 0), 0) / world();
 
 const beenTo = (lights: Light[]) => new Set(lights.filter(makesBeen).map((l) => l.country));
 export const countBeen = (lights: Light[]) => [...beenTo(lights)].filter((c) => official.has(c)).length;

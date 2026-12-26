@@ -65,6 +65,8 @@ export class Globe {
     if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")))
       throw new Error("Have Been can't draw its globe here. It needs WebGL 2.");
     this.p = new Painter(gl);
+    // Programs are made alongside everything else, if they are all asked for first.
+    for (const s of Object.values(SHADERS)) if (s !== SHADERS.island) this.p.prepare(s);
     this.terrain = new Terrain(this.p);
     this.stars = this.p.buffer(STARS);
     this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -90,18 +92,19 @@ export class Globe {
 
   /** Makes everything the globe is drawn from, a step at a time so the page can show how far along it is. */
   async load(progress: (share: number) => void) {
-    const next = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
-    // The big programs are made ready alongside, not after.
-    for (const s of [SHADERS.main, SHADERS.scout, SHADERS.final]) this.p.prepare(s);
+    let last = performance.now();
+    const next = async () => {
+      if (performance.now() - last < 80) return;
+      await new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+      last = performance.now();
+    };
     for (const share of this.terrain.make()) {
-      this.p.settle();
       progress(share);
       await next();
     }
     this.relief = new Relief(this.p, this.terrain);
     this.lighting = new Lighting(this.p, this.terrain, this.lights);
     this.lighting.update();
-    this.p.settle();
     progress(0.9);
     await next();
     // Drawn once as if moving, so every program is ready before the first touch.
@@ -253,7 +256,8 @@ export class Globe {
   }
   /** The sun comes round from behind. Hurrying gets it over with, for someone who is already tapping. */
   sunrise(ms: number, hurried: () => boolean) {
-    let t = 0, was = 0;
+    // Already on its way, as there is nothing but an outline to see until it is.
+    let t = 0.2, was = 0;
     this.acts.add((now) => {
       t = this.ball.calm ? 1 : Math.min(1, t + ((was ? Math.min(50, now - was) : 0) / ms) * (hurried() ? 7 : 1));
       was = now;

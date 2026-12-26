@@ -19,7 +19,7 @@ export function add(from: () => void) {
     field.blur();
     pick(lightFor(t), again);
   })), ...(all.length ? [] : [nothing()]));
-  const known = towns.filter((t) => t.country === code).slice(0, 60).filter((t) => !saved(t)).slice(0, 20);
+  const known = towns().filter((t) => t.country === code).slice(0, 60).filter((t) => !saved(t)).slice(0, 20);
   const field = searchField("Search, or tap the map", "Search for a town", (text) => show(text ? findTowns(text, 7, code) : known));
   enterPicks(field, list);
   sheet("add", h("div", { className: "find" }, backButton(), field), list);

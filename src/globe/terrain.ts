@@ -42,12 +42,16 @@ export class Terrain {
     const y = Math.min(WHO.h - 1, Math.floor((Math.asin(Math.max(-1, Math.min(1, v[2]))) / Math.PI + 0.5) * WHO.h));
     return this.who[y * WHO.w + x];
   }
-  /** Calls back for each spot of land, in shares of the map from its bottom left. */
-  eachSpot(f: (x: number, y: number, country: number) => void) {
-    for (let y = 0; y < WHO.h; y++) for (let x = 0; x < WHO.w; x++) {
-      const id = this.who[y * WHO.w + x];
-      if (id) f(x / WHO.w, y / WHO.h, id);
-    }
+  /** The countries in a box on the map or just outside it, by number. In shares of the map from its bottom left. */
+  within(x: number, y: number, wide: number, high: number) {
+    const all = new Set<number>(), { who } = this;
+    let last = 0;
+    for (let j = Math.max(0, Math.floor(y * WHO.h) - 1); j <= Math.min(WHO.h - 1, Math.ceil((y + high) * WHO.h)); j++)
+      for (let i = Math.floor(x * WHO.w) - 1; i <= Math.ceil((x + wide) * WHO.w); i++) {
+        const id = who[j * WHO.w + ((i + WHO.w) % WHO.w)];
+        if (id && id !== last) all.add((last = id));
+      }
+    return all;
   }
 
   /** Country outlines as paths on the full map. */
