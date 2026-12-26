@@ -24,7 +24,8 @@ h1,h2,p{margin:0}
 .soft{color:var(--soft)}
 .num{font-variant-numeric:tabular-nums}
 
-#app{position:fixed;inset:0;overflow:hidden;touch-action:none}
+/* Clipped, not hidden, or reaching for a field behind the keyboard scrolls the whole app. */
+#app{position:fixed;inset:0;overflow:clip;touch-action:none}
 canvas{display:block;touch-action:none}
 .fill{position:absolute;top:0;left:0;width:100%;height:100%}
 .isle{position:absolute;left:0;width:100%;top:calc(var(--h)*.19);height:calc(var(--h)*.42)}

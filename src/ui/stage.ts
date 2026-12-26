@@ -80,7 +80,8 @@ export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   body.replaceChildren(h("div", {}, ...kids));
   body.scrollTop = 0;
   body.firstElementChild!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
-  level();
+  // Once its lists are filled. A menu as tall as the last one sets off no resize to correct it later.
+  queueMicrotask(level);
 }
 /** Whatever moves the sheet's top edge, be it new contents or the keyboard, it slides from wherever it is now to where it belongs. */
 function level() {
