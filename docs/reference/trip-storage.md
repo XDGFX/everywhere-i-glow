@@ -1,0 +1,38 @@
+# Trip storage and backups
+
+The saved map and an exported backup are the same JSON, so the app and the web version open each
+other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt` on Android.
+
+```json
+{
+  "version": 1,
+  "lights": [
+    { "id": "k1", "name": "Kyoto", "country": "JPN", "lat": 35.021, "lon": 135.754, "stay": 2, "faint": true, "when": "2019" }
+  ]
+}
+```
+
+- `country` is the three-letter code, and `stay` is an index into `STAYS` in `src/light.ts`.
+- `faint` (not remembered) and `when` (free text) are left out when unset.
+- The area isn't stored. It comes from the coordinates, so the list of areas can change.
+- Unknown fields are ignored. Older backups have a `spread`, which is no longer used.
+
+## Where it lives
+
+| | Android | Web |
+|---|---|---|
+| Map | `files/trips/trips.json` | `have-been.v1` in local storage |
+| Before the last change | `files/trips/previous.json` | `have-been.v1.previous` |
+| Couldn't be read | `files/trips/damaged-*.json` | `have-been.damaged.*` |
+
+If the map can't be read, the previous version opens instead. Damaged files are moved aside, never
+deleted or overwritten.
+
+## Backups
+
+- **By hand:** Export and Import use Android's own file screens, or the browser's on the web. Importing
+  replaces the whole map.
+- **Moving to a new phone:** Android's phone-to-phone copy includes the map. Android has no setting
+  to require encryption for that.
+- **Google's:** Android backs up `files/trips/` about once a night and keeps only the latest copy.
+  `res/xml/backup.xml` refuses unless it can be end-to-end encrypted, which needs a screen lock.

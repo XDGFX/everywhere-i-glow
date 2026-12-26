@@ -6,8 +6,10 @@ Instead of ticking off whole countries, each stay lights up the area around it. 
 were there, the further the light reaches. Places you were too young to remember glow faintly and
 don't count.
 
-**Status:** an early prototype that runs in a browser. An Android app is next. No account, no
-tracking, and the page is blocked from making network requests.
+**Status:** an early prototype that runs in a browser and as an Android app. No account and no
+tracking. The app never sends data anywhere: the page is blocked from making network requests.
+Android can include your map in your phone's own online backup, but only when that is end-to-end
+encrypted, and copies it when you move to a new phone.
 
 ## Try it
 

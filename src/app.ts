@@ -3,6 +3,7 @@ import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { feature } from "topojson-client";
 import { STAYS, areaOf, falloff, km, litShare, type Light } from "./light";
+import { exportBackup, openTrips, saveTrips } from "./trips";
 
 declare const __PLACES__: { code: string; name: string }[];
 declare const __TOPO__: any;
@@ -24,29 +25,52 @@ const el = (tag: string, cls = "", text = "") => {
   return n;
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const say = (t: string) => { $("#status").textContent = t; };
+/** The map an import replaced, offered back beside every message until the next change. */
+let replaced: Light[] | undefined;
+function say(t: string) {
+  $("#status").replaceChildren(t);
+  if (replaced) {
+    const undo = el("button", "btn", "Undo import"), before = replaced;
+    undo.onclick = () => { lights = before; changed(); };
+    $("#status").append(" ", undo);
+  }
+  if (t) $("#status").scrollIntoView({ block: "nearest" });
+}
 
 // Storage
-const KEY = "have-been.v1";
-const DEFAULT_SPREAD = 1.5;
-let spread = DEFAULT_SPREAD;
-function parse(text: string): { lights: Light[]; spread: number } {
+let spread = 1.5;
+function parse(text: string): Light[] {
   const raw = JSON.parse(text);
   const ok = raw?.version === 1 && Array.isArray(raw.lights) && raw.lights.every((l: any) =>
     typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) &&
     Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay]);
   if (!ok) throw new Error("That file isn't a backup of this map.");
-  return { lights: raw.lights, spread: raw.spread >= 0.5 && raw.spread <= 4 ? raw.spread : DEFAULT_SPREAD };
+  return raw.lights;
 }
+const backup = () => JSON.stringify({ version: 1, lights }, null, 2);
 let lights: Light[] = __EXAMPLE__ ?? [];
+let canSave = !__EXAMPLE__;
+const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
 if (!__EXAMPLE__) try {
-  const s = localStorage.getItem(KEY);
-  if (s) ({ lights, spread } = parse(s));
-} catch (e) { console.error("Could not load saved lights", e); }
-function changed() {
-  if (!__EXAMPLE__) try { localStorage.setItem(KEY, JSON.stringify({ version: 1, spread, lights })); say(""); }
-  catch { say("This browser won't store your map. Export a backup before you close the page."); }
+  const { trips, trouble } = openTrips(parse);
+  lights = trips ?? [];
+  if (trouble === "recovered") say("Your map couldn't be opened, so this is how it was before your last change.");
+  if (trouble === "lost") say("Your saved map couldn't be read, so this one starts empty. The old one has been kept. If you have a backup, import it.");
+} catch (e) {
+  // Saving now could replace a map that is still there.
+  canSave = false;
+  console.error("Could not open the saved map", e);
+  say(UNREACHABLE);
+}
+/** True once the change is stored. */
+function changed(): boolean {
+  let saved = false;
+  replaced = undefined;
+  if (!canSave) say(__EXAMPLE__ ? "" : UNREACHABLE);
+  else try { saveTrips(backup()); saved = true; say(""); }
+  catch (e) { console.error("Could not save the map", e); say("Your last change couldn't be saved. Export a backup before you close Have Been."); }
   draw(); words();
+  return saved;
 }
 
 // Map
@@ -231,22 +255,22 @@ sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
 // How far light spreads
 const slider = $<HTMLInputElement>("#spread");
 const showSpread = () => { slider.value = String(spread); $("#spreadvalue").textContent = `${spread}×`; };
-slider.oninput = () => { spread = +slider.value; showSpread(); changed(); };
+slider.oninput = () => { spread = +slider.value; showSpread(); draw(); words(); };
 showSpread();
 
 // Backup
-$("#export").onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, spread, lights }, null, 2)], { type: "application/json" }));
-  a.download = "have-been-backup.json"; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+$("#export").onclick = () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup());
+addEventListener("exported", (e) => say((e as CustomEvent<boolean>).detail ? "Backup saved." : "The backup couldn't be saved. Try another folder."));
 $<HTMLInputElement>("#import").onchange = async (ev) => {
   const input = ev.target as HTMLInputElement, file = input.files?.[0];
   if (!file) return;
   try {
     const next = parse(await file.text());
-    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) { ({ lights, spread } = next); showSpread(); changed(); }
+    if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) {
+      const before = lights;
+      lights = next;
+      if (changed()) { replaced = before; say(`Your map now has the ${plural(next.length, "place", "places")} from this backup.`); }
+    }
   } catch (e) { say(e instanceof SyntaxError ? "That file isn't a backup of this map." : (e as Error).message); }
   input.value = "";
 };
