@@ -32,5 +32,5 @@ A country is been once it has a remembered stay longer than passed through.
 _Avoid_: Visited, counted
 
 **Lit**:
-The share of a country's or the world's towns that stand on lit ground, for countries been. At 100%, light covers the whole country.
+The share of a country's or the world's towns that stand on lit ground, for countries been. Reaching 98% of a country's towns counts as all of them, and at 100% light covers the whole country.
 _Avoid_: Completed, explored
