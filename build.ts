@@ -1,7 +1,7 @@
 import countries from "world-countries";
 import atlas from "world-atlas/countries-50m.json";
 import land from "world-atlas/land-10m.json";
-import { presimplify, quantile, simplify } from "topojson-simplify";
+import { filter, filterWeight, presimplify, quantile, simplify } from "topojson-simplify";
 import { feature, quantize } from "topojson-client";
 import { geoCentroid } from "d3-geo";
 
@@ -82,6 +82,6 @@ const embed = "body{background:none}main{padding:0 8px}";
 await page({ ...app, out: "dist/index.html", example: null });
 await page({ ...app, out: "dist/example.html", example: exampleLights, embed });
 await page({ html: "src/prototype/index.html", entry: "src/prototype/main.ts", out: "dist/prototype.html", example: null });
-await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(fineLand, quantile(fineLand, 0.35)), 4e4) });
+await page({ html: "src/prototype/live.html", entry: "src/prototype/live.ts", out: "dist/live.html", example: null, coast: quantize(simplify(filter(fineLand, filterWeight(fineLand, 0.5)), 0.5), 4e4) });
 if (process.argv[2]) await page({ ...app, out: "dist/check.html", example: null, tail: await Bun.file(process.argv[2]).text() });
 await Bun.write("dist/android/index.html", Bun.file("dist/live.html"));
