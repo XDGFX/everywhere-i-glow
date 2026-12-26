@@ -10,14 +10,20 @@ export type Shader = { name: string; vs: string; fs: string };
 /** Lets shaders name colours as C(0xrrggbb), worked out here rather than at every pixel. */
 const coloured = (glsl: string) => glsl.replace(/C\((0x[0-9a-f]{6})\)/g, (_, hex) => `vec3(${lin(+hex).map((v) => v.toFixed(5))})`);
 
-/** How brightly a light falls some share of the way to its reach: strongest at the lamp, fading out with no edge to see. */
+/** How far past its reach a light is still felt, in blends. */
+export const TAIL = 4;
+/** Lights are added up as metaballs: the ground is lit where the sum passes 1, so near ones flow together and a lone one keeps its reach. */
 const POOL = `
-float pool(float x,float glow){
-  return sqrt(glow)*pow(max(1.-x*x,0.),1.4);
+float pool(float d,float reach,float blend){
+  return max(exp(min((reach-d)/blend,4.))-exp(-${TAIL}.),0.);
+}
+// How far inside the edge of the lit ground a sum is.
+float inside(float sum,float blend){
+  return log(max(sum,1e-3))*blend;
 }
 `;
-/** Lit ground, from the faint outskirts of a light to right beside the lamp. */
-const GOLD = "mix(C(0xff9c4c)*2.,C(0xffd894)*2.6,been*been)";
+/** Lit ground, from its edge to deep inside. */
+const GOLD = "mix(C(0xffbc58)*2.3,C(0xffe6a6)*3.2,warm)";
 
 const FULL = `#version 300 es
 in vec2 a;
@@ -102,7 +108,7 @@ void main(){
   float t=0.,w=0.;
   for(int i=-10;i<=10;i++){
     float x=float(i)*.27, g=exp(-x*x*.5);
-    t+=g*texture(src,uv+s*x).r;
+    t+=g*min(texture(src,uv+s*x).r,1.);
     w+=g;
   }
   o=vec4(t/w,0,0,1);
@@ -370,7 +376,8 @@ vec3 tone(vec3 c){
 }
 `;
 
-const main = H + TERRAIN + RING + TONE + `
+const main = H + TERRAIN + RING + TONE + POOL + `
+uniform float blend;
 uniform vec4 morning;
 uniform sampler2D ao,ring,area,mine,near_,tall,base_;
 float tallAt(vec2 t){
@@ -498,7 +505,7 @@ vec3 shade(vec2 f){
       vec3 vn=n*turn, vw=w*turn;
       vec2 ao_=textureLod(ao,u,0.).rg;
       vec4 lit_=textureLod(area,u,0.);
-      float been=lit_.a, faint=lit_.g, a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
+      float depth=inside(lit_.a,blend), been=smoothstep(-1.2/rad,1.2/rad,depth), faint=smoothstep(-1.2/rad,1.2/rad,inside(lit_.g,blend)), warm=smoothstep(0.,blend*4.,depth), a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
       vec3 SUN=vec3(vec2(-.7541,.6568)*sin(morning.x),cos(morning.x)), L=turn*SUN, g0=w*(1.+l*STEP+.0006);
       float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L);
@@ -566,6 +573,12 @@ vec3 shade(vec2 f){
       own*=woken;
       been*=woken*is*allowed;
       faint*=woken*is*(1.-been);
+      // Lit ground stands a step above the rest, and its shadow falls away from the sun.
+      if(is>0.&&been<1.&&dawn.y>=1.){
+        vec2 k=toUv(normalize(w+normalize(L-w*dot(w,L))*.011));
+        vec2 m=textureLod(mine,k,0.).rg;
+        key*=1.-.85*(1.-been)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,k,0.).a,blend))*smoothstep(.06,.15,max(m.x,m.y))*smoothstep(DEEP+.03,DEEP+.2,level(k));
+      }
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));
       vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
       // Each shelf is paler than the one below. The ones by lit land turn teal, with a clean edge at any zoom.
@@ -636,14 +649,14 @@ void main(){
 const area = H + TERRAIN + POOL + `
 uniform sampler2D mine;
 uniform vec3 pos;
-uniform float reach,glow;
+uniform float reach,blend;
 uniform int faint;
 out vec4 o;
 void main(){
   vec3 w=toDir(uv);
-  float d=acos(clamp(dot(w,pos),-1.,1.)), x=d/reach;
-  if(x>=1.) discard;
-  float in_=smoothstep(1.,.975,x)*smoothstep(.5,.8,textureLod(high,uv,1.).r), bright=pool(x,glow);
+  float d=acos(clamp(dot(w,pos),-1.,1.)), bright=pool(d,reach,blend);
+  if(bright<=0.) discard;
+  float in_=step(d,reach)*smoothstep(.5,.8,textureLod(high,uv,1.).r);
   vec2 m=smoothstep(.06,.15,texture(mine,uv).rg);
   o=faint==1?vec4(0,bright,0,0):vec4(in_*max(m.r,m.g),0,0,bright);
 }
@@ -791,7 +804,7 @@ const island = H + TONE + GRAIN + POOL + `
 uniform float dot_;
 uniform sampler2D land,high,wide;
 uniform vec2 px,mid;
-uniform float unit,yaw;
+uniform float unit,yaw,blend;
 uniform int still,count,visited;
 uniform vec3 flood;
 uniform vec4 lamp[${LAMPS}];
@@ -867,17 +880,22 @@ vec4 shade(vec2 f){
     if(q.z>TOP) break;
     sun=min(sun,smoothstep(-.003,.004,q.z-top(Y*q.xy)));
   }
-  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), been=0., cool=0., bead=0.;
+  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), sum=0., cold=0., over=0., bead=0.;
+  vec2 sunward=p+Y*vec2(-.75,.65)*.03;
   for(int i=0;i<count;i++){
     vec4 l=lamp[i];
     vec2 d2=p-l.xy;
-    float d=length(d2), bright=pool(d/l.z,bead_[i].y);
-    if(l.w>.5) cool=max(cool,bright);
-    else been=max(been,bright);
+    float d=length(d2);
+    if(l.w>.5) cold+=pool(d,l.z,blend);
+    else {
+      sum+=pool(d,l.z,blend);
+      over+=pool(length(sunward-l.xy),l.z,blend);
+    }
     bead=max(bead,smoothstep(.013*bead_[i].x+1.5/unit,.013*bead_[i].x-1.5/unit,d)*(l.w>.5?.5:1.));
   }
-  been*=isLand;
-  cool*=isLand*(1.-been);
+  float aa=1.2/unit, depth=inside(sum,blend), warm=smoothstep(0.,blend*4.,depth), been=smoothstep(-aa,aa,depth)*isLand, cool=smoothstep(-aa,aa,inside(cold,blend))*isLand*(1.-been);
+  // Lit ground stands a step above the rest, and its shadow falls away from the sun.
+  if(!side) key*=1.-.85*(1.-been)*smoothstep(-aa,aa,inside(over,blend))*smoothstep(.45,.55,cutAt(sunward));
   float own=max(float(visited),smoothstep(.006,-.006,length(p-flood.xy)*(1.+.05*wave(p*6.))-flood.z))*isLand;
   float lev=(h-.05)/.04;
   vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(.3,.9,lev)),C(0xfdf4f4),smoothstep(1.2,2.6,lev)), base=mix(C(0x7d72bd),clay,isLand);

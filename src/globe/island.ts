@@ -1,5 +1,5 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath, type GeoProjection } from "d3-geo";
-import { STAYS, makesBeen, type Light } from "../light";
+import { BLEND, STAYS, makesBeen, type Light } from "../light";
 import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
@@ -167,6 +167,7 @@ export class Island {
     u.f("mid", w / 2, h / 2 + this.bob * unit);
     u.f("unit", unit);
     u.f("yaw", this.yaw);
+    u.f("blend", (BLEND / EARTH) * this.scale);
     u.i("still", this.busy ? 0 : 1);
     u.i("visited", been ? 1 : 0);
     u.i("count", lights.length);
@@ -175,7 +176,7 @@ export class Island {
     lights.forEach((l, i) => {
       const reach = (STAYS[l.stay].reach / EARTH) * this.scale * (l === own ? pulse.reach : 1);
       lamps.set([...this.flat(ashore(this.code, [l.lon, l.lat])), reach, l.faint ? 1 : 0], i * 4);
-      beads.set([l === own ? pulse.bead : 1, STAYS[l.stay].glow], i * 4);
+      beads[i * 4] = l === own ? pulse.bead : 1;
     });
     u.four("lamp", lamps);
     u.four("bead_", beads);

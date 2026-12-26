@@ -1,7 +1,7 @@
-import { STAYS, makesBeen, type Light } from "../light";
+import { BLEND, STAYS, makesBeen, type Light } from "../light";
 import { TINY, coast, drawnAs, partsOf } from "../outlines";
 import type { Painter, Tex } from "./painter";
-import { SHADERS } from "./shaders";
+import { SHADERS, TAIL } from "./shaders";
 import type { Terrain } from "./terrain";
 import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 
@@ -9,7 +9,7 @@ import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 export class Lighting {
   /** Red for countries been to, dim red for ones only passed through or not remembered, green for one being coloured in. */
   countries: Tex;
-  /** How brightly each spot is lit: green for not remembered, alpha for remembered. Red is the land in reach, for the shore. */
+  /** Every light added up at each spot: green for not remembered, alpha for remembered. Red is the land in reach, for the shore. */
   area: Tex;
   /** How near the sea is to light, to pick out its stretch of shelf. */
   shore: Tex;
@@ -25,7 +25,7 @@ export class Lighting {
   constructor(private p: Painter, private terrain: Terrain, private lights: () => Light[]) {
     const { gl } = p;
     this.countries = p.tex(terrain.high.w, terrain.high.h, gl.RG8);
-    this.area = p.tex(4096, 2048, gl.RGBA8);
+    this.area = p.tex(2048, 1024, gl.RGBA16F);
     this.shore = p.tex(1024, 512, gl.R16F);
     this.spare = p.tex(1024, 512, gl.R16F);
   }
@@ -37,7 +37,7 @@ export class Lighting {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    gl.blendEquation(gl.MAX);
+    gl.blendFunc(gl.ONE, gl.ONE);
     for (const l of this.lights()) {
       const reach = (STAYS[l.stay].reach / EARTH) * (l.id === this.pulse.id ? this.pulse.reach : 1) + 1e-4;
       const u = p.use(SHADERS.area);
@@ -46,17 +46,16 @@ export class Lighting {
       u.tex("mine", this.countries);
       u.f("pos", ...toward(l));
       u.f("reach", reach);
-      u.f("glow", STAYS[l.stay].glow);
+      u.f("blend", BLEND / EARTH);
       u.i("faint", l.faint ? 1 : 0);
       // A box on the map that holds the whole light, drawn again either side so it can cross the map's edge.
-      const far = reach, top = Math.abs(l.lat * RAD) + far;
+      const far = reach + (TAIL * BLEND) / EARTH, top = Math.abs(l.lat * RAD) + far;
       u.f("box", top > 1.5 ? 0.5 : Math.min(0.5, (far * 1.1) / Math.cos(top) / (2 * Math.PI)), far / Math.PI);
       for (const side of [-1, 0, 1]) {
         u.f("at", l.lon / 360 + 0.5, l.lat / 180 + 0.5, side);
         p.fill();
       }
     }
-    gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
     terrain.soften(this.area, this.spare, this.shore, 120);
   }
