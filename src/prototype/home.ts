@@ -1,7 +1,7 @@
 // PROTOTYPE, throwaway: the app's screens around the globe (#8). Trips are made up and live in memory only.
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoDistance, geoPath } from "d3-geo";
-import { LiveGlobe, PAPERS, outline } from "./globe";
-import { START, here } from "./night";
+import { GRAINS, LiveGlobe, outline } from "./globe";
+import { here } from "./night";
 import { CLOSE, Island } from "./island";
 import { party } from "./party";
 import { sticker } from "./stickers";
@@ -133,8 +133,8 @@ async function celebrate(l: Light, first: boolean, was: number) {
   hurry = () => { leap = Math.max(leap, T - 1.1 - (performance.now() - t0) / 1000); };
   await new Promise<void>((end) => { const tick = (now: number) => {
     const s = globe.ball.calm ? T : Math.min(T, Math.max(0, now - t0) / 1000 + leap), a = clamp(s / 0.45), b = Math.max(0, s - 0.45), left = T - s, out = soft((left - 0.25) / 0.6), gather = a * a * (3 - 2 * a);
-    const spin = 1 - (1 - clamp(b / 2)) ** 3, grow = clamp(b / 0.95), pop = b ? 1 + 2.6 * (grow - 1) ** 3 + 1.6 * (grow - 1) ** 2 : 0;
-    island.yaw = b ? 2 * Math.PI * spin : -0.18 * gather; island.size = 1 - 0.2 * gather + (b ? 0.2 * soft(1 - left / 1) : 0); island.bob = b ? 0.24 * Math.sin(Math.PI * clamp(b / 0.8)) + 0.05 * Math.sin(Math.PI * clamp((b - 0.8) / 0.5)) : -0.07 * gather;
+    const x = clamp(b / 2.3), spin = soft(x ** 0.72), dip = -0.07 * gather * (1 - soft(b / 0.3)), hop = (from: number, over: number) => Math.sin(Math.PI * clamp((b - from) / over)) ** 2, grow = clamp(b / 0.95), pop = b ? 1 + 2.6 * (grow - 1) ** 3 + 1.6 * (grow - 1) ** 2 : 0;
+    island.yaw = (2 * Math.PI + 0.18) * spin - 0.18 * gather; island.size = 1 - 0.2 * gather + (b ? 0.2 * soft(1 - left / 1) : 0); island.bob = dip + 0.24 * hop(0, 0.95) + 0.04 * hop(0.9, 0.6);
     island.pulse = { id: l.id, reach: b ? 0.12 + 0.88 * pop : 1 - 0.88 * gather, bead: b ? 1 + 3.2 * (1 - clamp(b / 1.4)) ** 2 : 1 + 3.2 * gather, flood: first && b ? 3.4 * (1 - (1 - clamp(b / 1.5)) ** 2) : 0, fresh: first };
     if (b && on) { on = false; const [x, y] = island.place(l); from = [x, y + landCanvas.offsetTop]; }
     rings.forEach((ring, i) => { const p = clamp((b - 0.05 - (2 - i) * 0.1) / 0.7), e = 1 - (1 - p) ** 3 * (1 - 0.9 * p); const o_ = soft((left - (2 - i) * 0.1) / 0.8); ring.style.transform = `scale(${(1.5 - 0.34 * i) * e * (0.62 + 0.38 * o_)})`; ring.style.opacity = String(p ? o_ * [0.55, 0.6, 0.75][i] : 0); });
@@ -214,7 +214,7 @@ function settings() {
   const read = (f: (lights: Light[], spread: number) => void) => { if (phone) return later(); const i = h("input", { type: "file", accept: ".json,application/json" }); i.onchange = async () => { try { const raw = JSON.parse(await i.files![0].text()); if (raw?.version !== 1 || !Array.isArray(raw.lights) || !raw.lights.every((l: any) => typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay])) throw 0; f(raw.lights, raw.spread >= 0.5 && raw.spread <= 4 ? raw.spread : 1.5); } catch { toast("That file isn't a Have Been map. Nothing changed."); } }; i.click(); };
   const show = (text: string) => { home(); globe.sweep(); toast(text); };
   sheet("settings", head("Settings"),
-    h("section", {}, h("h2", {}, "Paper"), h("div", { className: "acts" }, ...PAPERS.map((p) => h("button", { className: S.paper === p ? "line on" : "line", onclick: () => { S.paper = p; home(); globe.redraw(); } }, p)))),
+    h("section", {}, h("h2", {}, "Grain"), h("div", { className: "acts" }, ...(Object.keys(GRAINS) as (keyof typeof GRAINS)[]).map((p) => h("button", { className: S.grain === p ? "line on" : "line", onclick: () => { S.grain = p; home(); globe.redraw(); } }, p)))),
     h("section", {}, h("h2", {}, "Backup"),
       h("div", { className: "acts" }, h("button", { className: "line", onclick: () => { if (phone) return later(); const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify({ version: 1, spread: S.spread, lights: S.lights }, null, 2)], { type: "application/json" })), download: "have-been-backup.json" }); a.click(); toast(`Saved ${plural(S.lights.length, "place", "places")}.`); } }, "Save a copy"),
         h("button", { className: "line", onclick: () => read((lights, spread) => { const n = S.lights.length; if (n && !confirm(`Replace the ${plural(n, "place", "places")} on your map with the ${lights.length} in this copy?`)) return; S.lights = lights; S.spread = spread; show(`Restored ${plural(lights.length, "place", "places")}.`); }) }, "Restore"))),
@@ -224,13 +224,15 @@ function settings() {
   globe.roam(); globe.slide(0.3); globe.onRest = () => {}; up(door);
 }
 
+globe.onPress = (lon, lat) => { const c = panel.hidden ? globe.country(lon, lat) : undefined; return c && countryName.has(c) ? c : undefined; };
 globe.onTap = (lon, lat) => { if (!panel.hidden) { if (panel.dataset.kind === "door") goBack(); return; } const c = globe.country(lon, lat); if (c && countryName.has(c)) void land(c); };
 
 
-/** It starts as night, with only the stars and the Earth's outline, and the sun comes round from behind. Until someone touches
- *  it, the globe drifts towards where they probably are. */
+/** It starts as night over where they probably are: the stars fade in round the Earth's outline, then the sun comes round from
+ *  behind. Until someone touches it, the globe drifts closer. */
 export function rouse() {
-  globe.ball.look(START.lon, START.lat, 1); globe.dark(); let touched = false;
-  requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector("#wake")?.remove(); globe.sunrise(6500, () => touched); if (!touched) globe.drift({ lon: here.lon, lat: here.lat, zoom: 3.2 }, 48000); setTimeout(() => { app.classList.replace("asleep", "dawn"); setTimeout(() => app.classList.remove("dawn"), 1700); }, touched ? 0 : 3400); }));
+  globe.ball.look(here.lon, here.lat, 1); globe.dark(); let touched = false; const wake = document.querySelector("#wake");
+  const begin = () => { globe.sunrise(6500, () => touched); if (!touched) globe.drift({ lon: here.lon, lat: here.lat, zoom: 3.2 }, 48000); setTimeout(() => { app.classList.replace("asleep", "dawn"); setTimeout(() => app.classList.remove("dawn"), 1700); }, touched ? 0 : 3400); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { wake?.classList.add("up"); setTimeout(() => wake?.remove(), 1900); setTimeout(begin, 1300); }));
   const stop = () => { touched = true; app.classList.remove("asleep", "dawn"); globe.stop(); }; for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, stop, { once: true, capture: true });
 }

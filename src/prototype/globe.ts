@@ -86,14 +86,18 @@ vec3 tint(vec3 r){ vec4 w=vec4(max(r.r-r.g,0.)*1.5,max(r.g-r.b,0.)*1.7,max(r.b-r
 float al(vec3 r){ return clamp(max(r.r,max(r.g,r.b))*1.25,0.,1.)*.92; }
 void main(){ float q=mix(R0,R1,uv.y),b=max(q,1.),m=0.; for(int i=0;i<40;i++) m=max(m,al(textureLod(src,vec2(uv.x,(b+.16*float(i)/40.-R0)/(R1-R0)),0.).rgb)); vec3 r=texture(src,uv).rgb;
   float a=q<1.?max(m*exp(-(1.-q)/.05)*.75,al(r)):m; vec3 c=tint(r); if(q<1.002) c=mix(c,tint(textureLod(src,vec2(uv.x,(1.004-R0)/(R1-R0)),0.).rgb)*.6+C(255.,138.,124.)*.4,clamp((1.002-q)/.002,0.,1.)); o=vec4(c,a); }`;
-/** Ways of finishing the paper, to choose between. */
-export const PAPERS = ["Plain", "Shaded", "Gradient", "Tinted"];
+/** How strong the grain is, as a share of the brightness. */
+export const GRAINS = { None: 0, Faint: 0.065, Soft: 0.12 };
+/** Fine paper grain. It is laid on the surface, so it turns with it, and stays the same size on screen by trading one scale
+ *  for the next as you zoom. */
+export const GRAIN = `uniform highp sampler3D grain; uniform float rough; float tooth(vec3 w,float fine_){ float l=log2(fine_), a=floor(l), t=smoothstep(.2,.8,l-a); vec3 q=w*exp2(a)/64.; return (mix(texture(grain,q).r,texture(grain,q*2.+.37).r,t)-.5)*2./sqrt(1.-2.*t+2.*t*t); }
+`;
+export function grain(gl: WebGL2RenderingContext) { const t = gl.createTexture()!, px = new Uint8Array(64 ** 3); let n = 11; for (let i = 0; i < px.length; i++) px[i] = (n = (n * 16807) % 2147483647) % 256; gl.bindTexture(gl.TEXTURE_3D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, px); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); return t; }
 export const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*x:.04; c-=f; float p=max(c.r,max(c.g,c.b)); if(p>=.76){ float n=1.-.0576/(p-.52); c*=n/p; c=mix(vec3(n),c,1./(.15*(p-n)+1.)); } c=max(c,0.); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }`;
-const main = H + TERRAIN + RING + TONE + `uniform int paper; uniform sampler2D ids; uniform vec4 morning; uniform sampler2D ao,ring,area,mine,near_,tall,base_;
+const main = H + TERRAIN + RING + TONE + `uniform vec4 morning; uniform sampler2D ao,ring,area,mine,near_,tall,base_;
 float tallAt(vec2 t){ return textureLod(tall,t,0.).r; }
  uniform vec4 flood; uniform vec3 dawn;
  uniform vec2 px,mid; uniform float rad; uniform mat3 turn; uniform int still; out vec4 o;
-vec3 tint_(float id){ int k=int(id*255.+.5)*7%5; return k==0?vec3(1.16,.88,1.06):k==1?vec3(.76,1.02,1.12):k==2?vec3(1.,1.,1.):k==3?vec3(1.26,.94,.88):vec3(.86,.86,1.16); }
 vec3 C(int h){ vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.; return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
 float glint;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -149,10 +153,8 @@ vec3 shade(vec2 f){ vec2 p=(f-mid)/rad; float q=length(p); glint=0.; found=vec2(
       float nr=is<1.?textureLod(near_,u,0.).r*woken:0., aa=max(9./rad,.0004), rise=clamp(own_l/DEEP,0.,1.); if(abs(nr-.08)<.05) nr=smoothTex(near_,u).r*woken; vec3 bed=mix(C(0x453a80),C(0xa79be0),rise*rise*.6+rise*.4); bed=mix(bed,C(0x7fb8bd),smoothstep(.08-aa,.08+aa,nr)*smoothstep(.72,.9,rise)*.85+smoothstep(.08-aa,.08+aa,nr)*smoothstep(.4,.55,rise)*(1.-smoothstep(.72,.9,rise))*.4); base=mix(bed,base,is);
       base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6))*morning.y;
       base*=1.+.25*max(l-own_l,0.); col=base*(lightc*max(key,been*.42*night*morning.y)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
-      if(paper>0&&is>0.){ float foot=0.; if(paper==1){ float near_by=max(textureLod(high,u,min(lod+3.,5.)).r-l,0.), far_by=max(textureLod(high,u,min(lod+4.,5.)).r-l,0.); foot=clamp(.8*smoothstep(.03,.6,1.-a0)+1.1*min(near_by,.6)+.9*min(far_by,.4),0.,1.); }
-        if(paper==1) col*=mix(vec3(1),vec3(.34,.18,.62),is*smoothstep(0.,.65,foot));
-        else if(paper==2){ float s=clamp(.5+.62*dot(f-px*vec2(.5,.55),vec2(-.45,.89))/px.y*1.25,0.,1.); col*=mix(mix(vec3(.52,.62,1.12),vec3(1.38,.98,1.02),s),mix(vec3(.98,.80,.92),vec3(1.05,1.02,.98),s),max(been,own*.6)); }
-        else { vec3 k=textureLod(ids,u,0.).rgb; col*=mix(mix(tint_(k.g),tint_(k.r),smoothstep(.22,.78,k.b)),vec3(1),been*.8); } }
+      // Unlit land runs from rosy near the sun to blue away from it.
+      if(is>0.){ float s=clamp(.5+.62*dot(f-px*vec2(.5,.55),vec2(-.45,.89))/px.y*1.25,0.,1.); col*=mix(vec3(1),mix(mix(vec3(.52,.62,1.12),vec3(1.38,.98,1.02),s),mix(vec3(.98,.80,.92),vec3(1.05,1.02,.98),s),max(been,own*.6)),is); }
       // The sea is a clear sheet over the shelves: deeper is hazier, and the sun catches its surface.
       if(under>0.&&own_l<DEEP+.5){ vec3 vt=top_*turn; float day=max(dot(top_,L),0.)*sun, rim=pow(1.-clamp(vt.z,0.,1.),3.);
         float haze=1.-exp(-under*2.); vec3 body=C(0x8078c0); col=mix(col,body*(C(0xb4aee2)*day+shade_*.5),haze);
@@ -187,7 +189,7 @@ precision highp float; in vec2 u; uniform vec3 rgb; uniform float dim; out vec4 
 const down = H + `uniform sampler2D src; out vec4 o; void main(){ vec2 d=1./vec2(textureSize(src,0)); vec3 c=texture(src,uv).rgb*.5; for(int i=0;i<4;i++) c+=texture(src,uv+d*vec2(i%2==0?-1.:1.,i<2?-1.:1.)).rgb*.125; o=vec4(min(c,vec3(24.)),1); }`;
 const up = H + `uniform sampler2D src; uniform float w; out vec4 o; void main(){ vec2 d=1./vec2(textureSize(src,0)); vec3 c=texture(src,uv).rgb*.25; for(int i=0;i<4;i++){ vec2 a=i%2==0?vec2(1,0):vec2(0,1); a*=i<2?1.:-1.; c+=texture(src,uv+d*a).rgb*.125; c+=texture(src,uv+d*vec2(i%2==0?-1.:1.,i<2?-1.:1.)).rgb*.0625; } o=vec4(c*w,1); }`;
 // The last step also lays the glitter on, so the sea can keep moving over a picture that is otherwise still.
-const final = H + TONE + `uniform sampler2D src,glow; uniform float amount,time,rad; uniform vec2 px,mid; uniform mat3 turn; out vec4 o;
+const final = H + TONE + GRAIN + `uniform float dot_; uniform sampler2D src,glow; uniform float amount,time,rad; uniform vec2 px,mid; uniform mat3 turn; out vec4 o;
 // The slope of smooth noise: the way a small patch of sea leans.
 float hash3(vec3 p){ p=fract(p*vec3(.1031,.1130,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
 vec3 lean(vec3 x){ vec3 i=floor(x), f=x-i, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*f*(f*(f-2.)+1.);
@@ -202,7 +204,8 @@ float glitter(vec3 w,vec2 s){ vec2 off=s-normalize(vec2(-.62,.54))*.47; float fa
   return .55*smoothstep(.055+soft,.055-soft,miss)*exp(-far*9.)*smoothstep(.3,.15,far)+.05*exp(-far*16.); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 void main(){ vec4 c=texture(src,uv); vec2 s=(uv*px-mid)/rad/1.0104; if(c.a>.01&&dot(s,s)<1.) c.rgb+=vec3(1.,.823,.716)*c.a*glitter(turn*vec3(s,sqrt(1.-dot(s,s))),s);
-  o=vec4(tone(c.rgb+texture(glow,uv).rgb*amount)+(hash(gl_FragCoord.xy)-.5)/200.,1); }`;
+  vec3 rgb=tone(c.rgb+texture(glow,uv).rgb*amount); if(rough>0.){ float q=length(s), off=smoothstep(.86,.98,q), t=off>0.?tooth(vec3(gl_FragCoord.xy,9.)/px.x,px.x/dot_)*.5:0.; if(off<1.) t=mix(tooth(turn*vec3(s,sqrt(1.-q*q)),rad/dot_),t,off); rgb*=1.+rough*t; }
+  o=vec4(rgb+(hash(gl_FragCoord.xy)-.5)/200.*step(.004,rgb.b),1); }`;
 
 type Tex = { t: WebGLTexture; w: number; h: number };
 const TX = 128, TY = 64, RAD = Math.PI / 180;
@@ -227,7 +230,7 @@ export class LiveGlobe {
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private quad: WebGLBuffer; private fb: WebGLFramebuffer;
   private high!: Tex; private ao!: Tex; private tall!: Tex; private area!: Tex; private mine!: Tex; private glows: Tex[] = []; private hdr: Tex[] = []; private ring!: Tex;
-  private ids!: Tex; private stage!: Tex; private stageTall!: Tex; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
+  private grain!: WebGLTexture; private ids!: Tex; private stage!: Tex; private stageTall!: Tex; private times: number[] = []; private last = 0; onFps: (t: string) => void = () => {};
   startMs = 0;
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -238,7 +241,7 @@ export class LiveGlobe {
     {       this.stars = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.stars); gl.bufferData(gl.ARRAY_BUFFER, STARS, gl.STATIC_DRAW); }
     const t = performance.now(); this.prepare(); this.relight(); gl.finish(); this.startMs = performance.now() - t;
     this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    handle(canvas, this.ball, (x, y) => { const r = this.size(); return [(x - canvas.clientWidth / 2) / r, (this.middle() - y) / r]; }, () => this.wake(), (at) => { const v = this.ball.at(...at); if (v) this.onTap(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); });
+    handle(canvas, this.ball, (x, y) => { const r = this.size(); return [(x - canvas.clientWidth / 2) / r, (this.middle() - y) / r]; }, () => this.wake(), (at) => { const v = this.ball.at(...at); if (v) this.onTap(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); }, (at) => { const v = at && this.ball.at(...at), code = v && this.onPress(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); this.pressed = code || ""; return !!code; });
     new ResizeObserver(() => this.redraw()).observe(canvas);
   }
   private use(name: string, fs: string, vs = V) {
@@ -252,7 +255,7 @@ export class LiveGlobe {
     }
     gl.useProgram(e.p); let unitNo = 0; const { p, u } = e;
     const at = (n: string) => { if (!u.has(n)) u.set(n, gl.getUniformLocation(p, n)); return u.get(n)!; };
-    return { tex: (n: string, t: Tex) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(at(n), unitNo++); }, f: (n: string, ...v: number[]) => (gl as any)[`uniform${v.length}f`](at(n), ...v), i: (n: string, v: number) => gl.uniform1i(at(n), v), all: (n: string, v: Float32Array) => gl.uniform4fv(at(n), v), m: (n: string, v: number[]) => gl.uniformMatrix3fv(at(n), false, v) };
+    return { cube: (n: string, t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_3D, t); gl.uniform1i(at(n), unitNo++); }, tex: (n: string, t: Tex) => { gl.activeTexture(gl.TEXTURE0 + unitNo); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(at(n), unitNo++); }, f: (n: string, ...v: number[]) => (gl as any)[`uniform${v.length}f`](at(n), ...v), i: (n: string, v: number) => gl.uniform1i(at(n), v), all: (n: string, v: Float32Array) => gl.uniform4fv(at(n), v), m: (n: string, v: number[]) => gl.uniformMatrix3fv(at(n), false, v) };
   }
   private full() { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   private tex(w: number, h: number, fmt: number, smooth = true, mips = 1): Tex {
@@ -300,7 +303,7 @@ export class LiveGlobe {
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);
     { const l = unit([-0.36, 0.4, -0.84]), u = this.use("air", air); this.into(raw); u.f("sun", ...l); this.full(); }
     { const u = this.use("ink", ink); this.into(this.ring); u.tex("src", raw); this.full(); }
-    this.area = this.tex(4096, 2048, gl.RGBA8); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(2048, 1024, gl.R16F); this.survey();
+    this.area = this.tex(4096, 2048, gl.RGBA8); this.grain = grain(gl); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(2048, 1024, gl.R16F); this.survey();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, ...cuts]) gl.deleteTexture(t.t);
   }
   private scout?: Tex;
@@ -378,6 +381,8 @@ export class LiveGlobe {
   /** How far up the screen the globe has been moved, as a share of its height. Below about -1 it is out of sight. */
   up = 0; private middle() { return this.canvas.clientHeight * (MID - this.up); }
   onTap: (lon: number, lat: number) => void = () => {};
+  /** Which country, if any, a touch here would open. It rises to the finger at once, while we wait to see if a second tap follows. */
+  onPress: (lon: number, lat: number) => string | undefined = () => undefined; private pressed = "";
   private acts = new Set<(now: number) => boolean>(); private flight = 0;
   /** Run something every frame, 0 to 1 over some milliseconds. */
   over(ms: number, f: (t: number) => void | false) {
@@ -461,6 +466,7 @@ export class LiveGlobe {
       let to = 0; if (top > 0) { const far = Math.acos(Math.max(-1, Math.min(1, dot(l.mid, c)))); if (i + 1 === over || far - l.wide < R * 3) {
         let near = -1; if (i + 1 === over) near = 1; else for (let q = 0, d = l.dirs; q < d.length; q += 3) near = Math.max(near, d[q] * c[0] + d[q + 1] * c[1] + d[q + 2] * c[2]);
         to = top * Math.max(0, Math.exp(-((((near >= 1 ? 0 : Math.acos(near)) + H_.middle * Math.min(far, R)) / R) ** H_.curve)) * 1.07 - 0.07); } }
+      if (l.code === this.pressed) to += 0.8;
       const was = this.ups[i + 1]; let now = was + (to - was) * soon; if (Math.abs(to - now) < 0.003) now = to; if (to !== now || to !== was) busy = true; this.ups[i + 1] = now; this.peak = Math.max(this.peak, now);
     }); return busy;
   }
@@ -473,15 +479,16 @@ export class LiveGlobe {
     if (n < s) return; // out of sight
     s = Math.max(-90, s - 5); n = Math.min(90, n + 5); const pad = 5 / Math.max(0.1, Math.cos(Math.max(Math.abs(s), Math.abs(n)) * RAD)); w -= pad; e += pad; if (n > 82 || s < -82 || e - w > 355) { w = -at - 180; e = 180 - at; }
     // Only patches holding a country whose height has changed since they were last written.
-    const a = Math.floor(((w + at + 180) / 360) * TX), b = Math.min(a + TX, Math.ceil(((e + at + 180) / 360) * TX)), y = Math.max(0, Math.floor(((s + 90) / 180) * TY)), top = Math.min(TY, Math.ceil(((n + 90) / 180) * TY)), step_ = this.steps; for (let i = 1; i < 256; i++) step_[i] = Math.round(this.ups[i] * 80);
+    const a = Math.floor(((w + at + 180) / 360) * TX), b = Math.min(a + TX, Math.ceil(((e + at + 180) / 360) * TX)), y = Math.max(0, Math.floor(((s + 90) / 180) * TY)), top = Math.min(TY, Math.ceil(((n + 90) / 180) * TY)), step_ = this.steps; for (let i = 1; i < 256; i++) this.laid[i] = (step_[i] = Math.round(this.ups[i] * 100)) / 100;
     const stale = (seen: Int32Array, near: number[][]) => { let k = 0; for (let ty = y; ty < top; ty++) for (let x_ = a; x_ < b; x_++) { const tx = ((x_ % TX) + TX) % TX, t = ty * TX + tx, ids = near[t]; if (!ids.length) continue; let key = 0; for (const id of ids) key = (Math.imul(key, 211) + step_[id]) | 0; if (key !== seen[t]) { seen[t] = key; this.patch[k++] = tx; this.patch[k++] = ty; } } return k / 2; };
-    const f = Math.floor(lod), more = { Shaded: [3, 4] }[S.paper] ?? []; for (const l of new Set([f, Math.ceil(lod), ...more.map((q) => Math.min(5, f + q))])) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h], stale((this.seen[l] ??= new Int32Array(TX * TY)), this.within)); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015], stale((this.seen[9] ??= new Int32Array(TX * TY)), this.around));
+    const f = Math.floor(lod); for (const l of new Set([f, Math.ceil(lod)])) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h], stale((this.seen[l] ??= new Int32Array(TX * TY)), this.within)); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015], stale((this.seen[9] ??= new Int32Array(TX * TY)), this.around));
   }
-  private steps = new Int32Array(256); private patch = new Float32Array(TX * TY * 2); private patches?: WebGLBuffer; private seen: Int32Array[] = []; private within: number[][] = []; private around: number[][] = [];
+  /** Heights as written to the map, in small steps, so patches written at different moments still meet. */
+  private laid = new Float32Array(256); private steps = new Int32Array(256); private patch = new Float32Array(TX * TY * 2); private patches?: WebGLBuffer; private seen: Int32Array[] = []; private within: number[][] = []; private around: number[][] = [];
   /** Copy one level of a map across with the raised countries added: some patches of it, or all of it. */
   private bake(name: string, fs: string, from: Tex, out: Tex, level: number, by: [number, number], count = -1) {
     if (!count) return; const gl = this.gl; if (count < 0) { count = 0; for (let y = 0; y < TY; y++) for (let x = 0; x < TX; x++) { this.patch[count * 2] = x; this.patch[count++ * 2 + 1] = y; } }
-    const u = this.use(name, fs, tileV); this.into(out, level); u.tex("src", from); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, level); u.tex("ids", this.ids); u.f("by", ...by); u.f("grid", TX, TY); u.all("ups", this.ups);
+    const u = this.use(name, fs, tileV); this.into(out, level); u.tex("src", from); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, level); u.tex("ids", this.ids); u.f("by", ...by); u.f("grid", TX, TY); u.all("ups", this.laid);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, (this.patches ??= gl.createBuffer()!)); gl.bufferData(gl.ARRAY_BUFFER, this.patch.subarray(0, count * 2), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); gl.vertexAttribDivisor(3, 0); gl.disableVertexAttribArray(3); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
   }
@@ -507,7 +514,7 @@ export class LiveGlobe {
     // Done once at the start whatever is up, or the first country to rise would stutter while its program is made ready.
     const lifted = this.peak > 0; if (lifted || !this.warm) { this.warm = true; this.raise(lod); } this.into(hdr[0]);
     const draw = (name: string, fs: string, by: number, scouted: number) => {
-      const u = this.use(name, fs); u.tex("high", lifted ? this.stage : this.high); u.f("lod", lod); u.f("peak", this.peak); u.tex("base_", this.high); u.tex("ids", this.ids); u.i("paper", PAPERS.indexOf(S.paper)); u.f("morning", ...this.morning); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", lifted ? this.stageTall : this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
+      const u = this.use(name, fs); u.tex("high", lifted ? this.stage : this.high); u.f("lod", lod); u.f("peak", this.peak); u.tex("base_", this.high); u.f("morning", ...this.morning); u.tex("area", this.area); u.tex("mine", this.mine); u.tex("near_", this.glows[0]); u.tex("tall", lifted ? this.stageTall : this.tall); u.tex("ao", this.ao); u.tex("ring", this.ring); if (scouted) u.tex("scout", this.scout!); u.i("scouted", scouted);
       u.f("px", W * by, Hh * by); u.f("mid", mid[0] * by, mid[1] * by); u.f("rad", rad * by); u.m("turn", [...E, ...N, ...C]); u.i("still", this.moving ? 0 : 1); u.f("flood", ...this.flood); u.f("dawn", ...this.dawn); this.full();
     };
     const sw = Math.ceil(W / 4), sh = Math.ceil(Hh / 4); if (this.scout?.w !== sw || this.scout.h !== sh) { if (this.scout) gl.deleteTexture(this.scout.t); this.scout = this.tex(sw, sh, gl.RG16F); }
@@ -530,7 +537,7 @@ export class LiveGlobe {
   /** Put the finished picture on screen, with the sea's glitter as it is right now. */
   private finish() {
     const gl = this.gl, { W, Hh, mid, rad } = this.last_, [E, N, C] = this.ball.m; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, Hh);
-    const e = this.use("final", final); e.tex("src", this.hdr[0]); e.tex("glow", this.hdr[1]); e.f("amount", 0.05); e.f("time", (performance.now() / 1000) % 5000); e.f("px", W, Hh); e.f("mid", ...mid); e.f("rad", rad); e.m("turn", [...E, ...N, ...C]); this.full();
+    const e = this.use("final", final); e.tex("src", this.hdr[0]); e.tex("glow", this.hdr[1]); e.f("amount", 0.05); e.cube("grain", this.grain); e.f("rough", GRAINS[S.grain]); e.f("dot_", W / this.canvas.clientWidth * 0.55); e.f("time", (performance.now() / 1000) % 5000); e.f("px", W, Hh); e.f("mid", ...mid); e.f("rad", rad); e.m("turn", [...E, ...N, ...C]); this.full();
   }
   /** Between touches only the glitter moves: thirty times a second, and only while it is in view. */
   private idle = () => {

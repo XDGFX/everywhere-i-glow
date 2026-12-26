@@ -45,7 +45,7 @@ const TRIPS = [
 ];
 
 // State, in memory only
-export const S = { lights: TRIPS as Light[], spread: 1.5, paper: "Plain", draft: null as Light | null };
+export const S = { lights: TRIPS as Light[], spread: 1.5, grain: "Faint" as "None" | "Faint" | "Soft", draft: null as Light | null };
 let listeners: (() => void)[] = [];
 export const onChange = (f: () => void) => { listeners.push(f); return () => { listeners = listeners.filter((g) => g !== f); }; };
 export const changed = () => listeners.forEach((f) => f());

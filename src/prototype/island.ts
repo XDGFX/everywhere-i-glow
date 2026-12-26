@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. One country cut out of the globe as a floating island, drawn at whatever detail its size needs.
 import { geoArea, geoContains, geoDistance, geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
-import { H, PAPERS, TONE, V, lin, outline } from "./globe";
+import { GRAIN, GRAINS, H, TONE, V, grain, lin, outline } from "./globe";
 import { S, STAYS, shapes, shown, type Light } from "./kit";
 import { feature } from "topojson-client";
 import { LAYERS } from "./uplands";
@@ -8,7 +8,7 @@ import { LAYERS } from "./uplands";
 declare const __CLOSE__: any;
 export const CLOSE = new Map<string, any>((feature(__CLOSE__, __CLOSE__.objects.countries) as any).features.filter((f: any) => f.geometry).map((f: any) => [f.id, f]));
 const LAMPS = 48, N = 1024, WIDE = 1.32, TILT = 0.64;
-const F = (H + TONE + `uniform int paper; uniform sampler2D land,high,wide; uniform vec2 px,mid; uniform float unit,yaw,rise; uniform int still,count,been; uniform vec3 flood; uniform vec4 lamp[${LAMPS}]; uniform float glow[${LAMPS}]; out vec4 o;
+const F = (H + TONE + GRAIN + `uniform float dot_; uniform sampler2D land,high,wide; uniform vec2 px,mid; uniform float unit,yaw,rise; uniform int still,count,been; uniform vec3 flood; uniform vec4 lamp[${LAMPS}]; uniform float glow[${LAMPS}]; out vec4 o;
 const float TH=${TILT},TOP=.2,LOW=-.62,WIDE=${WIDE};
 vec2 at(vec2 p){ return p/(2.*WIDE)+.5; }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -36,9 +36,8 @@ vec4 shade(vec2 f){ vec2 s=(f-mid)/unit; float sn=sin(TH),cs=cos(TH),cy=cos(yaw)
   if(side){ float d=-w.z; base=d<.0?clay*.96:mix(base,mix(C(0x6f5fa8),C(0x4b3c86),smoothstep(.1,.42,d)),smoothstep(-.01,.03,d)); }
   vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,cool),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),lit); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-lit)*.8);
   vec3 dim=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(lit,own*.6)); vec3 c=base*(lightc*key+dim*(side?.8:1.)); if(side) c+=base*C(0xe58a86)*.32*smoothstep(-.1,-.5,w.z); // the warm sky below lights the underside
-  if(paper==1) c*=mix(vec3(1),vec3(.42,.27,.70),side?smoothstep(.0,.55,-w.z)*.8:.6*(1.-smoothstep(.5,.97,texture(wide,at(p)).r))*step(.3,cutAt(p)));
-  if(paper==2) c*=mix(vec3(.90,.70,.95),vec3(1.05,1.02,.98),clamp(.5+.5*dot(s,vec2(-.45,.89)),0.,1.));
-  if(!side) c=mix(c,C(0xfff0cf)*2.2,bead*isLand); return vec4(tone(c),1.); }
+  c*=mix(vec3(.90,.70,.95),vec3(1.05,1.02,.98),clamp(.5+.5*dot(s,vec2(-.45,.89)),0.,1.));
+  if(!side) c=mix(c,C(0xfff0cf)*2.2,bead*isLand); return vec4(tone(c)*(1.+rough*tooth(vec3(p,w.z),unit/dot_)),1.); }
 void main(){ vec2 f=gl_FragCoord.xy; vec4 c=vec4(0); if(still==1) for(int i=0;i<4;i++) c+=shade(f+(i==0?vec2(-.375,-.125):i==1?vec2(.125,-.375):i==2?vec2(.375,.125):vec2(-.125,.375)))*.25; else c=shade(f); o=c*rise; }`)
   .replace(/C\((0x[0-9a-f]{6})\)/g, (_, h) => `vec3(${lin(+h).map((v) => v.toFixed(5))})`);
 
@@ -57,6 +56,7 @@ export class Island {
     gl.bindAttribLocation(p, 0, "a"); gl.linkProgram(p); gl.useProgram(p);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     for (let i = 0; i < 3; i++) { const t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, v); this.tex.push(t); gl.uniform1i(gl.getUniformLocation(p, ["land", "high", "wide"][i]), i); }
+    gl.activeTexture(gl.TEXTURE3); grain(gl); gl.uniform1i(gl.getUniformLocation(p, "grain"), 3);
     new ResizeObserver(() => this.redraw()).observe(canvas);
   }
   /** Cut a country out. Far-flung scraps are left behind unless something there is lit. */
@@ -93,7 +93,7 @@ export class Island {
   paint() {
     if (!this.code) return; const gl = this.gl, c = this.canvas, d = window.devicePixelRatio || 1, W = Math.round(c.clientWidth * d), Hh = Math.round(c.clientHeight * d); if (!W) return; if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
     const u = (n: string) => gl.getUniformLocation(this.p, n), lights = shown().filter((l) => l.country === this.code && l.stay >= 0).slice(0, LAMPS), q = this.pulse, own = lights.find((l) => l.id === q.id), unit = this.unit() * d; gl.viewport(0, 0, W, Hh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(u("px"), W, Hh); gl.uniform2f(u("mid"), W / 2, Hh * 0.5 + this.bob * unit); gl.uniform1f(u("unit"), unit); gl.uniform1i(u("paper"), PAPERS.indexOf(S.paper)); gl.uniform1f(u("yaw"), this.yaw); gl.uniform1f(u("rise"), this.rise); gl.uniform1i(u("still"), this.busy ? 0 : 1);
+    gl.uniform2f(u("px"), W, Hh); gl.uniform2f(u("mid"), W / 2, Hh * 0.5 + this.bob * unit); gl.uniform1f(u("unit"), unit); gl.uniform1f(u("rough"), GRAINS[S.grain]); gl.uniform1f(u("dot_"), 0.55 * d); gl.uniform1f(u("yaw"), this.yaw); gl.uniform1f(u("rise"), this.rise); gl.uniform1i(u("still"), this.busy ? 0 : 1);
     gl.uniform1i(u("been"), lights.some((l) => !l.faint && l.stay > 0 && !(q.fresh && l === own)) ? 1 : 0); gl.uniform1i(u("count"), lights.length); gl.uniform3f(u("flood"), ...(own ? this.project!([own.lon, own.lat]) : [0, 0] as [number, number]), q.flood || -1); gl.uniform1fv(u("glow"), lights.length ? lights.map((l) => (l === own ? q.bead : 1)) : [1]);
     if (lights.length) gl.uniform4fv(u("lamp"), lights.flatMap((l) => [...this.project!([l.lon, l.lat]), (Math.max(STAYS[l.stay].reach * S.spread, 60) / 6371) * this.scale * (l === own ? q.reach : 1), l.faint ? 1 : 0]));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
