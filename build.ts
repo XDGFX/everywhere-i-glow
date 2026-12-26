@@ -71,7 +71,7 @@ const exampleLights = [
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
 async function page({ out, html, entry, example, embed = "", tail = "", coast = null }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __RELIEF__: JSON.stringify(coast ? Buffer.from(await Bun.file("data/relief.webp").arrayBuffer()).toString("base64") : ""), __ROADS__: JSON.stringify(coast ? Buffer.from(await Bun.file("data/roads.bin").arrayBuffer()).toString("base64") : ""), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __RELIEF__: JSON.stringify(coast ? Buffer.from(await Bun.file("data/relief.webp").arrayBuffer()).toString("base64") : ""), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
