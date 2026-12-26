@@ -75,11 +75,11 @@ vec3 lean(vec3 x){ vec3 i=floor(x), f=x-i, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*
   float a=hash3(i),b=hash3(i+vec3(1,0,0)),c=hash3(i+vec3(0,1,0)),d=hash3(i+vec3(1,1,0)),e=hash3(i+vec3(0,0,1)),g=hash3(i+vec3(1,0,1)),h=hash3(i+vec3(0,1,1)),k=hash3(i+vec3(1,1,1));
   return du*vec3(mix(mix(b-a,d-c,u.y),mix(g-e,k-h,u.y),u.z), mix(mix(c-a,d-b,u.x),mix(h-e,k-g,u.x),u.z), mix(mix(e-a,g-b,u.x),mix(h-c,k-d,u.x),u.y)); }
 vec3 waves(vec3 w,float size){ vec3 q=w*size*vec3(.3,.3,1.); q.z+=.5*sin(q.x*1.3+q.y*1.7); return lean(q+7.)+.6*lean(q*vec3(1.9,1.9,2.1)+31.); }
-// Sun glitter: each small wave that happens to lean the right way flashes. Waves are long and thin, fixed to the globe,
-// and give way to finer ones as we come closer, so they look the same size at any zoom.
-float glitter(vec3 w,vec2 s){ float wide=min(1.,.5*px.x/rad/1.285); vec2 off=(s-normalize(vec2(-.62,.54))*min(.47,.8*wide))/pow(wide,.85); float far=dot(off,off); if(far>.3) return 0.;
-  float o=log2(rad/5.), i=floor(o), t=smoothstep(.2,.8,o-i); vec3 g=t<1.?waves(w,exp2(i))*(1.-t):vec3(0); if(t>0.) g+=waves(w,exp2(i+1.))*t; g/=sqrt(t*t+(1.-t)*(1.-t));
-  float miss=length((g*turn).xy*.25-off); return .55*smoothstep(.085,.025,miss)*exp(-far*9.)*smoothstep(.3,.15,far)+.05*exp(-far*16.); }
+// Sun glitter: each small wave that happens to lean the right way flashes. Waves are long and thin and fixed to the globe,
+// and the sun's reflection has one place on it, so coming closer only magnifies them.
+float glitter(vec3 w,vec2 s){ vec2 off=s-normalize(vec2(-.62,.54))*.47; float far=dot(off,off); if(far>.3) return 0.;
+  vec3 g=(waves(w,64.)*.76+waves(w,128.)*.24)/.8; float miss=length((g*turn).xy*.25-off), soft=.03*clamp(px.x/rad/2.57,.15,1.); // edges stay sharp up close
+  return .55*smoothstep(.055+soft,.055-soft,miss)*exp(-far*9.)*smoothstep(.3,.15,far)+.05*exp(-far*16.); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // A quarter-size pass goes first and notes each point's shadow and height. Where its neighbours all agree the answer is
 // reused; only pixels near an edge, of land or of shadow, are worked out in full.
