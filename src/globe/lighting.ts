@@ -16,8 +16,8 @@ export class Lighting {
   shore: Tex;
   /** Where a new country's colour is spreading from, and how far it has got. */
   flood = [0, 0, 0, 0];
-  /** Whether the country being coloured in was been before, and whether it ends up wholly lit. */
-  filling = [0, 0];
+  /** Whether the country being coloured in was been before, whether it ends up wholly lit, and whether its light is hidden until the colour gets there. */
+  filling = [0, 0, 0];
   /** One light's size while it is being lit, as a share of its own. */
   pulse = { id: "", reach: 1, bead: 1 };
   private fresh = "";
@@ -79,10 +79,19 @@ export class Lighting {
       this.fresh = spreads ? l.country : "";
       this.pulse = { id: l.id, reach: out ? 0.25 + 0.75 * over : 1 - 0.75 * drawn, bead: out ? 1 + 2.4 * (1 - out) ** 2 : 1 + 2.4 * drawn };
       this.flood = [...toward(l), spreads ? this.width(l) * 1.05 * (1 - (1 - out) ** 2) : 0];
-      this.filling = [first ? 0 : 1, full ? 1 : 0];
+      this.filling = [first ? 0 : 1, full ? 1 : 0, 0];
     }
     this.update();
   }
+  /** Lights a finished country from nothing, spreading from one light over some radians. `t` runs from 0 to 1. */
+  finish(l: Light, wide: number, t: number) {
+    this.fresh = t < 1 ? l.country : "";
+    this.flood = [...toward(l), t < 1 ? wide * t : 0];
+    this.filling = [0, 1, 1];
+    this.update();
+  }
+  /** Whether the colour being spread has yet to get to a light. */
+  waiting(l: Light) { return l.country === this.fresh && this.filling[2] === 1 && angle(toward(l), this.flood.slice(0, 3)) > this.flood[3]; }
   /** How far a country reaches from a light in it. */
   private width(l: Light) {
     const shape = coast.get(l.country), from = toward(l), corners = shape ? partsOf(shape).flatMap((rings) => rings[0].filter((_, i) => i % 3 === 0)) : [];

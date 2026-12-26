@@ -5,9 +5,9 @@ import { official } from "../places";
 import { completes, isWhole, whole } from "../share";
 import { continents, countBeen, country, percent, stayName } from "../tally";
 import { flock } from "./birds";
-import { about, arrive, label, open } from "./country";
+import { about, arrive, drop, label, open } from "./country";
 import { h, toast } from "./dom";
-import { owe } from "./home";
+import { home, owe } from "./home";
 import { badge, caps, nth } from "./pieces";
 import { app, globe, island, isle, names, onBack, plus, shout, title, tuck } from "./stage";
 
@@ -120,95 +120,63 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
   if (say || globe.ball.calm) toast(say || `${l.name}. ${news(l, first)}.`);
 }
 
-/** When things happen in a finale, in seconds: black, the lamps, the gold, the sunrise, the news, and the end. */
-const FINALE = { black: 0.8, lamps: 1.3, gold: 4.4, sunrise: 5.6, news: 7.6, end: 12 };
+/** When things happen in a finale, in seconds. The sun starts to rise as soon as it is black. */
+const FINALE = { black: 0.9, spread: 4.2, spreadBy: 7.6, risen: 8.4, news: 7.4, end: 12 };
+/** How far the country turns into view as the sun comes up, in degrees, and how close the globe can come. */
+const TURN = 38, NEAREST = 7;
 /**
- * A country is finished. Everything goes black, then every place in it comes on, one after another and the last of them
- * last. Gold spreads from there to every coast, and the sun comes up on all of it.
+ * A country is finished. Everything goes black, then day sweeps across the Earth as it turns to bring the country to the
+ * middle, and light spreads from its newest place to every edge.
  */
 async function finale(l: Light, say: string) {
-  const code = l.country, name = country(code, lights).name, calm = globe.ball.calm, high = isle.clientHeight, T = FINALE;
-  const order = lights.filter((x) => x.country === code && x.id !== l.id).sort((a, b) => a.lon - b.lon).map((x) => x.id);
-  owe(l, false);
-  names.replaceChildren();
-  arrive();
-  plus.classList.add("away");
-  tuck();
-  title.classList.add("hushed");
-  island.busy = true;
-  shout.replaceChildren(caps(name), h("p", {}, "Lit from end to end"), h("div", { className: "won" }, badge(code)));
-  const prize = shout.lastElementChild as HTMLElement, rings = SUN.warm.map((c) => h("i", { style: `background:${c}` })), sun = h("div", { className: "sun" }, ...rings), night = h("div", { className: "night" });
-  const behind = h("canvas", { className: "party" }), front = h("canvas", { className: "party" }), birds = calm ? null : flock(behind, front, false, 60);
-  isle.before(night, sun, behind);
-  shout.before(front);
-
-  const start = performance.now();
-  let skipped = 0, dark = false, risen = false, settled = false;
+  const code = l.country, name = country(code, lights).name, calm = globe.ball.calm, T = FINALE;
+  const [lon, lat] = island.middle, whole = globe.where(lon, lat).r / globe.ball.zoom, near = Math.min(NEAREST, Math.max(1.12, (island.span * 0.7) / whole)), wide = (1.2 * app.clientWidth) / island.span;
+  const night = h("div", { className: "night" }), start = performance.now();
+  let skipped = 0, away = false;
   hurry = () => { skipped = Math.max(skipped, T.end - 1.1 - (performance.now() - start) / 1000); };
+  night.onclick = () => hurry?.();
   onBack(function skip() {
     hurry?.();
     if (hurry) onBack(skip);
   });
+  plus.classList.add("away");
+  tuck();
+  shout.replaceChildren(caps(name), h("p", {}, "Lit from end to end"), h("div", { className: "won" }, badge(code)));
+  const prize = shout.lastElementChild as HTMLElement;
+  shout.before(night);
 
   const draw = (s: number) => {
-    const since = (at: number, over: number) => clamp((s - at) / over), left = T.end - s, day = soft(since(T.sunrise, 2.6)), strength = soft((left - 0.25) / 0.6);
-    // The sky goes black under cover, so its own sunrise can start from there.
-    if (s >= T.black && !dark && !calm) {
-      dark = true;
-      globe.dark();
+    const since = (at: number, over: number) => clamp((s - at) / over), left = T.end - s;
+    night.style.opacity = String(away ? 1 - since(T.black, 0.5) : soft(s / T.black));
+    if (s < T.black) return;
+    if (!away) {
+      // Swapped while nothing can be seen.
+      away = true;
+      drop();
+      void globe.slide(0, 1);
     }
-    if (s >= T.sunrise && dark && !risen) {
-      risen = true;
-      globe.sunrise(3600, () => skipped > 0);
-    }
-    night.style.opacity = String(soft(s / T.black) * (1 - since(T.lamps - 0.2, 0.8)));
-    const gone = soft(s / T.black), step = (T.gold - 0.7 - T.lamps) / Math.max(1, order.length);
-    island.night = {
-      day: s < T.black ? 1 - gone : day,
-      lamp: (x) => (s < T.black ? 1 - gone : x.id === l.id ? since(T.gold - 0.35, 0.35) : quick(since(T.lamps + order.indexOf(x.id) * step, 0.5))),
-    };
-    const flare = since(T.gold - 0.35, 0.35) * (1 - soft(since(T.gold, 1.6)));
-    island.pulse = { id: l.id, fresh: false, reach: 1, bead: 1 + 3.2 * flare, flood: s < T.black ? 0 : 3.4 * since(T.gold, 2.4) ** 1.6 };
-    // Turns as the day comes, slowly enough to be looked at, and ends facing front.
-    island.yaw = 2 * Math.PI * soft(since(T.gold - 0.4, 5.4));
-    island.size = 1 - 0.08 * gone * (1 - day);
-    island.bob = 0.07 * day * soft((left - 0.1) / 1.2);
-    rings.forEach((ring, i) => {
-      const p = quick(since(T.sunrise + 0.3 + (rings.length - 1 - i) * 0.22, 2.2)), out = soft((left - (rings.length - 1 - i) * 0.1) / 0.8);
-      ring.style.transform = `translateY(${(1 - p) * 34}%) scale(${(1.7 - 0.36 * i) * p * (0.62 + 0.38 * out)})`;
-      ring.style.opacity = String(Math.min(1, p * 1.6) * out * [0.55, 0.6, 0.75][i]);
-    });
-    const told = since(T.news, 0.9);
-    shout.style.opacity = String(Math.min(told, strength));
+    const e = soft(since(T.black, T.risen - T.black)), day = 0.2 + 0.8 * since(T.black, T.risen - T.black), spread = since(T.spread, T.spreadBy - T.spread);
+    globe.finale({ lon: lon - TURN * (1 - e), lat: lat * (0.4 + 0.6 * e), zoom: near ** e }, day, l, wide, spread * (2 - spread));
+    const told = since(T.news, 1.2);
+    shout.style.opacity = String(Math.min(told, soft(left / 0.7)));
     shout.style.transform = `translateY(${14 * (1 - told) ** 2}px)`;
-    const won = since(T.news + 0.6, 0.6);
+    const won = since(T.news + 0.7, 0.6);
     prize.style.transform = `rotate(${-4 + 14 * (1 - won)}deg) scale(${won ? spring(won) : 0})`;
-    birds?.(Math.max(0, s - T.sunrise - 1.2), strength, [app.clientWidth / 2, isle.offsetTop + high * 0.5], [app.clientWidth / 2, isle.offsetTop + high * 0.5]);
-    if (left < 0.55 && !settled) {
-      settled = true;
-      title.classList.remove("hushed");
-      about(code);
-    }
-    island.redraw();
   };
   await new Promise<void>((end) => {
     const tick = (time: number) => {
       const s = calm ? T.end : Math.min(T.end, Math.max(0, time - start) / 1000 + skipped);
       draw(s);
-      if (s < T.end && open === code) requestAnimationFrame(tick);
+      if (s < T.end) requestAnimationFrame(tick);
       else end();
     };
     requestAnimationFrame(tick);
   });
 
   hurry = null;
-  for (const n of [night, sun, behind, front]) n.remove();
-  title.classList.remove("hushed");
-  if (dark && !risen) globe.sunrise(1, () => true);
+  night.remove();
   shout.style.opacity = "0";
   shout.replaceChildren();
-  if (open !== code) return void (say && toast(say));
-  island.still();
-  label();
+  home();
   if (say || calm) toast(say || `${name} is lit from end to end.`);
 }

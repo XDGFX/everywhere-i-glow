@@ -105,6 +105,13 @@ function leave() {
   requestAnimationFrame(go);
 }
 
+/** Puts it away unseen. */
+export function drop() {
+  open = "";
+  names.replaceChildren();
+  isle.hidden = title.hidden = true;
+}
+
 /** The name above, the stays below. A country with nothing in it goes straight to choosing a town. */
 export function about(code: string) {
   const c = country(code, lights), again = () => {

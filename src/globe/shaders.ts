@@ -383,7 +383,7 @@ float tallAt(vec2 t){
   return textureLod(tall,t,0.).r;
 }
 uniform vec4 flood;
-uniform vec2 filling;
+uniform vec3 filling;
 uniform vec2 dawn;
 uniform vec2 px,mid;
 uniform float rad;
@@ -561,24 +561,25 @@ vec3 shade(vec2 f){
 #endif
       sun*=smoothstep(0.,.15,morning.z);
       float key=max(cosw,0.)*sun;
-      float own=0., allowed=0., whole=0.;
+      float own=0., allowed=0., whole=0., veil=0.;
       if(is>0.){
         vec2 m=textureLod(mine,u,0.).rg;
         if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99) m=smoothTex(mine,u).rg;
         float new_=smoothstep(.3,.6,m.y-m.x), reached=smoothstep(0.,-.004,acos(clamp(dot(w,flood.xyz),-1.,1.))-flood.w);
         own=max(smoothstep(.3,.6,m.x),new_*max(filling.x,reached))*is;
         whole=max(smoothstep(.3,.6,min(m.x,m.y)),new_*filling.y*reached);
+        veil=new_*filling.z*(1.-reached);
         allowed=max(smoothstep(.06,.15,m.x),new_);
       }
       float woken=dawn.y>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.y);
       own*=woken;
-      been=max(been,whole)*woken*is*allowed;
+      been=max(been*(1.-veil),whole)*woken*is*allowed;
       faint*=woken*is*(1.-been);
       // Lit ground stands a step above the rest, and its shadow falls away from the sun.
       if(is>0.&&been<1.&&dawn.y>=1.){
         vec2 k=toUv(normalize(w+normalize(L-w*dot(w,L))*.011));
         vec2 m=textureLod(mine,k,0.).rg;
-        key*=1.-.85*(1.-been)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,k,0.).a,blend))*smoothstep(.06,.15,max(m.x,m.y))*smoothstep(DEEP+.03,DEEP+.2,level(k));
+        key*=1.-.85*(1.-been)*(1.-veil)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,k,0.).a,blend))*smoothstep(.06,.15,max(m.x,m.y))*smoothstep(DEEP+.03,DEEP+.2,level(k));
       }
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));
       vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
@@ -815,7 +816,7 @@ const island = H + TONE + GRAIN + POOL + `
 uniform float dot_;
 uniform sampler2D land,high,wide;
 uniform vec2 px,mid;
-uniform float unit,yaw,blend,day;
+uniform float unit,yaw,blend;
 uniform int still,count,visited,whole;
 uniform vec3 flood;
 uniform vec4 lamp[${LAMPS}];
@@ -891,7 +892,7 @@ vec4 shade(vec2 f){
     if(q.z>TOP) break;
     sun=min(sun,smoothstep(-.003,.004,q.z-top(Y*q.xy)));
   }
-  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), sum=0., cold=0., over=0., heat=0., ember=0., bead=0.;
+  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), sum=0., cold=0., over=0., heat=0., bead=0.;
   vec2 sunward=p+Y*vec2(-.75,.65)*.03;
   for(int i=0;i<count;i++){
     vec4 l=lamp[i];
@@ -904,8 +905,7 @@ vec4 shade(vec2 f){
       heat+=adds*bead_[i].y;
       over+=pool(length(sunward-l.xy),l.z,blend);
     }
-    bead=max(bead,smoothstep(.013*bead_[i].x+1.5/unit,.013*bead_[i].x-1.5/unit,d)*(l.w>.5?.5:1.)*bead_[i].z);
-    ember+=bead_[i].z*exp(-d*d/(.006*bead_[i].x));
+    bead=max(bead,smoothstep(.013*bead_[i].x+1.5/unit,.013*bead_[i].x-1.5/unit,d)*(l.w>.5?.5:1.));
   }
   float aa=1.2/unit, depth=inside(sum,blend), warm=heat/max(sum,1e-3)*smoothstep(0.,blend*1.4,depth), reached=smoothstep(.006,-.006,length(p-flood.xy)*(1.+.05*wave(p*6.))-flood.z), own=max(float(visited),reached)*isLand;
   float been=max(smoothstep(-aa,aa,depth),whole==1?1.:whole==2?reached:0.)*isLand, cool=smoothstep(-aa,aa,inside(cold,blend))*isLand*(1.-been);
@@ -924,8 +924,6 @@ vec4 shade(vec2 f){
   if(side) c+=base*C(0xe58a86)*.32*smoothstep(-.1,-.5,w.z);
   // the warm sky below lights the underside
   c*=mix(vec3(.90,.70,.95),vec3(1.05,1.02,.98),clamp(.5+.5*dot(s,vec2(-.45,.89)),0.,1.));
-  // Before sunrise there is only what the lamps light, then the gold spreading from the last of them.
-  if(day<1.) c=c*day*day+(1.-day)*base*(C(0x2a1a4e)*.1+C(0xffa24a)*(min(ember,1.2)*.9*isLand+(whole==2?reached*(side?.12:.62)*isLand+exp(-pow((length(p-flood.xy)-flood.z)*9.,2.))*isLand*1.4:0.)));
   if(!side) c=mix(c,C(0xfff0cf)*2.2,bead*isLand);
   return vec4(tone(c)*(1.+rough*tooth(vec3(p,w.z),unit/dot_)),1.);
 }
