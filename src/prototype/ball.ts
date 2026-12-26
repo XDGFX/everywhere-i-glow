@@ -11,7 +11,7 @@ export class Ball {
   spin: V3 = [0, 0, 0];
   /** Zoom, 1 is the whole globe. */
   zoom = 1; private want = 1; private vz = 0;
-  private held: { spot: V3; x: number; y: number } | null = null; private since = 0;
+  private held: { spot: V3; x: number; y: number } | null = null;
   calm = false;
   look(lon: number, lat: number, zoom = this.zoom) {
     const o = lon * RAD, l = lat * RAD;
@@ -30,7 +30,7 @@ export class Ball {
   hold(x: number, y: number) { this.held = { spot: this.toEarth(this.under(x, y)), x, y }; }
   drag(x: number, y: number) { if (this.held) { this.held.x = x; this.held.y = y; } }
   pinch(f: number) { const w = this.want * f; this.want = clamp(w, 0.85, MAX * 1.15); }
-  release() { this.held = null; this.since = 0; this.want = clamp(this.want, 1, MAX); }
+  release() { this.held = null; this.want = clamp(this.want, 1, MAX); }
   private turn(a: V3) {
     const t = Math.hypot(...a); if (t < 1e-9) return; const k = a.map((v) => v / t) as V3, c = Math.cos(t), s = Math.sin(t);
     for (let i = 0; i < 3; i++) { const v: V3 = [this.m[0][i], this.m[1][i], this.m[2][i]], x = cross(k, v), d = dot(k, v) * (1 - c); for (let j = 0; j < 3; j++) this.m[j][i] = v[j] * c + x[j] * s + k[j] * d; }
@@ -48,23 +48,20 @@ export class Ball {
         const k = this.calm ? 40 : 8 + 14 * this.near;
         for (let j = 0; j < 3; j++) this.spin[j] += (k * k * x[j] * g - 2 * k * this.spin[j]) * h;
         if (a * this.zoom > 2e-4) busy = true;
-        // With the whole globe showing it hangs on its axis, so north stays near the top even while held.
-        const ex = this.m[0][2], ny = this.m[1][2], here = this.toScreen(this.held.spot); this.turn([0, 0, Math.atan2(ex, ny) * (1 - Math.exp((-h / 0.12) * (1 - this.near) ** 3 * Math.min(1, Math.hypot(ex, ny) * 2)))]);
-        this.held.spot = this.toEarth(here); // the levelling slides under the finger, or the two would fight for ever
       } else {
-        const v = Math.hypot(...this.spin), tau = this.calm ? 0.02 : 1.7 - 1.15 * this.near, slow = v > 0 ? Math.max(0, v * Math.exp(-h / tau) - (0.05 / this.zoom) * h) / v : 0;
+        const v = Math.hypot(...this.spin), tau = this.calm ? 0.02 : 0.5 - 0.22 * this.near, slow = v > 0 ? Math.max(0, v * Math.exp(-h / tau) - (0.12 / this.zoom) * h) / v : 0;
         const thick = 1 / (1 + h * 1.6 * v * (1 - this.near));
-        this.spin = this.spin.map((s) => s * slow * thick) as V3; this.since += h;
+        this.spin = this.spin.map((s) => s * slow * thick) as V3;
         // Zoomed out, a sideways push turns it about its own axis rather than sending it over the shoulder.
         const lean = clamp(this.m[2][2] / Math.max(0.05, this.m[1][2]), -1.7, 1.7);
         this.spin[2] += (this.spin[1] * lean * (1 - this.near) - this.spin[2]) * (1 - Math.exp(-h / 0.08));
-        // North drifts back to the top, less so near the poles where "up" means little.
-        const ex = this.m[0][2], ny = this.m[1][2], tilt = Math.atan2(ex, ny), ease = Math.min(1, this.since / 0.8) * Math.min(1, Math.hypot(ex, ny) * 2);
-        if (Math.abs(tilt) > 1e-3 && ease > 0.02) { this.turn([0, 0, tilt * (1 - Math.exp((-h / 0.7) * ease))]); busy = true; }
       }
       const v = Math.hypot(...this.spin), top = 3.2 / Math.sqrt(this.zoom); if (v > top) this.spin = this.spin.map((s) => (s * top) / v) as V3;
       if (v * this.zoom > 2e-3) busy = true;
       this.turn(this.spin.map((s) => s * h) as V3);
+      // North finds the top only while something is already moving, and in step with it, so it never shifts by itself.
+      const ex = this.m[0][2], ny = this.m[1][2], moved = (v * this.zoom * (this.held ? 0.3 + 5 * (1 - this.near) ** 2 : 2.5) + Math.abs(this.vz) * 1.5) * h * Math.min(1, Math.hypot(ex, ny) * 2);
+      const here = this.held && this.toScreen(this.held.spot); this.turn([0, 0, Math.atan2(ex, ny) * (1 - Math.exp(-moved))]); if (this.held && here) this.held.spot = this.toEarth(here);
     }
     this.square(); return busy;
   }
