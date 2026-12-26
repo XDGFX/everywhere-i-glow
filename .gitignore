@@ -6,3 +6,5 @@ dist/
 Timeline*.json
 location-history*.json
 have-been-backup*.json
+*.jks
+*.apk

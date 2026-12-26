@@ -1,0 +1,10 @@
+*
+!package.json
+!bun.lock
+!build.ts
+!data
+!src
+!android
+android/.gradle
+android/build
+android/app/build

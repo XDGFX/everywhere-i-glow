@@ -15,6 +15,7 @@ what it does; `GLOSSARY.md` holds the terms, so use them in code, copy and issue
 ```sh
 bun install
 bun run build   # dist/index.html (empty) and dist/example.html (made-up trips)
+bun run android # APKs; set-up and signing are in docs/reference/android-build.md
 ```
 
 There are no tests or other gates yet.
