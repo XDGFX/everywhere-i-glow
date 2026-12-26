@@ -14,7 +14,8 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 
 - `country` is the three-letter code, and `stay` is an index into `STAYS` in `src/light.ts`.
 - `faint` (not remembered) and `when` (free text) are left out when unset.
-- The area isn't stored. It comes from the coordinates, so the list of areas can change.
+- `name` is the town the person picked, and `lat` and `lon` are its area's best-known town. On opening
+  or importing, each light moves to the nearest area, so the list of areas can change.
 - Unknown fields are ignored. Older backups have a `spread`, which is no longer used.
 
 ## Where it lives

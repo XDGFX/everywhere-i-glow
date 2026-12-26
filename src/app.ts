@@ -2,22 +2,27 @@ import { geoEqualEarth, geoPath } from "d3-geo";
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { feature } from "topojson-client";
-import { STAYS, areaOf, falloff, km, litShare, type Light } from "./light";
+import { add, nearest, sameArea, settle } from "./areas";
+import { STAYS, areaOf, falloff, litShare, type Light } from "./light";
 import { exportBackup, openTrips, saveTrips } from "./trips";
 
-declare const __PLACES__: { code: string; name: string }[];
+declare const __PLACES__: { code: string; name: string; country: boolean }[];
 declare const __TOPO__: any;
-declare const __CITIES__: string;
+/** Towns as in data/towns.tsv, gzipped, in base64. */
+declare const __TOWNS__: string;
 declare const __EXAMPLE__: Light[] | null;
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const countryName = new Map(__PLACES__.map((p) => [p.code, p.name]));
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-type City = { name: string; key: string; country: string; lat: number; lon: number };
-const cities: City[] = __CITIES__.split("\n").map((l) => {
-  const [name, country, lat, lon] = l.split("\t");
-  return { name, key: fold(name), country, lat: +lat, lon: +lon };
+type Town = { name: string; key: string; country: string; region: string; lat: number; lon: number; area: boolean };
+const unpacked = new Blob([Uint8Array.from(atob(__TOWNS__), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"));
+const towns: Town[] = (await new Response(unpacked).text()).split("\n").map((l) => {
+  const [name, country, region, lat, lon, area] = l.split("\t");
+  return { name, key: fold(name), country, region, lat: +lat, lon: +lon, area: area === "1" };
 });
+const areas = towns.filter((t) => t.area);
+const listed = new Set(__PLACES__.filter((p) => p.country).map((p) => p.code));
 const el = (tag: string, cls = "", text = "") => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -38,7 +43,6 @@ function say(t: string) {
 }
 
 // Storage
-let spread = 1.5;
 function parse(text: string): Light[] {
   const raw = JSON.parse(text);
   const ok = raw?.version === 1 && Array.isArray(raw.lights) && raw.lights.every((l: any) =>
@@ -48,12 +52,18 @@ function parse(text: string): Light[] {
   return raw.lights;
 }
 const backup = () => JSON.stringify({ version: 1, lights }, null, 2);
-let lights: Light[] = __EXAMPLE__ ?? [];
+/** What to say when lights just settled into their areas had to share one. */
+function sharedAreas(before: number) {
+  const shared = before - lights.length;
+  return shared ? `${plural(shared, "place", "places")} shared an area with another, which now stands for both.` : "";
+}
+let lights: Light[] = settle(__EXAMPLE__ ?? [], areas);
 let canSave = !__EXAMPLE__;
 const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
 if (!__EXAMPLE__) try {
   const { trips, trouble } = openTrips(parse);
-  lights = trips ?? [];
+  lights = settle(trips ?? [], areas);
+  if (trips) say(sharedAreas(trips.length));
   if (trouble === "recovered") say("Your map couldn't be opened, so this is how it was before your last change.");
   if (trouble === "lost") say("Your saved map couldn't be read, so this one starts empty. The old one has been kept. If you have a backup, import it.");
 } catch (e) {
@@ -62,15 +72,15 @@ if (!__EXAMPLE__) try {
   console.error("Could not open the saved map", e);
   say(UNREACHABLE);
 }
-/** True once the change is stored. */
+/** Redraws and saves. False means the change wasn't stored, and the page says so. */
 function changed(): boolean {
-  let saved = false;
+  let trouble = canSave || __EXAMPLE__ ? "" : UNREACHABLE;
+  if (canSave) try { saveTrips(backup()); }
+  catch (e) { console.error("Could not save the map", e); trouble = "Your last change couldn't be saved. Export a backup before you close Have Been."; }
   replaced = undefined;
-  if (!canSave) say(__EXAMPLE__ ? "" : UNREACHABLE);
-  else try { saveTrips(backup()); saved = true; say(""); }
-  catch (e) { console.error("Could not save the map", e); say("Your last change couldn't be saved. Export a backup before you close Have Been."); }
+  say(trouble);
   draw(); words();
-  return saved;
+  return !trouble;
 }
 
 // Map
@@ -124,7 +134,7 @@ function draw() {
     ctx.clip(outline);
     ctx.globalCompositeOperation = "lighten";
     for (const l of group) {
-      const [x, y] = projection([l.lon, l.lat])!, stay = STAYS[l.stay], reach = stay.reach * spread * perKm;
+      const [x, y] = projection([l.lon, l.lat])!, stay = STAYS[l.stay], reach = stay.reach * perKm;
       const g = ctx.createRadialGradient(x, y, 0, x, y, reach);
       for (let i = 0; i <= 12; i++) g.addColorStop(i / 12, tone(stay.glow * falloff(i / 12), l.faint));
       ctx.fillStyle = g;
@@ -165,21 +175,20 @@ canvas.onclick = (e) => {
   const country = [...outlines].find(([, p]) => ctx.isPointInPath(p, mx, my))?.[0];
   if (!country || !countryName.has(country)) return;
   const [lon, lat] = projection.invert!([mx, my])!;
-  let city: City | undefined, best = Infinity;
-  for (const c of cities) if (c.country === country) { const d = km(lat, lon, c.lat, c.lon); if (d < best) { best = d; city = c; } }
-  edit(fresh(city ? `Near ${city.name}` : countryName.get(country)!, country, lat, lon), false);
+  const town = nearest({ country, lat, lon }, towns);
+  if (town) choose(town);
 };
 
 // Words
-const percent = (v: number) => (v <= 0 ? "0%" : v < 0.001 ? "under 0.1%" : `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`);
+const percent = (v: number) => (v <= 0 ? "0%" : v < 0.001 ? "under 0.1%" : `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%`);
 function words() {
   const rows = [...Map.groupBy(lights, (l) => l.country)].map(([code, group]) => {
     const shape = shapes.get(code);
-    return { code, group, share: shape ? litShare(shape, group, spread) : 0, area: shape ? areaOf(shape) : 0, hasShape: !!shape };
+    return { code, group, share: shape ? litShare(shape, group) : 0, area: shape ? areaOf(shape) : 0, hasShape: !!shape };
   }).sort((a, b) => b.share - a.share);
   const total = rows.reduce((n, r) => n + r.share * r.area, 0) / world;
-  $("#total").textContent = !lights.length ? "Light up where you've been."
-    : total > 0 ? `You've lit up ${percent(total)} of the world's land.` : "Nothing you remember is lit yet.";
+  const been = new Set(lights.filter((l) => !l.faint && l.stay > 0 && listed.has(l.country)).map((l) => l.country)).size;
+  $("#total").textContent = lights.length ? `${been} of ${listed.size} countries, ${percent(total)} of the world's land lit.` : "Light up where you've been.";
   $("#partly").textContent = lights.length ? `${plural(lights.length, "place", "places")} in ${plural(rows.length, "country or territory", "countries and territories")}.`
     : "Search for a town, or tap the map. The longer you were there, the further the light reaches.";
   $("#list").replaceChildren(...rows.map((r) => {
@@ -203,22 +212,27 @@ const search = $<HTMLInputElement>("#search");
 search.oninput = () => {
   const q = fold(search.value.trim());
   const [town, where] = q.split(",").map((s) => s.trim());
-  const pool = q.length < 2 ? [] : cities.filter((c) => c.key.startsWith(town) && (!where || fold(countryName.get(c.country)!).startsWith(where)));
-  $("#results").replaceChildren(...pool.slice(0, 8).map((c) => {
+  const pool = q.length < 2 ? [] : towns.filter((c) => c.key.startsWith(town) && (!where || [c.region, countryName.get(c.country)!].some((w) => fold(w).startsWith(where))));
+  // A town typed in full always shows, however many better-known ones start the same way.
+  const exact = pool.filter((c) => c.key === town), shown = [...exact, ...pool.filter((c) => c.key !== town).slice(0, Math.max(0, 8 - exact.length))];
+  $("#results").replaceChildren(...shown.map((c) => {
     const b = el("button", "result") as HTMLButtonElement;
-    b.append(el("span", "", c.name), el("small", "", countryName.get(c.country)));
+    b.append(el("span", "", c.name), el("small", "", [c.region, countryName.get(c.country)].filter(Boolean).join(", ")));
     b.onclick = () => {
       search.value = ""; $("#results").replaceChildren();
-      const had = lights.find((l) => l.lat === c.lat && l.lon === c.lon);
-      edit(had ?? fresh(c.name, c.country, c.lat, c.lon), !!had);
+      choose(c);
     };
     return b;
   }), ...(q.length >= 2 && !pool.length ? [el("p", "none", "No town by that name. Zoom in and tap the map instead.")] : []));
 };
 
 // Editor
-const fresh = (name: string, country: string, lat: number, lon: number): Light =>
-  ({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name, country, lat: +lat.toFixed(3), lon: +lon.toFixed(3), stay: -1 });
+/** Opens the editor for a town: on its own light if it has one, otherwise on a new one for its area. */
+function choose(town: Town) {
+  const { lat, lon, country } = nearest(town, areas)!;
+  const had = lights.find((l) => l.name === town.name && sameArea(l, { lat, lon, country }));
+  edit(had ?? { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: town.name, country, lat, lon, stay: -1 }, !!had);
+}
 const sheet = $<HTMLDialogElement>("#sheet");
 let now: Light;
 function edit(l: Light, exists: boolean) {
@@ -232,7 +246,7 @@ function edit(l: Light, exists: boolean) {
     const size = 8 + i * 5;
     orb.style.cssText = `width:${size}px;height:${size}px;background:${tone(s.glow)};box-shadow:0 0 ${i * 3}px ${tone(s.glow)}`;
     const cell = el("span", "cell"); cell.append(orb);
-    label.append(input, cell, el("span", "", s.name), el("small", "", `reaches ${Math.round(s.reach * spread)} km`));
+    label.append(input, cell, el("span", "", s.name), el("small", "", `reaches ${s.reach.toLocaleString("en-AU")} km`));
     return label;
   }));
   $<HTMLInputElement>("#faint").checked = !!l.faint;
@@ -242,21 +256,22 @@ function edit(l: Light, exists: boolean) {
   $<HTMLButtonElement>("#remove").hidden = !exists;
   sheet.showModal();
 }
+/** What to say when a light is added to an area that `other` already lit, leaving it lit by `now`. */
+const shared = (l: Light, other: Light, now: Light) =>
+  now.id === l.id ? `${l.name} now lights this area instead of ${other.name}.`
+    : `${other.name} already lights up ${l.name}${other.stay > l.stay ? ", from a longer stay" : ""}. ${other.faint && !now.faint ? "It now counts as remembered." : "Nothing changed."}`;
 $("#save").onclick = () => {
   const { faint: _f, when: _w, ...rest } = now, when = $<HTMLInputElement>("#when").value.trim();
   const next: Light = { ...rest, ...($<HTMLInputElement>("#faint").checked && { faint: true }), ...(when && { when }) };
-  lights = lights.some((l) => l.id === next.id) ? lights.map((l) => (l.id === next.id ? next : l)) : [...lights, next];
-  sheet.close(); changed();
+  sheet.close();
+  if (lights.some((l) => l.id === next.id)) { lights = lights.map((l) => (l.id === next.id ? next : l)); changed(); return; }
+  const { lights: all, now: lit, other } = add(lights, next);
+  lights = all;
+  if (changed() && other) say(shared(next, other, lit));
 };
 $("#remove").onclick = () => { lights = lights.filter((l) => l.id !== now.id); sheet.close(); changed(); };
 $("#cancel").onclick = () => sheet.close();
 sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
-
-// How far light spreads
-const slider = $<HTMLInputElement>("#spread");
-const showSpread = () => { slider.value = String(spread); $("#spreadvalue").textContent = `${spread}×`; };
-slider.oninput = () => { spread = +slider.value; showSpread(); draw(); words(); };
-showSpread();
 
 // Backup
 $("#export").onclick = () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup());
@@ -268,8 +283,8 @@ $<HTMLInputElement>("#import").onchange = async (ev) => {
     const next = parse(await file.text());
     if (!lights.length || confirm(`Replace the ${plural(lights.length, "place", "places")} on your map with this backup?`)) {
       const before = lights;
-      lights = next;
-      if (changed()) { replaced = before; say(`Your map now has the ${plural(next.length, "place", "places")} from this backup.`); }
+      lights = settle(next, areas);
+      if (changed()) { replaced = before; say(`Your map now has the ${plural(lights.length, "place", "places")} from this backup. ${sharedAreas(next.length)}`.trim()); }
     }
   } catch (e) { say(e instanceof SyntaxError ? "That file isn't a backup of this map." : (e as Error).message); }
   input.value = "";
