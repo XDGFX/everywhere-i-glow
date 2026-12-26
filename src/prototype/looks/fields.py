@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 STAYS=[(30,.25),(80,.45),(200,.65),(400,.8),(650,.9),(1000,1)]
 LIGHTS=[("United Kingdom",51.75,-1.26,4),("United Kingdom",55.95,-3.19,2),("Portugal",38.72,-9.14,3),("Portugal",41.15,-8.61,2),("Norway",60.39,5.32,3),("Norway",59.91,10.75,1),
- ("Italy",44.49,11.34,1),("Italy",38.12,13.36,4),("Italy",41.9,12.5,2),("Italy",39.22,9.12,0),("Morocco",31.63,-8.0,2),("Kenya",-1.29,36.82,4),("Spain",40.42,-3.7,5),("Egypt",30.04,31.24,3),("Namibia",-22.56,17.08,3),("Turkey",41.01,28.98,3),("Greece",37.98,23.73,2),("Ghana",5.6,-0.19,2),("Qatar",25.29,51.53,0),("Iceland",64.15,-21.94,2)]
+ ("Italy",44.49,11.34,1),("Italy",38.12,13.36,4),("Italy",41.9,12.5,2),("Italy",39.22,9.12,2),("Morocco",31.63,-8.0,2),("Kenya",-1.29,36.82,4),("Spain",40.42,-3.7,5),("Egypt",30.04,31.24,3),("Namibia",-22.56,17.08,3),("Turkey",41.01,28.98,3),("Greece",37.98,23.73,2),("Ghana",5.6,-0.19,2),("Qatar",25.29,51.53,0),("Iceland",64.15,-21.94,2)]
 def run(name,blur,down):
     g=json.load(open(f"out/{name}.json")); n=g["n"]; ids=np.zeros((n,n),np.uint8); names=[]
     for s in g["shapes"]:
