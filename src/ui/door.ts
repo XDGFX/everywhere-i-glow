@@ -3,7 +3,7 @@ import { lightFor, lights } from "../map";
 import { closest, drawn, partsOf, rough } from "../outlines";
 import { countryName, findCountries, findTowns } from "../places";
 import { countries, type Country } from "../tally";
-import { visit } from "./country";
+import { lift } from "./country";
 import { h, icon } from "./dom";
 import { home } from "./home";
 import { enterPicks, nothing, row, searchField, small, townRow } from "./pieces";
@@ -26,7 +26,7 @@ export function door() {
   let turn = 0;
   const go = (code: string) => () => {
     field.blur();
-    void visit(code, door);
+    void lift(code, door);
   };
   const country = (code: string) => {
     const c = lit.get(code), slot = h("span", { className: "slot" });
@@ -60,7 +60,7 @@ export function door() {
     const lands = findCountries(text).filter((c) => known.includes(c)).slice(0, 4), found = findTowns(text, 7);
     list.replaceChildren(...lands.map(country), ...found.map((t) => townRow(t, [t.region, countryName.get(t.country)].filter(Boolean).join(", "), () => {
       field.blur();
-      void visit(t.country, door, lightFor(t));
+      void lift(t.country, door, lightFor(t));
     })), ...(text.length > 1 && !lands.length && !found.length ? [nothing()] : []));
     fill();
   });

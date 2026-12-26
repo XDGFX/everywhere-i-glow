@@ -29,6 +29,7 @@ Code is [GPL-3.0](LICENSE). Bundled data keeps its own licence:
   with no town from mledoze/countries (ODbL)
 - Country names and codes: [mledoze/countries](https://github.com/mledoze/countries), ODbL 1.0
 - Borders: [Natural Earth](https://www.naturalearthdata.com), public domain, simplified at build time
+- Where time zones are: the [IANA database](https://www.iana.org/time-zones), public domain
 - Outlines of small places: [geoBoundaries](https://www.geoboundaries.org), CC BY 4.0, some from OpenStreetMap contributors (ODbL 1.0),
   cut down to `data/small.json` by `scripts/small.ts`
 - Type: [Figtree](https://github.com/erikdkennedy/figtree) and [Josefin Sans](https://github.com/googlefonts/josefinsans), SIL Open Font Licence 1.1

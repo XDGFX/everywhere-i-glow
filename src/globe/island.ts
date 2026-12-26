@@ -1,5 +1,5 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath, type GeoProjection } from "d3-geo";
-import { STAYS, type Light } from "../light";
+import { STAYS, makesBeen, type Light } from "../light";
 import { ashore, closest, inView, partsOf, pieceAt, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
@@ -155,7 +155,7 @@ export class Island {
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     // The longest stays matter most, should there be more than it can show.
     const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => b.stay - a.stay).slice(0, LAMPS);
-    const own = lights.find((l) => l.id === pulse.id), unit = this.unit * dpr, been = lights.some((l) => !l.faint && l.stay > 0 && !(pulse.fresh && l === own));
+    const own = lights.find((l) => l.id === pulse.id), unit = this.unit * dpr, been = lights.some((l) => makesBeen(l) && !(pulse.fresh && l === own));
     p.onto(w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);

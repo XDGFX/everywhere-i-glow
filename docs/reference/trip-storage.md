@@ -1,6 +1,6 @@
 # Trip storage and backups
 
-The saved map and a saved copy are the same JSON, so the app and the web version open each
+The map in the app and a copy saved from it are the same JSON, so the app and the web version open each
 other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt` on Android.
 
 ```json

@@ -1,7 +1,7 @@
 import { clamp } from "../globe/vector";
 import type { Light } from "../light";
 import { lights } from "../map";
-import { counted } from "../places";
+import { official } from "../places";
 import { continents, countBeen, country, percent, stayName } from "../tally";
 import { flock } from "./birds";
 import { about, arrive, label, open } from "./country";
@@ -26,7 +26,7 @@ const spring = (x: number) => 1 + 2.6 * (x - 1) ** 3 + 1.6 * (x - 1) ** 2;
 const quick = (x: number) => 1 - (1 - x) ** 2;
 
 function news(l: Light, first: boolean) {
-  if (first && counted.has(l.country)) return `Your ${nth(countBeen(lights))} country`;
+  if (first && official.has(l.country)) return `Your ${nth(countBeen(lights))} country`;
   if (first && l.country === "ATA") return `Your ${nth(continents(lights).filter((c) => c.lit).length)} continent`;
   return stayName(l);
 }
@@ -109,7 +109,7 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
   for (const n of [sun, behind, front]) n.remove();
   shout.style.opacity = "0";
   shout.replaceChildren();
-  if (open !== code) return;
+  if (open !== code) return void (say && toast(say));
   island.still();
   label();
   // With movement turned off there was nothing to see.

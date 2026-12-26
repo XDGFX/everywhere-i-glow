@@ -1,4 +1,4 @@
-import { STAYS, type Light } from "../light";
+import { STAYS, makesBeen, type Light } from "../light";
 import { TINY, coast, drawnAs, partsOf } from "../outlines";
 import type { Painter, Tex } from "./painter";
 import { SHADERS } from "./shaders";
@@ -83,7 +83,7 @@ export class Lighting {
   private colour() {
     const { p, terrain } = this, { gl } = p, want = new Map<string, string>(), { w: W, h: H } = this.countries;
     for (const l of this.lights()) {
-      if (!l.faint && l.stay > 0 && l.country !== this.fresh) want.set(l.country, "#f00");
+      if (makesBeen(l) && l.country !== this.fresh) want.set(l.country, "#f00");
       else if (want.get(l.country) !== "#f00") want.set(l.country, "#300");
     }
     if (this.fresh) want.set(this.fresh, "#0f0");

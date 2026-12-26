@@ -1,4 +1,5 @@
 import type { Light } from "../light";
+import { isSaved } from "../map";
 import { door } from "./door";
 import { clear, globe, onBack, onPlus } from "./stage";
 
@@ -14,7 +15,7 @@ export function home() {
   globe.settle();
   void globe.slide(0);
   globe.onRest = () => {};
-  if (!owed) return;
+  if (!owed || !isSaved(owed.light)) return void (owed = null);
   const { light, first } = owed;
   owed = null;
   setTimeout(() => void globe.bloom(light, first), 450);

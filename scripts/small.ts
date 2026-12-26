@@ -30,7 +30,7 @@ function simplify(ring: Ring, least: number): Ring {
 
 async function outline(code: string) {
   const about = await (await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${code}/ADM0/`)).json();
-  // Their simplified outlines leave the Vatican with 7 corners, so those are only for coasts with thousands.
+  // Their simplified outlines are too rough for all but the longest coasts.
   const { features } = await (await fetch(+about.meanVertices < 12000 ? about.gjDownloadURL : about.simplifiedGeometryGeoJSON)).json();
   const islets: Ring[] = features.flatMap(({ geometry: g }: any) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((rings: Ring[]) => rings[0]));
   const outers = ATOLLS.includes(code) ? atolls(islets) : islets;

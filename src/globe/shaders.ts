@@ -53,11 +53,6 @@ vec4 smoothAt(sampler2D s,vec2 t,float L){
 vec4 smoothTex(sampler2D s,vec2 t){
   return smoothAt(s,t,0.);
 }
-/** A soft step through a map, smoothed only where its edge actually is. */
-float edged(sampler2D s,vec2 t,float a,float b){
-  float v=textureLod(s,t,0.).r;
-  return smoothstep(a,b,v>.01&&v<.99?smoothTex(s,t).r:v);
-}
 float level(vec2 t){
   return textureLod(high,t,lod).r;
 }
@@ -373,7 +368,7 @@ float tallAt(vec2 t){
   return textureLod(tall,t,0.).r;
 }
 uniform vec4 flood;
-uniform vec3 dawn;
+uniform vec2 dawn;
 uniform vec2 px,mid;
 uniform float rad;
 uniform mat3 turn;
@@ -384,9 +379,6 @@ vec3 C(int h){
   return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));
 }
 float glint;
-float hash(vec2 p){
-  return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
-}
 // A quarter-size pass goes first and notes each point's shadow and height. Where its neighbours all agree the answer is
 // reused; only pixels near an edge, of land or of shadow, are worked out in full.
 uniform sampler2D scout;
@@ -562,7 +554,7 @@ vec3 shade(vec2 f){
         own=max(smoothstep(.3,.6,m.x),new_*smoothstep(0.,-.004,acos(clamp(dot(w,flood.xyz),-1.,1.))-flood.w))*is;
         allowed=max(smoothstep(.06,.15,m.x),new_);
       }
-      float woken=dawn.z>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.z);
+      float woken=dawn.y>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.y);
       own*=woken;
       been*=woken*is*allowed;
       faint*=woken*is*(1.-been);

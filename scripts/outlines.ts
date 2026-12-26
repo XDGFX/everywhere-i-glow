@@ -4,10 +4,10 @@ import { filter, planarRingArea, presimplify, quantile, simplify } from "topojso
 import countries from "world-countries";
 import atlas from "world-atlas/countries-50m.json";
 import detailed from "world-atlas/countries-10m.json";
+import { EARTH } from "../src/globe/vector";
 import type { Ring } from "../src/outlines";
 import { shelves } from "./shelves";
 
-const EARTH = 6371;
 /** Countries smaller than this many km² are drawn as discs too, and so is any place the atlas leaves out. */
 const TINY = 1500;
 /** Tiny countries that stand up out of the land round them, though the atlas may not have them as neighbours. */

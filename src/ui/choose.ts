@@ -1,8 +1,8 @@
 import { clamp } from "../globe/vector";
-import { STAYS, type Light } from "../light";
+import { STAYS, makesBeen, type Light } from "../light";
 import { draft, isSaved, lightFor, lights, put, remove, replace, saved, setDraft } from "../map";
 import { findTowns, towns, type Town } from "../places";
-import { country, counts } from "../tally";
+import { country } from "../tally";
 import { celebrate } from "./celebrate";
 import { about, label, open } from "./country";
 import { h, toast } from "./dom";
@@ -31,7 +31,7 @@ export function add(from: () => void) {
 export function pick(light: Light, from: () => void) {
   const before = isSaved(light), l = { ...light, stay: light.stay < 0 ? 2 : light.stay }, code = l.country, last = STAYS.length - 1;
   /** Whether this would be the first remembered stay here. */
-  const first = !lights.some((x) => x.country === code && counts(x));
+  const first = !lights.some((x) => x.country === code && makesBeen(x));
 
   // The knob only ever rests on a stay. The island is drawn lightly while it moves and once in full when it stops.
   let at = l.stay, goal = at, run = 0;
@@ -102,6 +102,8 @@ export function pick(light: Light, from: () => void) {
     label();
   };
   const save = () => {
+    // The button can still be pressed while the sheet slides away.
+    if (draft !== l) return;
     // The knob may still be on its way.
     l.stay = goal;
     const text = when.value.trim(), was = country(code, lights).share;
@@ -112,11 +114,12 @@ export function pick(light: Light, from: () => void) {
       return back();
     }
     const { now, say } = put(l);
-    if (now) return void celebrate(now, first && counts(now), was, say);
+    if (now) return void celebrate(now, first && makesBeen(now), was, say);
     back();
     toast(say);
   };
   const forget = () => {
+    if (draft !== l) return;
     remove(l);
     back();
     toast(`${l.name} is dark again.`);

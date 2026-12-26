@@ -3,7 +3,7 @@ import { exportBackup } from "../trips";
 import { door } from "./door";
 import { h, toast } from "./dom";
 import { home } from "./home";
-import { above, app, backButton, globe, onBack, sheet } from "./stage";
+import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
 
 // Kept in the page, because Android answers a file input long after the button was pressed.
 const file = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => void chosen() });
@@ -15,6 +15,8 @@ async function chosen() {
   if (!picked) return;
   const next = readBackup(await picked.text().catch(() => ""));
   file.value = "";
+  // Reading it can take a while from somewhere like Drive.
+  if (showing() !== "settings") return toast("Nothing was restored, because you left Settings.");
   if (!next) return toast("That file isn't a Have Been map. Nothing changed.");
   if (lights.length && !confirm(`Replace the ${places(lights.length)} on your map with the ${next.length} in this copy?`)) return;
   const say = restore(next);

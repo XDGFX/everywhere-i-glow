@@ -1,9 +1,9 @@
 import { contours } from "d3-contour";
 import { geoAzimuthalEqualArea, geoCentroid } from "d3-geo";
+import { EARTH } from "../src/globe/vector";
 import type { Ring } from "../src/outlines";
 
 type Point = [number, number];
-const EARTH = 6371;
 /** Islets with gaps smaller than this share a reef, in km. */
 const REEF = 7;
 /** Atolls with less land than this share of the biggest one's are left out. */

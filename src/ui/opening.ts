@@ -1,6 +1,6 @@
 import { countryName, here } from "../places";
 import { lights } from "../map";
-import { visit, swiping } from "./country";
+import { lift, swiping } from "./country";
 import { door } from "./door";
 import { home } from "./home";
 import { app, globe, goBack, onPlus, onTally, showing } from "./stage";
@@ -34,7 +34,7 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   globe.onTap = (x, y) => {
     if (showing() === "door") return void goBack();
     const code = showing() ? undefined : at(x, y);
-    if (code) void visit(code, home);
+    if (code) void lift(code, home);
   };
 
   globe.ball.look(lon, lat, 1);

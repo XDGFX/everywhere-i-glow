@@ -13,6 +13,9 @@ export const STAYS = [
 
 export type Light = { id: string; name: string; country: string; lat: number; lon: number; stay: number; faint?: boolean; when?: string };
 
+/** Whether a stay makes its country been. */
+export const makesBeen = (l: Light) => !l.faint && l.stay > 0;
+
 /** Full strength to half the reach, then fades to nothing at its edge. */
 export const falloff = (t: number) => {
   const u = Math.min(1, Math.max(0, (t - 0.5) / 0.5));

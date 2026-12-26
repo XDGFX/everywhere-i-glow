@@ -17,7 +17,7 @@ export let open = "";
 /** The one the person opened, which stays among the ones to swipe through even if they haven't been. */
 let guest = "";
 /** Where leaving goes. */
-let from = () => home();
+let from: () => void = () => home();
 
 /** How far out of sight the globe goes, and how close it comes to a country. */
 const AWAY = -1.9, CLOSE = 1.7;
@@ -50,13 +50,14 @@ function tween(ms: number, f: (t: number) => void) {
 }
 
 /** Lifts one country off the globe. It leaves from where it lies while the globe sinks away behind it. */
-export async function visit(code: string, back: () => void = home, light?: Light) {
+export async function lift(code: string, back: () => void = home, light?: Light) {
   if (!drawn.includes(code)) return;
   from = back;
   open = guest = code;
   globe.stop();
   globe.onRest = () => {};
   const zoom = Math.max(CLOSE, globe.ball.zoom);
+  island.still();
   island.show(code);
   isle.style.opacity = "0";
   isle.hidden = false;
@@ -142,9 +143,8 @@ export function label() {
 }
 
 /**
- * Swipe sideways to the next country been to, and back to the one that was opened. A short drag just turns the island,
- * and a tap on it picks the nearest town. A drag adds to whatever movement is still going on from the last one, so the
- * island can be caught mid-flight. Names wait until it is let go and still.
+ * Swipe sideways to the next country been to, drag a little to turn the island, or tap it to pick the nearest town.
+ * A drag adds to any movement left from the last one, so the island can be caught mid-flight.
  */
 export function swiping() {
   const LEAN = 0.7, FAR = 70;
@@ -234,6 +234,12 @@ export function swiping() {
     const gone = await leaving;
     leaving = null;
     if (!gone) return;
+    // Something else may have been opened meanwhile.
+    if (!next(far)) {
+      slip = lean = 0;
+      put();
+      return rest();
+    }
     open = to;
     island.show(to);
     about(to);

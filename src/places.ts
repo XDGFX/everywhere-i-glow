@@ -1,13 +1,15 @@
 declare const __PLACES__: { code: string; name: string; continent: string; country: boolean }[];
 /** Towns as in data/towns.tsv, gzipped, in base64. */
 declare const __TOWNS__: string;
+/** Time zones as in data/zones.tsv. */
+declare const __ZONES__: string;
 
 export type Town = { name: string; key: string; country: string; region: string; lat: number; lon: number; area: boolean };
 
 export const countryName = new Map(__PLACES__.map((p) => [p.code, p.name]));
 export const continentOf = new Map(__PLACES__.map((p) => [p.code, p.continent]));
 /** The 195 countries. Everywhere else can be lit, but isn't counted as one. */
-export const counted = new Set(__PLACES__.filter((p) => p.country).map((p) => p.code));
+export const official = new Set(__PLACES__.filter((p) => p.country).map((p) => p.code));
 
 /** Every town, best known first, and the ones that name an area. Empty until `unpack` is done. */
 export let towns: Town[] = [];
@@ -43,8 +45,10 @@ export function findCountries(text: string): string[] {
   return [...countryName].filter(([, name]) => fold(name).split(/[ -]/).some((_, i, words) => words.slice(i).join(" ").startsWith(q))).map(([code]) => code);
 }
 
-/** Where someone probably is. Their time zone's own town is a good enough guess, and needs no permission. */
+/** Where someone probably is. Their time zone is a good enough guess, and needs no permission. */
 export function here() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()!.replaceAll("_", " ");
-  return towns.find((t) => t.name === zone);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, found = __ZONES__.split("\n").find((l) => l.startsWith(`${zone}\t`));
+  if (!found) return;
+  const [, lat, lon] = found.split("\t");
+  return { lat: +lat, lon: +lon };
 }

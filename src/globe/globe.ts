@@ -9,7 +9,7 @@ import { Relief, type View } from "./relief";
 import { SHADERS } from "./shaders";
 import { Terrain } from "./terrain";
 import { handle } from "./touch";
-import { RAD, angle, clamp, ease, lin, smooth, spot, toward, type V3 } from "./vector";
+import { RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vector";
 
 /** How far down the screen the middle of the globe sits. */
 export const MIDDLE = 0.485;
@@ -157,8 +157,8 @@ export class Globe {
   private heading: Look | null = null;
   /** Where the sun is round from the front, then how far the light in the shadows, the air and the sky have come up. */
   private morning: [number, number, number, number] = [DAY, 1, 1, 1];
-  /** Light sweeping round the globe: where from, nothing, and how far round. */
-  private sweeping: V3 = [0, 0, 1];
+  /** Light sweeping round the globe: where from, and how far round. */
+  private sweeping: [number, number] = [0, 1];
 
   /** Runs something every frame, 0 to 1 over some milliseconds, until it returns false. */
   private over(ms: number, f: (t: number) => void | false) {
@@ -278,15 +278,15 @@ export class Globe {
   async sweep(ms = 5200) {
     this.stop();
     const { ball } = this, { lat, lon } = ball.pose(), zoom = ball.zoom, from = (lon + 75) * RAD;
-    this.sweeping = [from, 0, 0];
+    this.sweeping = [from, 0];
     // Light rises just ahead of the middle, and the globe turns to meet it.
     await this.over(ms, (t) => {
       if (ball.grabbed) return false;
       const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-      this.sweeping = [from, 0, e];
+      this.sweeping = [from, e];
       ball.look(lon + 360 * e, lat + (18 - lat) * Math.min(1, e * 3), zoom + (1 - zoom) * Math.min(1, t * 4));
     });
-    this.sweeping = [0, 0, 1];
+    this.sweeping = [0, 1];
     this.redraw();
   }
 
@@ -397,7 +397,7 @@ export class Globe {
   }
 
   private paintLamps() {
-    const { p, lighting } = this, { gl } = p, { w, h, mid, rad } = this.drawn, [from, , round] = this.sweeping;
+    const { p, lighting } = this, { gl } = p, { w, h, mid, rad } = this.drawn, [from, round] = this.sweeping;
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const l of this.lights()) {
       if (round < 1 && ((((l.lon * RAD - from) / (2 * Math.PI)) % 1) + 1) % 1 > round) continue;

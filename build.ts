@@ -49,7 +49,7 @@ const fonts = (await Promise.all([
 
 /** `tail` is run after the app, for checking it. */
 async function page(out: string, example: unknown, tail = "") {
-  const data = { __PLACES__: places.map(({ at, ...p }) => p), __TOWNS__: packedTowns, __ROUGH__: rough, __COAST__: coast, __CLOSE__: close, __SMALL__: small, __TINY__: tiny, __SHELVES__: shelves, __EXAMPLE__: example };
+  const data = { __PLACES__: places.map(({ at, ...p }) => p), __TOWNS__: packedTowns, __ZONES__: await Bun.file("data/zones.tsv").text(), __ROUGH__: rough, __COAST__: coast, __CLOSE__: close, __SMALL__: small, __TINY__: tiny, __SHELVES__: shelves, __EXAMPLE__: example };
   const r = await Bun.build({ entrypoints: ["src/main.ts"], minify: true, target: "browser", define: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)])) });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");

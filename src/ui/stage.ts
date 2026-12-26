@@ -1,7 +1,7 @@
 import { Globe, GRAIN, MIDDLE } from "../globe/globe";
 import { Island } from "../globe/island";
 import { lights, onChange, shown, trouble } from "../map";
-import { counted } from "../places";
+import { official } from "../places";
 import { countBeen } from "../tally";
 import { drawing, h, icon, toast, warn } from "./dom";
 
@@ -38,7 +38,7 @@ export const globe = new Globe(globeCanvas, shown);
 export const island = new Island(isle, shown);
 globe.onEdge = (y) => plus.classList.toggle("over", y > app.clientHeight - 78);
 
-const count = () => tally.replaceChildren(h("b", {}, String(countBeen(lights))), h("span", {}, `of ${counted.size} countries`, drawing("M1.5 1 6.5 6 1.5 11", "0 0 8 12")));
+const count = () => tally.replaceChildren(h("b", {}, String(countBeen(lights))), h("span", {}, `of ${official.size} countries`, drawing("M1.5 1 6.5 6 1.5 11", "0 0 8 12")));
 onChange(() => {
   globe.relight();
   count();

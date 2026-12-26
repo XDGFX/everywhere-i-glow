@@ -6,14 +6,14 @@ import { openTrips, saveTrips } from "./trips";
 declare const __EXAMPLE__: Light[] | null;
 
 const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const places = (n: number) => plural(n, "place", "places");
 
 /** Every light on the map. */
 export let lights: Light[] = [];
 /** A light being chosen, shown in place of its saved self. */
 export let draft: Light | null = null;
-/** The map an import replaced, until the next change. */
+/** The map a restore replaced, until the next change. */
 let replaced: Light[] | null = null;
 let canSave = !__EXAMPLE__;
 const listeners: (() => void)[] = [];

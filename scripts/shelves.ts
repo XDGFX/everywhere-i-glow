@@ -1,7 +1,7 @@
 import { contours } from "d3-contour";
+import { EARTH, RAD } from "../src/globe/vector";
 import type { Ring } from "../src/outlines";
 
-const RAD = Math.PI / 180, EARTH = 6371;
 /** Cells to a degree, on the grid that distances from the coast are worked out over. */
 const FINE = 4, W = 360 * FINE, H = 180 * FINE;
 const toward = (lon: number, lat: number) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
