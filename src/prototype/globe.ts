@@ -71,7 +71,7 @@ vec3 shade(vec2 f){ float t=pow(f.y/px.y,.78)*2.; vec3 col=t<1.?mix(C(0xf7b9a4),
       vec3 clay=mix(C(0xd2c6dc),C(0xefe4ea),smoothstep(1.05,1.6,l)); clay=mix(clay,C(0xf3bfc4),own*(1.-been)*.8); vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
       base*=1.-.3*textureLod(ao,u,0.).g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xffb48c)*1.5,wash*.85); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0xc46a86)*.6,max(been,own*.4));
       col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
-      col+=base*C(0xff9a55)*(near_*.35*(1.-been)*(1.-is*.4)); } }
+      col+=base*C(0xff9a55)*(near_*.35*(1.-been)*(1.-is*mix(.93,.4,own))); } }
   if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); }
   return col; }
 void main(){ vec2 f=gl_FragCoord.xy; vec3 c=still==1?(shade(f+vec2(-.375,-.125))+shade(f+vec2(.125,-.375))+shade(f+vec2(.375,.125))+shade(f+vec2(-.125,.375)))/4.:shade(f); o=vec4(c,1); }`;
