@@ -21,7 +21,7 @@ What an area gives off because of the longest stay there. An area has at most on
 _Avoid_: Marker, pin
 
 **Reach**:
-How far a light carries on its own, set by its stay alone. Longer stays reach further and burn hotter. Near lights also light the ground between them.
+How far a light carries on its own, set by its stay and the size of its country. Longer stays reach further and burn hotter, and light carries further in a bigger country. Near lights also light the ground between them.
 
 **Not remembered**:
 A stay the person can't recall, usually from childhood. It glows blue and never counts.
