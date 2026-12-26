@@ -69,10 +69,17 @@ const TONE = `vec3 tone(vec3 c){ float x=min(c.r,min(c.g,c.b)),f=x<.08?x-6.25*x*
 const main = H + TERRAIN + RING + TONE + `uniform sampler2D ao,ring,area,mine,near_,tall;
  uniform vec2 px,mid; uniform float rad; uniform mat3 turn; uniform int still; out vec4 o;
 vec3 C(int h){ vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.; return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
-// The sun on polished glass: one slim curved gleam with tapered tips, hugging the globe's edge. It fades as we come
-// closer and the curve is lost. Second, how strongly cut edges around it catch the same light, which stays at any zoom.
-vec2 gleam(vec2 s){ float wide=.5*px.x/rad, far=min(.6,.66*wide), size=.27*pow(min(1.,wide/1.285),.9); const vec2 to=normalize(vec2(-.62,.54)); float r=length(s), x=atan(dot(s,vec2(-to.y,to.x)),dot(s,to))*r/size, y=(r-far)/size;
-  float body=max(1.-x*x,0.), thick=.07*body+.0001; return vec2((smoothstep(1.,.1,abs(y)/thick)*sqrt(body)*.46+.07*exp(-(x*x*2.2+y*y*34.)))*smoothstep(.4,.95,wide), exp(-(x*x+y*y)*.3)); }
+// The slope of smooth noise: the way a small patch of sea leans.
+float hash3(vec3 p){ p=fract(p*vec3(.1031,.1130,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+vec3 lean(vec3 x){ vec3 i=floor(x), f=x-i, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*f*(f*(f-2.)+1.);
+  float a=hash3(i),b=hash3(i+vec3(1,0,0)),c=hash3(i+vec3(0,1,0)),d=hash3(i+vec3(1,1,0)),e=hash3(i+vec3(0,0,1)),g=hash3(i+vec3(1,0,1)),h=hash3(i+vec3(0,1,1)),k=hash3(i+vec3(1,1,1));
+  return du*vec3(mix(mix(b-a,d-c,u.y),mix(g-e,k-h,u.y),u.z), mix(mix(c-a,d-b,u.x),mix(h-e,k-g,u.x),u.z), mix(mix(e-a,g-b,u.x),mix(h-c,k-d,u.x),u.y)); }
+vec3 waves(vec3 w,float size){ vec3 q=w*size*vec3(.3,.3,1.); q.z+=.5*sin(q.x*1.3+q.y*1.7); return lean(q+7.)+.6*lean(q*vec3(1.9,1.9,2.1)+31.); }
+// Sun glitter: each small wave that happens to lean the right way flashes. Waves are long and thin, fixed to the globe,
+// and give way to finer ones as we come closer, so they look the same size at any zoom.
+float glitter(vec3 w,vec2 s){ float wide=min(1.,.5*px.x/rad/1.285); vec2 off=(s-normalize(vec2(-.62,.54))*min(.47,.8*wide))/pow(wide,.85); float far=dot(off,off); if(far>.3) return 0.;
+  float o=log2(rad/5.), i=floor(o), t=smoothstep(.2,.8,o-i); vec3 g=t<1.?waves(w,exp2(i))*(1.-t):vec3(0); if(t>0.) g+=waves(w,exp2(i+1.))*t; g/=sqrt(t*t+(1.-t)*(1.-t));
+  float miss=length((g*turn).xy*.25-off); return .55*smoothstep(.085,.025,miss)*exp(-far*9.)*smoothstep(.3,.15,far)+.05*exp(-far*16.); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // A quarter-size pass goes first and notes each point's shadow and height. Where its neighbours all agree the answer is
 // reused; only pixels near an edge, of land or of shadow, are worked out in full.
@@ -123,7 +130,7 @@ vec3 shade(vec2 f){ found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; vec3 col=t
       // The sea is a clear sheet over the shelves: deeper is hazier, and the sun catches its surface.
       if(under>0.&&l<DEEP+.5){ vec3 vt=top_*turn; float day=max(dot(top_,L),0.)*sun, rim=pow(1.-clamp(vt.z,0.,1.),3.);
         float haze=1.-exp(-under*2.); vec3 body=C(0x8078c0); col=mix(col,body*(C(0xb4aee2)*day+shade_*.5),haze);
-        vec2 shine=gleam(vt.xy); col+=C(0xffeadc)*sun*(shine.x+.5*shine.y*smoothstep(.12,.45,dot(n-w,L))*step(l,DEEP+.01)); col+=C(0xc58ac0)*rim*.12; }
+        col+=C(0xffeadc)*sun*glitter(top_,vt.xy); col+=C(0xc58ac0)*rim*.12; }
       } }
   q/=1.+WATER*STEP; if(q<R1&&q>R0){ vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0))); a.a*=smoothstep(R0,R0+.12,q); col=mix(col,a.rgb,a.a); }
   return col; }
