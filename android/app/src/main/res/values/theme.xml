@@ -1,6 +1,6 @@
 <resources>
     <color name="page">#000000</color>
-    <color name="night">#141a33</color>
+    <color name="night">#31265f</color>
     <bool name="light_bars">false</bool>
     <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
