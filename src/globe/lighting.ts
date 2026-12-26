@@ -9,7 +9,7 @@ import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 export class Lighting {
   /** Red for countries been to, dim red for ones only passed through or not remembered, green for one being coloured in. */
   countries: Tex;
-  /** How far each spot is into someone's light: green for not remembered, alpha for remembered, blue for warmth. */
+  /** How brightly each spot is lit: green for not remembered, alpha for remembered. Red is the land in reach, for the shore. */
   area: Tex;
   /** How near the sea is to light, to pick out its stretch of shelf. */
   shore: Tex;
@@ -46,9 +46,10 @@ export class Lighting {
       u.tex("mine", this.countries);
       u.f("pos", ...toward(l));
       u.f("reach", reach);
+      u.f("glow", STAYS[l.stay].glow);
       u.i("faint", l.faint ? 1 : 0);
       // A box on the map that holds the whole light, drawn again either side so it can cross the map's edge.
-      const far = reach * 1.15, top = Math.abs(l.lat * RAD) + far;
+      const far = reach, top = Math.abs(l.lat * RAD) + far;
       u.f("box", top > 1.5 ? 0.5 : Math.min(0.5, (far * 1.1) / Math.cos(top) / (2 * Math.PI)), far / Math.PI);
       for (const side of [-1, 0, 1]) {
         u.f("at", l.lon / 360 + 0.5, l.lat / 180 + 0.5, side);

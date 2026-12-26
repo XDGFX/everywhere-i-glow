@@ -168,14 +168,14 @@ export class Island {
     u.f("unit", unit);
     u.f("yaw", this.yaw);
     u.i("still", this.busy ? 0 : 1);
-    u.i("been", been ? 1 : 0);
+    u.i("visited", been ? 1 : 0);
     u.i("count", lights.length);
     u.f("flood", ...(own ? this.flat([own.lon, own.lat]) : [0, 0]), pulse.flood || -1);
     const lamps = new Float32Array(LAMPS * 4), beads = new Float32Array(LAMPS * 4);
     lights.forEach((l, i) => {
       const reach = (STAYS[l.stay].reach / EARTH) * this.scale * (l === own ? pulse.reach : 1);
       lamps.set([...this.flat(ashore(this.code, [l.lon, l.lat])), reach, l.faint ? 1 : 0], i * 4);
-      beads[i * 4] = l === own ? pulse.bead : 1;
+      beads.set([l === own ? pulse.bead : 1, STAYS[l.stay].glow], i * 4);
     });
     u.four("lamp", lamps);
     u.four("bead_", beads);

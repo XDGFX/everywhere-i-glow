@@ -10,6 +10,15 @@ export type Shader = { name: string; vs: string; fs: string };
 /** Lets shaders name colours as C(0xrrggbb), worked out here rather than at every pixel. */
 const coloured = (glsl: string) => glsl.replace(/C\((0x[0-9a-f]{6})\)/g, (_, hex) => `vec3(${lin(+hex).map((v) => v.toFixed(5))})`);
 
+/** How brightly a light falls some share of the way to its reach: strongest at the lamp, fading out with no edge to see. */
+const POOL = `
+float pool(float x,float glow){
+  return sqrt(glow)*pow(max(1.-x*x,0.),1.4);
+}
+`;
+/** Lit ground, from the faint outskirts of a light to right beside the lamp. */
+const GOLD = "mix(C(0xff9c4c)*2.,C(0xffd894)*2.6,been*been)";
+
 const FULL = `#version 300 es
 in vec2 a;
 out vec2 uv;
@@ -488,9 +497,8 @@ vec3 shade(vec2 f){
 #endif
       vec3 vn=n*turn, vw=w*turn;
       vec2 ao_=textureLod(ao,u,0.).rg;
-      float edge=.006+2./rad;
       vec4 lit_=textureLod(area,u,0.);
-      float been=smoothstep(.53-edge*2.5,.53+edge*2.5,lit_.a), faint=smoothstep(.53-edge*2.5,.53+edge*2.5,lit_.g), warm=lit_.b, a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
+      float been=lit_.a, faint=lit_.g, a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
       // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
       vec3 SUN=vec3(vec2(-.7541,.6568)*sin(morning.x),cos(morning.x)), L=turn*SUN, g0=w*(1.+l*STEP+.0006);
       float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L);
@@ -568,7 +576,7 @@ vec3 shade(vec2 f){
       base=mix(bed,base,is);
       base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is;
       float night=1.-smoothstep(-.05,.4,dot(w,L));
-      vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been);
+      vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),${GOLD},been);
       lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8);
       vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6))*morning.y;
       base*=1.+.25*max(l-own_l,0.);
@@ -625,25 +633,19 @@ void main(){
 #endif
 `;
 
-const area = H + TERRAIN + `
+const area = H + TERRAIN + POOL + `
 uniform sampler2D mine;
 uniform vec3 pos;
-uniform float reach;
+uniform float reach,glow;
 uniform int faint;
 out vec4 o;
-float wave(vec3 p){
-  return (sin(p.x*1.7+p.y*2.3)+sin(p.y*1.9-p.z*2.7+1.3)+sin(p.z*2.1+p.x*2.9+4.1))/3.;
-}
 void main(){
   vec3 w=toDir(uv);
   float d=acos(clamp(dot(w,pos),-1.,1.)), x=d/reach;
-  if(x>=1.15) discard;
-  x/=1.+.075*wave(w*14.)+.035*wave(w*37.);
-  // a hand-cut edge, not a compass one
-  float all=smoothstep(1.,.975,x), in_=all*smoothstep(.5,.8,textureLod(high,uv,1.).r), lamp=(.72*sqrt(max(1.-x*x,0.))+.28*exp(-d*d/(.03*.03)))*all, ramp=clamp((1.2-x)/.4,0.,1.);
+  if(x>=1.) discard;
+  float in_=smoothstep(1.,.975,x)*smoothstep(.5,.8,textureLod(high,uv,1.).r), bright=pool(x,glow);
   vec2 m=smoothstep(.06,.15,texture(mine,uv).rg);
-  // a slope, so the edge can be cut cleanly at any zoom
-  o=faint==1?vec4(0,ramp,0,0):vec4(in_*max(m.r,m.g),0,lamp,ramp);
+  o=faint==1?vec4(0,bright,0,0):vec4(in_*max(m.r,m.g),0,0,bright);
 }
 `;
 
@@ -785,12 +787,12 @@ void main(){
   o=texture(src,uv);
 }
 `;
-const island = H + TONE + GRAIN + `
+const island = H + TONE + GRAIN + POOL + `
 uniform float dot_;
 uniform sampler2D land,high,wide;
 uniform vec2 px,mid;
 uniform float unit,yaw;
-uniform int still,count,been;
+uniform int still,count,visited;
 uniform vec3 flood;
 uniform vec4 lamp[${LAMPS}];
 uniform vec4 bead_[${LAMPS}];
@@ -865,30 +867,27 @@ vec4 shade(vec2 f){
     if(q.z>TOP) break;
     sun=min(sun,smoothstep(-.003,.004,q.z-top(Y*q.xy)));
   }
-  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), lit=0., cool=0., warm=0., bead=0.;
+  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), been=0., cool=0., bead=0.;
   for(int i=0;i<count;i++){
     vec4 l=lamp[i];
     vec2 d2=p-l.xy;
-    float d=length(d2), x=d/l.z/(1.+.07*wave(p*5.+l.xy*9.)+.03*wave(p*13.)), edge=1.5/unit/l.z+.004, in_=smoothstep(1.+edge,1.-edge,x);
-    if(l.w>.5) cool=max(cool,in_);
-    else {
-      lit=max(lit,in_);
-      warm=max(warm,(.75*sqrt(max(1.-x*x,0.))+.35*exp(-d*d/.006))*in_);
-    }
-    bead=max(bead,smoothstep(.022*bead_[i].x+1.5/unit,.022*bead_[i].x-1.5/unit,d)*(l.w>.5?.5:1.));
+    float d=length(d2), bright=pool(d/l.z,bead_[i].y);
+    if(l.w>.5) cool=max(cool,bright);
+    else been=max(been,bright);
+    bead=max(bead,smoothstep(.013*bead_[i].x+1.5/unit,.013*bead_[i].x-1.5/unit,d)*(l.w>.5?.5:1.));
   }
-  lit*=isLand;
-  cool*=isLand*(1.-lit);
-  float own=max(float(been),smoothstep(.006,-.006,length(p-flood.xy)*(1.+.05*wave(p*6.))-flood.z))*isLand;
+  been*=isLand;
+  cool*=isLand*(1.-been);
+  float own=max(float(visited),smoothstep(.006,-.006,length(p-flood.xy)*(1.+.05*wave(p*6.))-flood.z))*isLand;
   float lev=(h-.05)/.04;
   vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(.3,.9,lev)),C(0xfdf4f4),smoothstep(1.2,2.6,lev)), base=mix(C(0x7d72bd),clay,isLand);
   if(side){
     float d=-w.z;
     base=d<.0?clay*.96:mix(base,mix(C(0x6f5fa8),C(0x4b3c86),smoothstep(.1,.42,d)),smoothstep(-.01,.03,d));
   }
-  vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,cool),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),lit);
-  lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-lit)*.8);
-  vec3 dim=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(lit,own*.6));
+  vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,cool),${GOLD},been);
+  lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8);
+  vec3 dim=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
   vec3 c=base*(lightc*key+dim*(side?.8:1.));
   if(side) c+=base*C(0xe58a86)*.32*smoothstep(-.1,-.5,w.z);
   // the warm sky below lights the underside
