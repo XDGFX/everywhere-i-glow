@@ -303,6 +303,8 @@ export class LiveGlobe {
     await this.over(420, (t) => { if (S.draft?.id !== id || S.draft.stay !== stay) return false; const e = 1 - (1 - t) ** 3; this.pulse = { id, reach: a + (1 - a) * e, bead: 1 + 0.6 * Math.sin(Math.PI * t) }; this.relight(); });
     this.pulse = { id: "", reach: 1, bead: 1 };
   }
+  /** Forget a light that was only being tried out. */
+  settle() { this.fresh = null; this.pulse = { id: "", reach: 1, bead: 1 }; this.relight(); }
   /** The moment a place is lit: it draws in, then blooms, and a new country fills with colour. */
   async bloom(l: Light, first: boolean) {
     this.fresh = first ? l.country : null; this.flood = [...dirOf(l), 0]; const wide = first ? Math.max(0.08, ...this.corners(l.country).map((c) => apart(l.lat, l.lon, c[1], c[0]) / 6371)) : 0;
@@ -356,7 +358,7 @@ export class LiveGlobe {
     if (this.ball.calm) ms = Math.min(ms, 1); let from = 0;
     return new Promise<void>((done) => { this.acts.add((now) => { from ||= now; const t = Math.min(1, (now - from) / ms); if (f(t) === false || t === 1) { done(); return false; } return true; }); this.wake(); });
   }
-  slide(up: number, ms = 600) { const a = this.up; return this.over(ms, (t) => { this.up = a + (up - a) * ease(t); }); }
+  private slid = 0; slide(up: number, ms = 600) { const a = this.up, id = ++this.slid; return this.over(ms, (t) => { if (id !== this.slid) return false; this.up = a + (up - a) * ease(t); }); }
   /** Turn to a place by the shortest way, pulling back a little on long trips. A finger on the globe takes over. */
   fly(to: Partial<Look>, ms = 1000) {
     const b = this.ball, a = b.pose(), z = to.zoom ?? b.zoom, c0 = dirOf(a), c1 = dirOf({ lon: to.lon ?? a.lon, lat: to.lat ?? a.lat }), far = Math.acos(Math.max(-1, Math.min(1, dot(c0, c1)))), id = ++this.flight, z0 = b.zoom;

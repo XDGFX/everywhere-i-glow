@@ -107,13 +107,20 @@ const exampleLights = [
   at("Singapore", "SGP", 1.29, 103.85, 0), at("Dubai", "ARE", 25.07, 55.17, 0),
 ];
 
+const face = async (family: string, file: string, weight: string, range: string) => `@font-face{font-family:"${family}";font-weight:${weight};unicode-range:${range};src:url(data:font/woff2;base64,${Buffer.from(await Bun.file(`node_modules/${file}.woff2`).arrayBuffer()).toString("base64")})}`;
+const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2212", EXT = "U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1EFF";
+const fonts = (await Promise.all([
+  face("Figtree", "@fontsource-variable/figtree/files/figtree-latin-wght-normal", "300 900", LATIN), face("Figtree", "@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal", "300 900", EXT),
+  face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-100-normal", "100", LATIN), face("Josefin Sans", "@fontsource/josefin-sans/files/josefin-sans-latin-ext-100-normal", "100", EXT),
+])).join("");
+
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
 async function page({ out, html, entry, example, embed = "", tail = "", coast = null }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
     __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __STEPS__: JSON.stringify(coast ? steps : null), __DOTS__: JSON.stringify(coast ? dots : []), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
-  await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed));
+  await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed).replace("/*FONTS*/", fonts));
   console.log(out, Math.round(Bun.file(out).size / 1024), "KB");
 }
 const app = { html: "src/index.html", entry: "src/app.ts" };
