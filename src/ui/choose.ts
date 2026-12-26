@@ -2,6 +2,7 @@ import { clamp } from "../globe/vector";
 import { STAYS, makesBeen, type Light } from "../light";
 import { draft, isSaved, lightFor, lights, put, remove, replace, saved, setDraft } from "../map";
 import { findTowns, towns, type Town } from "../places";
+import { isWhole, whole } from "../share";
 import { country } from "../tally";
 import { celebrate } from "./celebrate";
 import { about, label, open } from "./country";
@@ -112,6 +113,7 @@ export function pick(light: Light, from: () => void) {
     else delete l.when;
     if (before) {
       replace(l);
+      if (!isWhole(was) && whole(code, lights)) return void celebrate(l, false, was, "");
       return back();
     }
     const { now, say } = put(l);

@@ -1,8 +1,8 @@
-import { BLEND, STAYS, makesBeen, type Light } from "../light";
+import { BLEND, STAYS, TAIL, makesBeen, type Light } from "../light";
 import { completes, whole } from "../share";
 import { TINY, coast, drawnAs, partsOf } from "../outlines";
 import type { Painter, Tex } from "./painter";
-import { SHADERS, TAIL } from "./shaders";
+import { SHADERS } from "./shaders";
 import type { Terrain } from "./terrain";
 import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 
@@ -10,7 +10,7 @@ import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 export class Lighting {
   /** Red for countries been to, with green if wholly lit; dim red for ones only passed through or not remembered; green alone for one being coloured in. */
   countries: Tex;
-  /** Every light added up at each spot: green for not remembered, alpha for remembered. Red is the land in reach, for the shore. */
+  /** Every light added up at each spot: green for not remembered, alpha for remembered. Blue is alpha by how hot each light burns, and red the land in reach, for the shore. */
   area: Tex;
   /** How near the sea is to light, to pick out its stretch of shelf. */
   shore: Tex;
@@ -50,6 +50,7 @@ export class Lighting {
       u.f("pos", ...toward(l));
       u.f("reach", reach);
       u.f("blend", BLEND / EARTH);
+      u.f("heat", STAYS[l.stay].heat);
       u.i("faint", l.faint ? 1 : 0);
       // A box on the map that holds the whole light, drawn again either side so it can cross the map's edge.
       const far = reach + (TAIL * BLEND) / EARTH, top = Math.abs(l.lat * RAD) + far;

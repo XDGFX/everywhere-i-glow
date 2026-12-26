@@ -19,6 +19,9 @@ const TOP = 0.09;
 export type Pulse = { id: string; reach: number; bead: number; flood: number; fresh: boolean };
 export const STILL: Pulse = { id: "", reach: 1, bead: 1, flood: 0, fresh: false };
 
+/** The island before sunrise: how far day has come, 0 to 1, and how far each lamp has come on. */
+export type Night = { day: number; lamp(l: Light): number };
+
 /** How far from land a tap still counts, in pixels. */
 const FINGERTIP = 14;
 type Point = [number, number];
@@ -46,6 +49,7 @@ export class Island {
   /** Moving, so drawn once a pixel instead of four times. */
   busy = false;
   pulse = STILL;
+  night: Night | null = null;
   private p: Painter;
   private maps: Tex[];
   private grain: WebGLTexture;
@@ -65,7 +69,7 @@ export class Island {
 
   /** Puts it back as it rests. */
   still() {
-    Object.assign(this, { yaw: 0, bob: 0, size: 1, busy: false, pulse: STILL });
+    Object.assign(this, { yaw: 0, bob: 0, size: 1, busy: false, pulse: STILL, night: null });
     this.redraw();
   }
 
@@ -153,8 +157,8 @@ export class Island {
     const { p, canvas, pulse } = this, { gl } = p, dpr = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!this.code || !w || !h) return;
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-    // The longest stays matter most, should there be more than it can show.
-    const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => b.stay - a.stay).slice(0, LAMPS);
+    // The longest stays matter most, should there be more than it can show, after the one that is changing.
+    const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => +(b.id === pulse.id) - +(a.id === pulse.id) || b.stay - a.stay).slice(0, LAMPS);
     const own = lights.find((l) => l.id === pulse.id), unit = this.unit * dpr, been = lights.some((l) => makesBeen(l) && !(pulse.fresh && l === own));
     const all = this.lights(), full = whole(this.code, all), before = own ? whole(this.code, all.filter((l) => l !== own)) : full;
     p.onto(w, h);
@@ -169,6 +173,7 @@ export class Island {
     u.f("mid", w / 2, h / 2 + this.bob * unit);
     u.f("unit", unit);
     u.f("yaw", this.yaw);
+    u.f("day", this.night?.day ?? 1);
     u.f("blend", (BLEND / EARTH) * this.scale);
     u.i("still", this.busy ? 0 : 1);
     u.i("visited", been ? 1 : 0);
@@ -180,7 +185,7 @@ export class Island {
     lights.forEach((l, i) => {
       const reach = (STAYS[l.stay].reach / EARTH) * this.scale * (l === own ? pulse.reach : 1);
       lamps.set([...this.flat(ashore(this.code, [l.lon, l.lat])), reach, l.faint ? 1 : 0], i * 4);
-      beads[i * 4] = l === own ? pulse.bead : 1;
+      beads.set([l === own ? pulse.bead : 1, STAYS[l.stay].heat, this.night?.lamp(l) ?? 1], i * 4);
     });
     u.four("lamp", lamps);
     u.four("bead_", beads);
