@@ -178,16 +178,22 @@ function label(only?: Light) {
   for (const l of (only ? [only] : S.lights).filter((x) => x.country === open).sort((a, b) => b.stay - a.stay).slice(0, 5)) { const [x, y] = island.place(l), n = h("span", {}, l.name), top = landCanvas.offsetTop; names.append(n); const W = n.offsetWidth, left = x + W + 14 > w ? x - W - 10 : x + 10, box = [left, y - 10, left + W, y + 10]; if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) { n.remove(); continue; } taken.push(box); n.style.transform = `translate(${left}px,${top + y - 10}px)`; }
   names.animate([{ opacity: 0 }, { opacity: 1 }], 300);
 }
-// Swipe sideways to the next country; a short drag just turns the island.
-{ let from: { x: number; y: number; id: number; t: number } | null = null, dx = 0;
-  landCanvas.onpointerdown = (e) => { if (hurry) return hurry(); landCanvas.setPointerCapture(e.pointerId); from = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; dx = 0; names.replaceChildren(); island.busy = true; };
-  landCanvas.onpointermove = (e) => { if (!from) return; dx = e.clientX - from.x; island.yaw = Math.max(-0.7, Math.min(0.7, dx / 260)); landCanvas.style.transform = `translateX(${dx * 0.45}px)`; island.redraw(); };
-  const end = async (e: PointerEvent) => { if (!from) return; const start = from, kind = panel.dataset.kind; from = null;
-    if (e.type === "pointerup" && Math.abs(dx) < 8 && Math.abs(e.clientY - start.y) < 8 && e.timeStamp - start.t < 400) { landCanvas.style.transform = "none"; island.yaw = 0; island.busy = false; island.redraw(); const g = island.at(e.clientX, e.clientY - landCanvas.offsetTop), c = g && nearest(g[0], g[1], open), code = open; if (c) pick(lightFor(c), () => about(code)); else label(S.draft ?? undefined); return; }
-    const list = rows().map((r) => r.code), i = list.indexOf(open), next = list[(i + (dx < 0 ? 1 : -1) + list.length) % list.length], w = landCanvas.clientWidth, y0 = island.yaw, x0 = dx * 0.45;
-    if (Math.abs(dx) < 70 || kind !== "land" || !next || next === open) { await tween(500, (t) => { const k = Math.exp(-5 * t) * Math.cos(t * 7) * (1 - t); island.yaw = y0 * k; landCanvas.style.transform = `translateX(${x0 * k}px)`; island.busy = t < 1; island.redraw(); }); label(S.draft ?? undefined); return; }
-    const d = Math.sign(dx); await tween(190, (t) => { landCanvas.style.transform = `translateX(${x0 + (d * w * 1.1 - x0) * t * t}px)`; }); open = next; island.show(next); about(next);
-    await tween(560, (t) => { const e = 1 - (1 - t) ** 4; landCanvas.style.transform = `translateX(${-d * w * 1.1 * (1 - e)}px)`; island.yaw = -d * 0.6 * (1 - e); island.busy = t < 1; island.redraw(); }); label(); };
+// Swipe sideways to the next country; a short drag just turns the island. A drag adds to whatever movement is still going on
+// from the last one, so the island can be caught mid-flight. Names wait until it is let go and still.
+{ let from: { x: number; y: number; id: number; t: number } | null = null, dx = 0, slip = 0, lean = 0, turn = 0, moving = false, going: Promise<unknown> | null = null;
+  const put = () => { const d = from ? dx : 0; island.yaw = Math.max(-0.7, Math.min(0.7, lean + d / 260)); landCanvas.style.transform = `translateX(${slip + d * 0.45}px)`; island.redraw(); };
+  /** Move by itself for a while. True if nothing newer took over and the same country is still open. */
+  const glide = async (ms: number, f: (t: number) => void) => { const id = ++turn, code = open; moving = true; await tween(ms, (t) => { if (id === turn) { f(t); put(); } }); if (id === turn) moving = false; return id === turn && open === code; };
+  const rest = () => { if (from) return; island.busy = false; island.redraw(); label(S.draft ?? undefined); };
+  landCanvas.onpointerdown = (e) => { if (hurry) return hurry(); if (from) return; landCanvas.setPointerCapture(e.pointerId); if (!moving) slip = lean = 0; from = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; dx = 0; names.replaceChildren(); island.busy = true; };
+  landCanvas.onpointermove = (e) => { if (from?.id !== e.pointerId) return; dx = e.clientX - from.x; if (!going) put(); };
+  const end = async (e: PointerEvent) => { if (from?.id !== e.pointerId) return; const start = from, far = dx;
+    if (e.type === "pointerup" && Math.abs(far) < 8 && Math.abs(e.clientY - start.y) < 8 && e.timeStamp - start.t < 400) { from = null; if (moving) return; slip = lean = 0; put(); landCanvas.style.transform = "none"; island.busy = false; const g = island.at(e.clientX, e.clientY - landCanvas.offsetTop), c = g && nearest(g[0], g[1], open), code = open; if (c) pick(lightFor(c), () => about(code)); else label(S.draft ?? undefined); return; }
+    if (going) await going; if (from !== start) return; slip += far * 0.45; lean = Math.max(-0.7, Math.min(0.7, lean + far / 260)); from = null; if (!open) return;
+    const list = rows().map((r) => r.code), i = list.indexOf(open), next = list[(i + (far < 0 ? 1 : -1) + list.length) % list.length], w = landCanvas.clientWidth, y0 = lean, x0 = slip;
+    if (Math.abs(far) < 70 || panel.dataset.kind !== "land" || !next || next === open) { if (await glide(500, (t) => { const k = Math.exp(-5 * t) * Math.cos(t * 7) * (1 - t); lean = y0 * k; slip = x0 * k; })) rest(); return; }
+    const d = Math.sign(far), gone = (going = glide(190, (t) => { slip = x0 + (d * w * 1.1 - x0) * t * t; })), ok = await gone; going = null; if (!ok) return; open = next; island.show(next); about(next);
+    if (await glide(560, (t) => { const e = 1 - (1 - t) ** 4; slip = -d * w * 1.1 * (1 - e); lean = -d * 0.6 * (1 - e); })) rest(); };
   landCanvas.onpointerup = landCanvas.onpointercancel = (e) => void end(e); }
 
 // The counter at the top opens this: how much of the world, and a sticker for every country.
