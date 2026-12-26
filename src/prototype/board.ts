@@ -2,9 +2,11 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import atlas from "world-atlas/countries-50m.json";
+import rough from "world-atlas/countries-110m.json";
 const dir = process.argv[2], font = async (f: string) => `data:font/woff2;base64,${Buffer.from(await Bun.file(`node_modules/${f}.woff2`).arrayBuffer()).toString("base64")}`;
 const NUM: Record<string, string> = { ITA: "380", JPN: "392", AUS: "036", NZL: "554", GBR: "826", PRT: "620", MAR: "504", CHL: "152" }, all = (feature(atlas as any, (atlas as any).objects.countries) as any).features;
-const land = (code: string, s: number) => { const g = all.find((f: any) => f.id === NUM[code]).geometry, parts = g.type === "Polygon" ? [g.coordinates] : g.coordinates, a = parts.map((c: any) => geoArea({ type: "Polygon", coordinates: c } as any)), m = Math.max(...a), main: any = { type: "MultiPolygon", coordinates: parts.filter((_: any, i: number) => a[i] > m * 0.05) }, [x, y] = geoCentroid(main); return geoPath(geoAzimuthalEqualArea().rotate([-x, -y]).fitExtent([[-s, -s], [s, s]], main))(main)!; };
+const plain = (feature(rough as any, (rough as any).objects.countries) as any).features;
+const land = (code: string, s: number, from = all) => { const g = from.find((f: any) => f.id === NUM[code]).geometry, parts = g.type === "Polygon" ? [g.coordinates] : g.coordinates, a = parts.map((c: any) => geoArea({ type: "Polygon", coordinates: c } as any)), m = Math.max(...a), main: any = { type: "MultiPolygon", coordinates: parts.filter((_: any, i: number) => a[i] > m * 0.05) }, [x, y] = geoCentroid(main); return geoPath(geoAzimuthalEqualArea().rotate([-x, -y]).fitExtent([[-s, -s], [s, s]], main))(main)!; };
 const TRIP: Record<string, [string, string]> = { ITA: ["Italy", "Palermo 2022"], JPN: ["Japan", "Kyoto 2017"], AUS: ["Australia", "Hobart 2021"], NZL: ["New Zealand", "Dunedin 2018"], GBR: ["United Kingdom", "Oxford 2014"], PRT: ["Portugal", "Lisbon 2016"], MAR: ["Morocco", "Marrakesh"], CHL: ["Chile", "Santiago"] };
 const at = (x: number, y: number, r: number, s: string, k = 1, cls = "st") => `<g transform="translate(${x},${y}) rotate(${r}) scale(${k})" class="${cls}">${s}</g>`;
 const caps = (t: string, y: number, size: number, fill: string, wide = 0.16) => `<text y="${y}" text-anchor="middle" font-size="${size}" fill="${fill}" letter-spacing="${wide}em" dx="${(wide * size) / 2}">${t.toUpperCase()}</text>`;
@@ -35,14 +37,17 @@ const ARCH = "M-52 72-52-20A52 52 0 0 1 52-20L52 72Z", SCENE: Record<string, [st
 const scene = (c: string) => { const [a, b, s] = SCENE[c], k = `s${id++}`; return `<defs><clipPath id="${k}"><path d="${ARCH}"/></clipPath><linearGradient id="${k}g" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="${ARCH}" fill="#fdf0ea" stroke="#fdf0ea" stroke-width="12" stroke-linejoin="round"/><g clip-path="url(#${k})"><rect x="-60" y="-80" width="120" height="160" fill="url(#${k}g)"/>${s}</g><path d="M-46 76H46V94H-46Z" fill="#fdf0ea"/>${caps(TRIP[c][0], 89, TRIP[c][0].length > 9 ? 9.500 : 12, "#3a2a63", 0.1)}`; };
 const scenes = at(118, 318, -6, scene("AUS"), 0.98) + at(284, 326, 5, scene("JPN"), 0.98) + at(126, 494, 5, scene("ITA"), 0.98) + at(292, 500, -5, scene("PRT"), 0.98) + at(116, 658, -4, scene("NZL"), 0.98) + at(286, 662, 6, scene("MAR"), 0.98);
 
-// Icons
-const O = "M50 4 72 12 90 32 95 55 84 78 64 93 40 94 18 82 6 60 8 36 24 14Z";
+// Icons: a light coming up behind a country, on the app's own sky.
+const rings = (x: number, y: number, k: number) => [[34, "#8a4f9e"], [27, "#c9688f"], [20, "#ffb878"], [12, "#ffe3b4"]].map(([r, c]) => `<circle cx="${x}" cy="${y}" r="${+r * k}" fill="${c}"/>`).join(""), sky = `<rect width="100" height="100" fill="url(#sky)"/>`;
+const flat = (c: string, x: number, y: number, s: number, fill: string) => `<path d="${land(c, s, plain)}" transform="translate(${x},${y})" stroke="${fill}" stroke-width="1.6" stroke-linejoin="round" fill="${fill}"/>`;
+const ridge = `<path d="M0 74 22 66 50 63 78 66 100 74V100H0Z" fill="#b9a6e6"/><path d="M0 78 22 70 50 67 78 70 100 78V100H0Z" fill="#4b3c96"/><path d="M0 90 30 81 58 85 100 79V100H0Z" fill="#2b2262"/>`;
+const isle = (c: string, x: number, y: number, w: number) => `<image href="${c}.png" x="${x}" y="${y}" width="${w}" height="${w * 0.912}"/>`;
 const icons: [string, string][] = [
-  ["The globe", `<image href="aus.jpg" x="-8" y="-73.500" width="116" height="251" preserveAspectRatio="none"/>`],
-  ["Close to one light", `<image href="near.jpg" x="-52" y="-153" width="204" height="442" preserveAspectRatio="none"/>`],
-  ["One island", `<rect width="100" height="100" fill="url(#sky)"/><image href="ISL.png" x="3" y="6" width="94" height="86"/>`],
-  ["Paper planet, one light", `<rect width="100" height="100" fill="url(#sky)"/><path d="${O}" transform="translate(9,9) scale(.82)" fill="#b9a6e6"/><path d="${O}" transform="translate(13.500,13.500) scale(.74)" fill="#3a2f8f"/><clipPath id="pl"><path d="${O}" transform="translate(13.500,13.500) scale(.74)"/></clipPath><g clip-path="url(#pl)"><circle cx="43" cy="43" r="30" fill="#8a4f9e"/><circle cx="43" cy="43" r="23" fill="#e58a86"/><circle cx="43" cy="43" r="16" fill="#ffb878"/><circle cx="43" cy="43" r="9" fill="#ffe3b4"/><path d="M100 20 74 40 66 62 40 80 30 100H100Z" fill="#241a63" opacity=".55"/></g>`],
-  ["Light over the horizon", `<rect width="100" height="100" fill="url(#sky)"/><circle cx="50" cy="55" r="33.0" fill="#8a4f9e"/><circle cx="50" cy="55" r="25.3" fill="#e58a86"/><circle cx="50" cy="55" r="17.6" fill="#ffb878"/><circle cx="50" cy="55" r="9.9" fill="#ffe3b4"/><path d="M0 66 22 57 50 54 78 57 100 66V100H0Z" fill="#b9a6e6"/><path d="M0 70 22 61 50 58 78 61 100 70V100H0Z" fill="#4b3c96"/><path d="M0 84 30 74 58 78 100 72V100H0Z" fill="#2b2262"/>`],
+  ["Floating Australia", `${sky}${rings(50, 46, 1.25)}${isle("AUS", 11, 14, 78)}`],
+  ["Floating Italy", `${sky}${rings(50, 46, 1.25)}${isle("ITA", 7, 7, 88)}`],
+  ["Australia over the horizon", `${sky}${rings(50, 50, 1.2)}${ridge}${flat("AUS", 52, 49.500, 24, "#3a2a63")}${flat("AUS", 50, 46, 24, "#fdf0ea")}`],
+  ["Australia, all paper", `${sky}${rings(50, 50, 1.35)}${flat("AUS", 53, 55, 31, "#2b2262")}${flat("AUS", 51.500, 52.500, 31, "#8672c4")}${flat("AUS", 50, 50, 31, "#fdf0ea")}`],
+  ["New Zealand, all paper", `${sky}${rings(50, 50, 1.35)}${flat("NZL", 53, 54.500, 35, "#2b2262")}${flat("NZL", 51.500, 52, 35, "#8672c4")}${flat("NZL", 50, 50, 35, "#fdf0ea")}`],
 ];
 const icon = (i: number, x: number, y: number, s: number) => `<g transform="translate(${x},${y}) scale(${s / 100})"><g clip-path="url(#mask)">${icons[i][1]}</g></g>`;
 const iconPage = `<svg viewBox="0 0 412 892"><rect width="412" height="892" fill="#f1eaf3"/>${icons.map(([n], i) => { const y = 44 + i * 166; return `${icon(i, 40, y, 132)}${icon(i, 226, y + 40, 56)}<text x="254" y="${y + 114}" text-anchor="middle" class="fig" font-size="12" fill="#3a2a63">Have Been</text><g transform="translate(320,${y + 48}) scale(.4)"><g clip-path="url(#square)">${icons[i][1]}</g></g><text x="40" y="${y - 10}" class="fig" font-size="16" fill="#3a2a63" font-weight="600">${i + 1}. ${n}</text>`; }).join("")}</svg>`;

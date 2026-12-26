@@ -124,7 +124,7 @@ vec3 shade(vec2 f){ glint=0.; found=vec2(.5,-9.); float t=pow(f.y/px.y,.78)*2.; 
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));  vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is); // Each shelf is paler than the one below. The ones by lit land turn teal, with a clean edge at any zoom.
       float nr=is<1.?textureLod(near_,u,0.).r*woken:0., aa=max(9./rad,.0004), rise=clamp(own_l/DEEP,0.,1.); if(abs(nr-.08)<.05) nr=smoothTex(near_,u).r*woken; vec3 bed=mix(C(0x453a80),C(0xa79be0),rise*rise*.6+rise*.4); bed=mix(bed,C(0x7fb8bd),smoothstep(.08-aa,.08+aa,nr)*smoothstep(.72,.9,rise)*.85+smoothstep(.08-aa,.08+aa,nr)*smoothstep(.4,.55,rise)*(1.-smoothstep(.72,.9,rise))*.4); base=mix(bed,base,is);
       base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is; float night=1.-smoothstep(-.05,.4,dot(w,L)); vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),mix(C(0xffb482)*1.45,C(0xffe3b4)*2.5,warm),been); lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8); vec3 shade_=mix(C(0x5a4c9c)*.6,C(0x8d6a9e)*.62,max(been,own*.6));
-      base*=1.+.16*max(l-own_l,0.); col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
+      base*=1.+.2*max(l-own_l,0.); col=base*(lightc*max(key,been*.42*night)+shade_*(.35+.65*a0)*(.75+.25*vw.y));
       // The sea is a clear sheet over the shelves: deeper is hazier, and the sun catches its surface.
       if(under>0.&&own_l<DEEP+.5){ vec3 vt=top_*turn; float day=max(dot(top_,L),0.)*sun, rim=pow(1.-clamp(vt.z,0.,1.),3.);
         float haze=1.-exp(-under*2.); vec3 body=C(0x8078c0); col=mix(col,body*(C(0xb4aee2)*day+shade_*.5),haze);
@@ -403,6 +403,9 @@ export class LiveGlobe {
     this.stands.forEach((s, i) => { if (s.code) { x.fillStyle = ["#f00", "#0f0", "#00f"][i]; x.fill(this.shapeOf(s.code)); } });
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.lift.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, this.lift.h - y0 - h, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
   }
+  private low = 0;
+  /** Told how far down the screen the globe reaches, whenever that changes. */
+  onEdge: (y: number) => void = () => {};
   /** Called when the globe comes to rest. */
   onRest: () => void = () => {};
   /** Keep drawing until the ball comes to rest. */
@@ -436,7 +439,7 @@ export class LiveGlobe {
     for (let i = 1; i < hdr.length; i++) { const q = this.use("down", down); this.into(hdr[i]); q.tex("src", hdr[i - 1]); this.full(); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = hdr.length - 1; i > 1; i--) { const q = this.use("up", up); this.into(hdr[i - 1]); q.tex("src", hdr[i]); q.f("w", 0.85); this.full(); }
-    gl.disable(gl.BLEND); this.last_ = { W, Hh, mid, rad }; this.finish(); clearTimeout(this.lap); if (!this.moving) this.lap = setTimeout(this.idle, 33);
+    gl.disable(gl.BLEND); this.last_ = { W, Hh, mid, rad }; { const low = (Hh - mid[1] + rad * 1.02) / k; if (low !== this.low) { this.low = low; this.onEdge(low); } } this.finish(); clearTimeout(this.lap); if (!this.moving) this.lap = setTimeout(this.idle, 33);
   }
   private last_ = { W: 0, Hh: 0, mid: [0, 0], rad: 1 }; private lap: any;
   /** Put the finished picture on screen, with the sea's glitter as it is right now. */
