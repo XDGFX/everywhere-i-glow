@@ -10,6 +10,8 @@ export const STAYS = [
   { name: "Months", reach: 975, glow: 0.9 },
   { name: "Lived there", reach: 1500, glow: 1 },
 ] as const;
+/** How readily near lights flow into one another, in km. */
+export const BLEND = 190;
 
 export type Light = { id: string; name: string; country: string; lat: number; lon: number; stay: number; faint?: boolean; when?: string };
 

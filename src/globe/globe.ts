@@ -1,6 +1,6 @@
 import { geoBounds, geoContains } from "d3-geo";
 import { km } from "../distance";
-import type { Light } from "../light";
+import { BLEND, type Light } from "../light";
 import { TINY, coast } from "../outlines";
 import { Ball } from "./ball";
 import { Lighting } from "./lighting";
@@ -9,7 +9,7 @@ import { Relief, type View } from "./relief";
 import { SHADERS } from "./shaders";
 import { Terrain } from "./terrain";
 import { handle } from "./touch";
-import { RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vector";
+import { EARTH, RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vector";
 
 /** How far down the screen the middle of the globe sits. */
 export const MIDDLE = 0.485;
@@ -344,6 +344,7 @@ export class Globe {
       u.f("lod", lod);
       u.f("peak", relief.peak);
       u.tex("area", lighting.area);
+      u.f("blend", BLEND / EARTH);
       u.tex("mine", lighting.countries);
       u.tex("near_", lighting.shore);
       u.tex("ao", terrain.hollows);

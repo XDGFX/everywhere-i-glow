@@ -1,5 +1,5 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath, type GeoProjection } from "d3-geo";
-import { STAYS, makesBeen, type Light } from "../light";
+import { BLEND, STAYS, makesBeen, type Light } from "../light";
 import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
@@ -167,8 +167,9 @@ export class Island {
     u.f("mid", w / 2, h / 2 + this.bob * unit);
     u.f("unit", unit);
     u.f("yaw", this.yaw);
+    u.f("blend", (BLEND / EARTH) * this.scale);
     u.i("still", this.busy ? 0 : 1);
-    u.i("been", been ? 1 : 0);
+    u.i("visited", been ? 1 : 0);
     u.i("count", lights.length);
     u.f("flood", ...(own ? this.flat([own.lon, own.lat]) : [0, 0]), pulse.flood || -1);
     const lamps = new Float32Array(LAMPS * 4), beads = new Float32Array(LAMPS * 4);
