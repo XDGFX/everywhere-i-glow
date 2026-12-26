@@ -7,7 +7,7 @@ G=scene=="globe"
 import os; mood=os.environ.get("MOOD","soft")
 BASE=dict(land=["#c9c0d8","#d8cede","#e8dde2"],sea="#6c62a6",under=["#8478b0","#4a4488"],lamp="#ffc27a",wide="#ffb080",P=2.1,amb="#5468c0",ambs=.5,sun="#ffa070",suns=1.6,sky=["#150f33","#0b0a22","#04040f"])
 BASE.update(sea="#a088c0",amb="#8086d8",ambs=.55,dir=(-.42,.44,-.79),idir=(-.6,.5,-.35),sun="#ffab94",suns=1.8)
-MOOD={"soft":dict(BASE,sky=["#f7b9a4","#b5719f","#40347e"],ink=.8,ground="#7a62a8"),"deep":dict(BASE,sky=["#d08a9d","#74498c","#241d55"],ink=.85,ground="#4d3f86",ambs=.48)
+MOOD={"one":dict(BASE,sky=["#f7b9a4","#a9648f","#2b2262"],ink=.92,ground="#64509a",ambs=.52),"soft":dict(BASE,sky=["#f7b9a4","#b5719f","#40347e"],ink=.8,ground="#7a62a8"),"deep":dict(BASE,sky=["#d08a9d","#74498c","#241d55"],ink=.85,ground="#4d3f86",ambs=.48)
 }[mood]
 def C(h): h=h.lstrip("#"); c=[int(h[i:i+2],16)/255 for i in (0,2,4)]; return np.array([x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c])
 L={
@@ -169,8 +169,15 @@ A=np.load(f"out/air-{scene}-pastel.npz"); raw=1-np.exp(-1.2*A["col"].astype(floa
 # each band keeps its own pastel, and is laid over the sky rather than added to it, so it never whitens
 R_,G_,B_=[raw[...,i] for i in range(3)]; ws=[np.maximum(R_-G_,0)*1.5,np.maximum(G_-B_,0)*1.7,np.maximum(B_-R_,0)*1.9,np.minimum.reduce([R_,G_,B_])*.55]
 inks=[C("#ff7f7a"),C("#ffc48c"),C("#7f8cf5"),C("#dba6e6")]; tot=sum(ws)+1e-6; ink=sum(w[...,None]*c for w,c in zip(ws,inks))/tot[...,None]
-alpha=(np.clip(raw.max(-1)*1.25,0,1)*MOOD["ink"])[...,None]; air=ink*alpha
-t_=yy/PH; back=ramp(L["sky"],smooth(0,1,t_)*.6+t_*.4 if G else smooth(0,1,np.clip((t_-.18)/.86,0,1)**.8)); rg=np.random.default_rng(11); star=np.zeros((PH,PW))
+alpha=(np.clip(raw.max(-1)*1.25,0,1)*MOOD["ink"])[...,None]
+if mood=="one":  # air only gets thicker towards the ground: carry the brightest opacity above each point down to the surface, then let it thin over the planet
+    def look(F,rad_,th): i=np.clip((pcx+np.cos(th)*rad_*rad).round().astype(int),0,PW-1); j=np.clip((pcy+np.sin(th)*rad_*rad).round().astype(int),0,PH-1); return F[j,i]
+    q_=np.hypot(xx-pcx,yy-pcy)/rad; th=np.arctan2(yy-pcy,xx-pcx); reach=.16 if G else .12; base_=np.maximum(q_,1.0); a0=alpha[...,0]; am=np.zeros_like(a0)
+    for i in range(40): am=np.maximum(am,look(a0,base_+reach*i/40,th))
+    fall=np.where(q_<1,np.exp(-(1-q_)/(.05 if G else .022))*(.75 if G else .97),1); alpha=np.where(q_<1,np.maximum(am*fall,a0*(1 if G else 0)),am)[...,None]
+    edge=np.stack([look(ink[...,k_],np.full_like(q_,1.004 if G else 1.002),th) for k_ in range(3)],-1); wi=np.clip((1.002-q_)/.002,0,1)[...,None]; ink=ink*(1-wi)+(edge*.6+C("#ff8a7c")*.4)*wi
+air=ink*alpha
+t_=yy/PH; back=ramp(L["sky"],(t_**.78 if mood=="one" else smooth(0,1,t_)*.6+t_*.4) if G else smooth(0,1,np.clip((t_-(.1 if mood=="one" else .18))/(.9 if mood=="one" else .86),0,1)**(.8 if mood=="one" else .8))); rg=np.random.default_rng(11); star=np.zeros((PH,PW))
 for _ in range(130):
     x,y=rg.uniform(0,PW),rg.uniform(PH*.25,PH); m=rg.power(.22); x0,y0=int(x),int(y); sl=(slice(max(0,y0-4),y0+5),slice(max(0,x0-4),x0+5)); star[sl]+=np.exp(-((xx[sl]-x)**2+(yy[sl]-y)**2)/(2*.5**2))*(.03+.35*m)*np.clip((y/PH-.5)*2.4,0,1)
 back+=star[...,None]*C("#eaf0ff"); rr=np.hypot(xx-pcx,yy-pcy)/rad

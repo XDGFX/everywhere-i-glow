@@ -1,4 +1,5 @@
 # PROTOTYPE. Single scattering (Rayleigh, Mie, ozone) through a spherical atmosphere, sunlight dimmed and reddened on its way in.
+# Final pastel air: pastel globe -.36 .4 -.84 20 7 .5 7 ; pastel island -.12 .06 -1 5 4 .6 10
 # uv run --with numpy,scipy,pillow atmos.py ; the air is thickened so it can be seen at this size, everything else is physical.
 import numpy as np, sys
 from scipy.ndimage import map_coordinates
