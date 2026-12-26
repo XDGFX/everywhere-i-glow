@@ -4,9 +4,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Insets
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
@@ -17,6 +21,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import java.io.File
 import java.io.IOException
@@ -50,6 +55,7 @@ class MainActivity : Activity() {
 
         val frame = FrameLayout(this)
         frame.addView(web)
+        if (BuildConfig.DEBUG) frame.addView(ribbon(), ribbonPlace())
         frame.setOnApplyWindowInsetsListener { v, insets ->
             // The page draws behind the system bars and is told how big they are. Only the keyboard shrinks it.
             val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
@@ -63,6 +69,24 @@ class MainActivity : Activity() {
         }
         web.loadUrl(HOME)
     }
+
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+
+    /** Across the top corner of the debug build. Touches go through it to the page. */
+    private fun ribbon() = TextView(this).apply {
+        text = "DEBUG"
+        textSize = 12f
+        letterSpacing = 0.15f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        setBackgroundColor(getColor(R.color.night))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        rotation = 45f
+        translationX = dp(52).toFloat()
+        translationY = dp(52).toFloat()
+    }
+    private fun ribbonPlace() = FrameLayout.LayoutParams(dp(200), dp(24), Gravity.TOP or Gravity.END)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

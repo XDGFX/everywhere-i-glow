@@ -13,7 +13,7 @@ adb install -r dist/apk/app-release.apk
 ```
 
 The debug build installs beside the real one as `io.github.xdgfx.havebeen.debug`, with its own
-trips, and can be inspected from `chrome://inspect`. Raise `versionCode` for every release: Android
+trips, and can be inspected from `chrome://inspect`. It has a red icon and a DEBUG ribbon across one corner. Raise `versionCode` for every release: Android
 refuses to install an older one over a newer one.
 
 ## Signing key
