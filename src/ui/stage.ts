@@ -62,13 +62,16 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") goBack(); });
 export const backButton = (label = "Back") => icon("back", label, goBack);
 
 // One sheet, whose contents change as you go deeper.
-let step = 0, tall = 0, sliding: Animation | null = null;
+let step = 0, sliding: Animation | null = null, leaving = false;
+/** Where the sheet's top edge rests on the page, once it is up. */
+let rest: number | null = null;
 const shift = () => new DOMMatrix(getComputedStyle(panel).transform).m42;
 export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings";
 export const showing = (): Screen | "" => (panel.hidden ? "" : (panel.dataset.kind as Screen));
 export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   toast("");
   step++;
+  leaving = false;
   panel.hidden = false;
   panel.dataset.kind = kind;
   plus.classList.add("away");
@@ -79,18 +82,19 @@ export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   body.firstElementChild!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   level();
 }
-/** However the sheet comes to change height, its top edge slides from wherever it is now to where it belongs. */
+/** Whatever moves the sheet's top edge, be it new contents or the keyboard, it slides from wherever it is now to where it belongs. */
 function level() {
-  const now = panel.hidden ? 0 : panel.offsetHeight;
-  if (!now) {
-    tall = 0;
+  if (panel.hidden) {
+    rest = null;
     return;
   }
-  if (now === tall && (!sliding || sliding.id === "level")) return;
-  const from = tall && tall - shift();
+  const now = panel.offsetTop, settled = !sliding || sliding.id === (leaving ? "leave" : "level");
+  if (now === rest && settled) return;
+  const from = (rest ?? now + panel.offsetHeight) + shift() - now;
   sliding?.cancel();
-  tall = now;
-  slide([{ transform: `translateY(${now - from}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.4,0,.15,1)", id: "level" });
+  rest = now;
+  if (leaving) leave(from);
+  else slide([{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.4,0,.15,1)", id: "level" });
 }
 function slide(frames: Keyframe[], options: KeyframeAnimationOptions, done = () => {}) {
   const a = (sliding = panel.animate(frames, options));
@@ -100,17 +104,24 @@ function slide(frames: Keyframe[], options: KeyframeAnimationOptions, done = () 
     if (sliding === a) sliding = null;
   };
 }
-new ResizeObserver(level).observe(panel);
+const moved = new ResizeObserver(level);
+moved.observe(panel);
+moved.observe(app);
 /** Puts the sheet away without going anywhere. */
 export function tuck() {
-  const id = ++step;
+  step++;
   if (panel.hidden) return;
-  const y = shift();
+  const from = shift();
   sliding?.cancel();
-  slide([{ transform: `translateY(${y}px)` }, { transform: "translateY(105%)" }], { duration: 260, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards" }, () => {
+  leaving = true;
+  leave(from);
+}
+function leave(from: number) {
+  const id = step;
+  slide([{ transform: `translateY(${from}px)` }, { transform: "translateY(105%)" }], { duration: 260, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards", id: "leave" }, () => {
     if (id !== step) return;
     panel.hidden = true;
-    tall = 0;
+    rest = null;
   });
 }
 /** Puts the sheet away and brings back the two buttons over the globe. */
