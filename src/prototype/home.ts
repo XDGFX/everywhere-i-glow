@@ -151,13 +151,13 @@ async function celebrate(l: Light, first: boolean, was: number) {
 const nth = (n: number) => (n === 1 ? "first" : `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`);
 const caps = (name: string) => { const long = Math.max(...name.split(" ").map((w) => w.length)); return h("h1", { className: "caps", style: `font-size:${Math.min(38, Math.max(20, 330 / (long * 0.98)))}px` }, name); };
 
-let open = ""; let after = home;
+let open = "", guest = ""; let after = home;
 /** Where the island sits as a piece of the globe: how far from its own place, and how big. */
 const nest = (up: number) => { const g = globe.where(...island.mid, up), k = Math.max(0.12, Math.min(3, g.r / island.span)); return g.front ? [g.x - landCanvas.clientWidth / 2, g.y - landCanvas.offsetTop - landCanvas.clientHeight / 2, k] : [0, app.clientHeight * 0.3, 0.3]; };
 const seat = ([x, y, k]: number[], e: number) => `translate(${x * (1 - e)}px,${y * (1 - e)}px) scale(${k + (1 - k) * e},${(k + (1 - k) * e) * (1.2 - 0.2 * e)})`;
 /** Lift one country off the globe. It leaves from where it lies while the globe sinks away behind it. */
 async function land(code: string, from: () => void = home, light?: Light) {
-  if (!(outline(code) ?? shapes.get(code))) return; after = from; open = code; globe.stop(); globe.onRest = () => {}; const zoom = Math.max(1.7, globe.ball.zoom);
+  if (!(outline(code) ?? shapes.get(code))) return; after = from; open = guest = code; globe.stop(); globe.onRest = () => {}; const zoom = Math.max(1.7, globe.ball.zoom);
   island.show(code); landCanvas.style.opacity = "0"; landCanvas.hidden = false; const at = nest(globe.up); landCanvas.style.transform = seat(at, 0); island.busy = true;
   head_(code); if (light) pick(light, () => about(code)); else about(code);
   void globe.slide(-1.9, 800).then(() => { if (open === code && globe.up < -1.8) globe.ball.look(...island.mid, zoom); });
@@ -181,7 +181,7 @@ function label(only?: Light) {
   for (const l of (only ? [only] : S.lights).filter((x) => x.country === open).sort((a, b) => b.stay - a.stay).slice(0, 5)) { const [x, y] = island.place(l), n = h("span", {}, l.name), top = landCanvas.offsetTop; names.append(n); const W = n.offsetWidth, left = x + W + 14 > w ? x - W - 10 : x + 10, box = [left, y - 10, left + W, y + 10]; if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) { n.remove(); continue; } taken.push(box); n.style.transform = `translate(${left}px,${top + y - 10}px)`; }
   names.animate([{ opacity: 0 }, { opacity: 1 }], 300);
 }
-// Swipe sideways to the next country; a short drag just turns the island. A drag adds to whatever movement is still going on
+// Swipe sideways to the next country you've been to, and back to the one you opened even if you haven't; a short drag just turns the island. A drag adds to whatever movement is still going on
 // from the last one, so the island can be caught mid-flight. Names wait until it is let go and still.
 { let from: { x: number; y: number; id: number; t: number } | null = null, dx = 0, slip = 0, lean = 0, turn = 0, moving = false, going: Promise<unknown> | null = null;
   const put = () => { const d = from ? dx : 0; island.yaw = Math.max(-0.7, Math.min(0.7, lean + d / 260)); landCanvas.style.transform = `translateX(${slip + d * 0.45}px)`; island.redraw(); };
@@ -193,8 +193,8 @@ function label(only?: Light) {
   const end = async (e: PointerEvent) => { if (from?.id !== e.pointerId) return; const start = from, far = dx;
     if (e.type === "pointerup" && Math.abs(far) < 8 && Math.abs(e.clientY - start.y) < 8 && e.timeStamp - start.t < 400) { from = null; if (moving) return; slip = lean = 0; put(); landCanvas.style.transform = "none"; island.busy = false; const g = island.at(e.clientX, e.clientY - landCanvas.offsetTop), c = g && nearest(g[0], g[1], open), code = open; if (c) pick(lightFor(c), () => about(code)); else label(S.draft ?? undefined); return; }
     if (going) await going; if (from !== start) return; slip += far * 0.45; lean = Math.max(-0.7, Math.min(0.7, lean + far / 260)); from = null; if (!open) return;
-    const list = rows().map((r) => r.code), i = list.indexOf(open), next = list[(i + (far < 0 ? 1 : -1) + list.length) % list.length], w = landCanvas.clientWidth, y0 = lean, x0 = slip;
-    if (Math.abs(far) < 70 || panel.dataset.kind !== "land" || !next || next === open) { if (await glide(500, (t) => { const k = Math.exp(-5 * t) * Math.cos(t * 7) * (1 - t); lean = y0 * k; slip = x0 * k; })) rest(); return; }
+    const been = rows().map((r) => r.code), list = been.includes(guest) ? been : [guest, ...been], i = list.indexOf(open), next = list[(i + (far < 0 ? 1 : -1) + list.length) % list.length], w = landCanvas.clientWidth, y0 = lean, x0 = slip;
+    if (Math.abs(far) < 70 || !(panel.dataset.kind === "land" || (panel.dataset.kind === "add" && !been.includes(open))) || !next || next === open) { if (await glide(500, (t) => { const k = Math.exp(-5 * t) * Math.cos(t * 7) * (1 - t); lean = y0 * k; slip = x0 * k; })) rest(); return; }
     const d = Math.sign(far), gone = (going = glide(190, (t) => { slip = x0 + (d * w * 1.1 - x0) * t * t; })), ok = await gone; going = null; if (!ok) return; open = next; island.show(next); about(next);
     if (await glide(560, (t) => { const e = 1 - (1 - t) ** 4; slip = -d * w * 1.1 * (1 - e); lean = -d * 0.6 * (1 - e); })) rest(); };
   landCanvas.onpointerup = landCanvas.onpointercancel = (e) => void end(e); }
