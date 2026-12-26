@@ -1,0 +1,248 @@
+import { nearest } from "../areas";
+import { clamp } from "../globe/vector";
+import type { Light } from "../light";
+import { draft, lightFor, lights } from "../map";
+import { drawn } from "../outlines";
+import { towns } from "../places";
+import { countries, country, stayName } from "../tally";
+import { add, pick } from "./choose";
+import { hurry } from "./celebrate";
+import { h } from "./dom";
+import { home } from "./home";
+import { caps, dot, row } from "./pieces";
+import { app, globe, island, isle, names, onBack, onPlus, plus, sheet, showing, title } from "./stage";
+
+/** The country on show, or nothing. */
+export let open = "";
+/** The one the person opened, which stays among the ones to swipe through even if they haven't been. */
+let guest = "";
+/** Where leaving goes. */
+let from = () => home();
+
+/** How far out of sight the globe goes, and how close it comes to a country. */
+const AWAY = -1.9, CLOSE = 1.7;
+type Seat = { x: number; y: number; k: number };
+const SIDE: Seat = { x: 0, y: 0, k: 1 };
+/** Where the island sits as a piece of the globe: how far from its own place, and how big. */
+function nest(up: number): Seat {
+  const g = globe.where(...island.middle, up);
+  if (!g.front) return { x: 0, y: app.clientHeight * 0.3, k: 0.3 };
+  return { x: g.x - isle.clientWidth / 2, y: g.y - isle.offsetTop - isle.clientHeight / 2, k: clamp(g.r / island.span, 0.12, 3) };
+}
+/** Part of the way from the globe, at 0, to its own place, at 1. */
+function seat({ x, y, k }: Seat, e: number) {
+  const size = k + (SIDE.k - k) * e;
+  isle.style.transform = e === 1 ? "none" : `translate(${x * (1 - e)}px,${y * (1 - e)}px) scale(${size},${size * (1.2 - 0.2 * e)})`;
+}
+/** Runs something every frame while the same country is open and nothing is being lit. */
+function tween(ms: number, f: (t: number) => void) {
+  const code = open, start = performance.now(), length = globe.ball.calm ? 1 : ms;
+  return new Promise<void>((done) => {
+    const go = (now: number) => {
+      if (code !== open || hurry) return done();
+      const t = clamp((now - start) / length);
+      f(t);
+      if (t < 1) requestAnimationFrame(go);
+      else done();
+    };
+    requestAnimationFrame(go);
+  });
+}
+
+/** Lifts one country off the globe. It leaves from where it lies while the globe sinks away behind it. */
+export async function visit(code: string, back: () => void = home, light?: Light) {
+  if (!drawn.includes(code)) return;
+  from = back;
+  open = guest = code;
+  globe.stop();
+  globe.onRest = () => {};
+  const zoom = Math.max(CLOSE, globe.ball.zoom);
+  island.show(code);
+  isle.style.opacity = "0";
+  isle.hidden = false;
+  const start = nest(globe.up);
+  seat(start, 0);
+  island.busy = true;
+  about(code);
+  if (light) pick(light, () => about(code));
+  void globe.slide(AWAY, 800).then(() => { if (open === code && globe.up < -1.8) globe.ball.look(...island.middle, zoom); });
+  await tween(680, (t) => {
+    seat(start, 1 - (1 - t) ** 3.2);
+    isle.style.opacity = String(Math.min(1, t * 9));
+    island.bob = 0.05 * Math.sin(t * Math.PI) * t;
+    island.busy = t < 1;
+    island.redraw();
+  });
+  if (open === code) label();
+}
+/** Straight to its own place, for lighting somewhere before the island has arrived. */
+export function arrive() {
+  seat(SIDE, 1);
+  isle.style.opacity = "1";
+}
+/** Puts it back where it came from, meeting the globe on its way up. */
+function leave() {
+  if (!open) return;
+  open = "";
+  names.replaceChildren();
+  title.hidden = true;
+  if (globe.up < -1.5) globe.ball.look(...island.middle, Math.max(CLOSE, globe.ball.zoom));
+  from();
+  island.busy = true;
+  const start = performance.now();
+  const go = (now: number) => {
+    if (open) return;
+    const t = globe.ball.calm ? 1 : clamp((now - start) / 620);
+    if (t === 1) {
+      isle.hidden = true;
+      return;
+    }
+    seat(nest(Math.max(globe.up, globe.goal - 0.3)), 1 - t * t * (3 - 2 * t));
+    isle.style.opacity = String(Math.min(1, (1 - t) * 5));
+    requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}
+
+/** The name above, the stays below. A country with nothing in it goes straight to choosing a town. */
+export function about(code: string) {
+  const c = country(code, lights), again = () => {
+    about(code);
+    label();
+  };
+  title.hidden = false;
+  title.replaceChildren(caps(c.name), h("p", {}, c.note));
+  if (!c.lights.length) return add(leave);
+  sheet("land", ...c.lights.map((l) => row(dot(l), l.name, [stayName(l), l.when].filter(Boolean).join(", "), () => pick(l, again))));
+  onBack(leave);
+  // The same plus stays put, and now adds to this country.
+  onPlus(() => add(again));
+  plus.classList.remove("away");
+  plus.classList.add("in");
+}
+
+/** Names the longest stays on the island, or only the one being chosen, where there is room. */
+export function label() {
+  names.replaceChildren();
+  if (hurry) return;
+  const taken: { left: number; top: number; right: number; bottom: number }[] = [];
+  const all = draft ? [draft] : lights.filter((l) => l.country === open && island.has(l)).sort((a, b) => b.stay - a.stay).slice(0, 5);
+  for (const l of all) {
+    const [x, y] = island.place(l), name = h("span", {}, l.name);
+    names.append(name);
+    const w = name.offsetWidth, left = x + w + 14 > isle.clientWidth ? x - w - 10 : x + 10, box = { left, right: left + w, top: y - 10, bottom: y + 10 };
+    if (taken.some((t) => box.left < t.right && box.right > t.left && box.top < t.bottom && box.bottom > t.top)) {
+      name.remove();
+      continue;
+    }
+    taken.push(box);
+    name.style.transform = `translate(${left}px,${isle.offsetTop + box.top}px)`;
+  }
+  names.animate([{ opacity: 0 }, { opacity: 1 }], 300);
+}
+
+/**
+ * Swipe sideways to the next country been to, and back to the one that was opened. A short drag just turns the island,
+ * and a tap on it picks the nearest town. A drag adds to whatever movement is still going on from the last one, so the
+ * island can be caught mid-flight. Names wait until it is let go and still.
+ */
+export function swiping() {
+  const LEAN = 0.7, FAR = 70;
+  let finger: { id: number; x: number; y: number; t: number } | null = null, dx = 0;
+  /** Where the island is without the finger's own pull, across the screen and turned. */
+  let slip = 0, lean = 0;
+  let turn = 0, moving = false, leaving: Promise<boolean> | null = null;
+  const put = () => {
+    const d = finger ? dx : 0;
+    island.yaw = clamp(lean + d / 260, -LEAN, LEAN);
+    isle.style.transform = `translateX(${slip + d * 0.45}px)`;
+    island.redraw();
+  };
+  /** Moves by itself for a while. True if nothing newer took over and the same country is still open. */
+  const glide = async (ms: number, f: (t: number) => void) => {
+    const id = ++turn, code = open;
+    moving = true;
+    await tween(ms, (t) => {
+      if (id !== turn) return;
+      f(t);
+      put();
+    });
+    if (id === turn) moving = false;
+    return id === turn && open === code;
+  };
+  const rest = () => {
+    if (finger) return;
+    island.busy = false;
+    island.redraw();
+    label();
+  };
+  const tap = (e: PointerEvent) => {
+    slip = lean = 0;
+    put();
+    const spot = island.at(e.clientX, e.clientY - isle.offsetTop), code = open, town = spot && nearest({ country: code, lon: spot[0], lat: spot[1] }, towns);
+    rest();
+    if (town) pick(lightFor(town), () => about(code));
+  };
+  /** Which country a swipe leads to, if any. */
+  const next = (far: number) => {
+    const been = countries(lights).map((c) => c.code), all = been.includes(guest) ? been : [guest, ...been];
+    const free = showing() === "land" || (showing() === "add" && !been.includes(open)), to = all.at((all.indexOf(open) + (far < 0 ? 1 : -1)) % all.length)!;
+    return Math.abs(far) >= FAR && free && to !== open ? to : "";
+  };
+
+  isle.onpointerdown = (e) => {
+    if (hurry) return hurry();
+    if (finger) return;
+    isle.setPointerCapture(e.pointerId);
+    if (!moving) slip = lean = 0;
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    dx = 0;
+    names.replaceChildren();
+    island.busy = true;
+  };
+  isle.onpointermove = (e) => {
+    if (finger?.id !== e.pointerId) return;
+    dx = e.clientX - finger.x;
+    if (!leaving) put();
+  };
+  const end = async (e: PointerEvent) => {
+    if (finger?.id !== e.pointerId) return;
+    const start = finger, far = dx, still = Math.abs(far) < 8 && Math.abs(e.clientY - start.y) < 8;
+    if (e.type === "pointerup" && still && e.timeStamp - start.t < 400) {
+      finger = null;
+      if (!moving) tap(e);
+      return;
+    }
+    if (leaving) await leaving;
+    if (finger !== start) return;
+    slip += far * 0.45;
+    lean = clamp(lean + far / 260, -LEAN, LEAN);
+    finger = null;
+    if (!open) return;
+    const to = next(far), x0 = slip, lean0 = lean;
+    if (!to) {
+      const settled = await glide(500, (t) => {
+        const k = Math.exp(-5 * t) * Math.cos(t * 7) * (1 - t);
+        lean = lean0 * k;
+        slip = x0 * k;
+      });
+      if (settled) rest();
+      return;
+    }
+    const edge = Math.sign(far) * isle.clientWidth * 1.1;
+    leaving = glide(190, (t) => { slip = x0 + (edge - x0) * t * t; });
+    const gone = await leaving;
+    leaving = null;
+    if (!gone) return;
+    open = to;
+    island.show(to);
+    about(to);
+    const landed = await glide(560, (t) => {
+      const left = (1 - t) ** 4;
+      slip = -edge * left;
+      lean = -Math.sign(far) * 0.6 * left;
+    });
+    if (landed) rest();
+  };
+  isle.onpointerup = isle.onpointercancel = (e) => void end(e);
+}

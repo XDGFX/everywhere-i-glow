@@ -1,0 +1,134 @@
+import { clamp } from "../globe/vector";
+import { STAYS, type Light } from "../light";
+import { draft, isSaved, lightFor, lights, put, remove, replace, saved, setDraft } from "../map";
+import { findTowns, towns, type Town } from "../places";
+import { country, counts } from "../tally";
+import { celebrate } from "./celebrate";
+import { about, label, open } from "./country";
+import { h, toast } from "./dom";
+import { enterPicks, nothing, searchField, townRow } from "./pieces";
+import { backButton, island, isle, onBack, sheet } from "./stage";
+
+/** Choosing a town in the country on show, by name or by tapping the island. */
+export function add(from: () => void) {
+  const code = open, list = h("div", { className: "hits" }), again = () => {
+    add(from);
+    label();
+  };
+  const show = (all: Town[]) => list.replaceChildren(...all.map((t) => townRow(t, t.region, () => {
+    field.blur();
+    pick(lightFor(t), again);
+  })), ...(all.length ? [] : [nothing()]));
+  const known = towns.filter((t) => t.country === code).slice(0, 60).filter((t) => !saved(t)).slice(0, 20);
+  const field = searchField("Search, or tap the map", "Search for a town", (text) => show(text ? findTowns(text, 7, code) : known));
+  enterPicks(field, list);
+  sheet("add", h("div", { className: "find" }, backButton(), field), list);
+  show(known);
+  onBack(from);
+}
+
+/** Choosing a stay. The island shows the choice as the slider moves. */
+export function pick(light: Light, from: () => void) {
+  const before = isSaved(light), l = { ...light, stay: light.stay < 0 ? 2 : light.stay }, code = l.country, last = STAYS.length - 1;
+  /** Whether this would be the first remembered stay here. */
+  const first = !lights.some((x) => x.country === code && counts(x));
+
+  // The knob only ever rests on a stay. The island is drawn lightly while it moves and once in full when it stops.
+  let at = l.stay, goal = at, run = 0;
+  const reach = (v: number) => {
+    const i = Math.min(last - 1, Math.floor(v));
+    return STAYS[i].reach + (STAYS[i + 1].reach - STAYS[i].reach) * (v - i);
+  };
+  const name = h("b"), along = (v: number) => `calc(30px + (100% - 60px)*${v / last})`;
+  const input = h("input", { type: "range", min: "0", max: String(last), step: "0.01", value: String(at), "aria-label": "How long?" });
+  const dial = h("div", {}, input, ...STAYS.map((_, i) => h("i", { style: `left:${along(i)}` })));
+  setDraft(l);
+  if (!island.has(l)) island.show(code, l);
+  const paint = () => {
+    l.stay = Math.round(at);
+    setDraft(l);
+    name.textContent = STAYS[l.stay].name;
+    input.value = String(at);
+    input.setAttribute("aria-valuetext", STAYS[l.stay].name);
+    dial.className = `dial${l.faint ? " cool" : ""}`;
+    dial.style.setProperty("--at", along(at));
+    dial.style.setProperty("--r", `${7 + 4.2 * at}px`);
+    island.pulse = { id: l.id, reach: reach(at) / STAYS[l.stay].reach, bead: 1.2 + at * 0.12, flood: 0, fresh: first };
+    island.redraw();
+  };
+  const move = (to: number) => {
+    goal = to;
+    const id = ++run, was = at, start = performance.now();
+    const go = (now: number) => {
+      if (id !== run || draft !== l) return;
+      const t = clamp((now - start) / 200);
+      at = was + (to - was) * (1 - (1 - t) ** 3);
+      island.busy = true;
+      paint();
+      if (t < 1) return void requestAnimationFrame(go);
+      setTimeout(() => {
+        if (id !== run || draft !== l) return;
+        island.busy = false;
+        island.redraw();
+      }, 160);
+    };
+    requestAnimationFrame(go);
+  };
+  input.oninput = () => {
+    const to = Math.round(+input.value);
+    input.value = String(at);
+    if (to !== goal) move(to);
+  };
+  input.onkeydown = (e) => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    move(clamp(goal + by, 0, last));
+  };
+
+  const faint = h("input", { type: "checkbox", checked: !!l.faint, onchange: () => {
+    if (faint.checked) l.faint = true;
+    else delete l.faint;
+    paint();
+  } });
+  const when = h("input", { className: "field small", value: l.when ?? "", placeholder: "When", autocomplete: "off", "aria-label": "When" });
+  const done = () => {
+    setDraft(null);
+    island.still();
+  };
+  const back = () => {
+    done();
+    about(code);
+    label();
+  };
+  const save = () => {
+    // The knob may still be on its way.
+    l.stay = goal;
+    const text = when.value.trim(), was = country(code, lights).share;
+    if (text) l.when = text;
+    else delete l.when;
+    if (before) {
+      replace(l);
+      return back();
+    }
+    const { now, say } = put(l);
+    if (now) return void celebrate(now, first && counts(now), was, say);
+    back();
+    toast(say);
+  };
+  const forget = () => {
+    remove(l);
+    back();
+    toast(`${l.name} is dark again.`);
+  };
+  sheet("pick", h("header", {}, backButton(), h("h1", {}, l.name)), h("p", { className: "say" }, h("span", {}, "How long?"), name), dial,
+    h("label", { className: "switch" }, h("span", {}, "I don't really remember it"), faint), when,
+    h("div", { className: "acts" }, before && h("button", { className: "quiet", onclick: forget }, "Remove"), h("button", { className: "go", onclick: save }, before ? "Save" : "Light it up")));
+  paint();
+  if (!isle.hidden) label();
+  onBack(() => {
+    done();
+    from();
+    label();
+  });
+}

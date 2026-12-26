@@ -8,6 +8,9 @@
     "android": "android/build.sh"
   },
   "devDependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource/josefin-sans": "^6.0.0",
+    "d3-contour": "^4.0.3",
     "d3-geo": "^3.1.2",
     "d3-selection": "^3.0.1",
     "d3-zoom": "^3.0.1",
