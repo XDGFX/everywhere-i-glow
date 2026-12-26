@@ -1,7 +1,8 @@
 // PROTOTYPE, throwaway: the app's screens around the globe (#8). Trips are made up and live in memory only.
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoDistance, geoPath } from "d3-geo";
 import { GRAINS, LiveGlobe, outline } from "./globe";
-import { here } from "./night";
+import { MID, here } from "./night";
+import { paper } from "./paper";
 import { CLOSE, Island } from "./island";
 import { party } from "./party";
 import { sticker } from "./stickers";
@@ -18,7 +19,7 @@ export const globe = new LiveGlobe(globeCanvas), island = new Island(landCanvas)
 onChange(() => globe.relight());
 const more = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 8 12"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", "M1.500 1 6.500 6 1.500 11"); s.append(p); return s as unknown as Node; };
 const count_ = () => { const n = beenCount(rows()); tally.replaceChildren(h("b", {}, String(n)), h("span", {}, `of ${counted.size} countries`, more())); }; count_(); onChange(count_);
-globe.onEdge = (y) => plus.classList.toggle("over", y > app.clientHeight - 78);
+paper(); globe.onEdge = (y) => plus.classList.toggle("over", y > app.clientHeight - 78);
 
 // One sheet, whose contents change as you go deeper. Back undoes one step.
 let step = 0, adding: () => void = door;
@@ -34,6 +35,8 @@ function level() {
   const a = (sliding = panel.animate([{ transform: `translateY(${now - shown_}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.4,0,.15,1)", id: "level" })); a.onfinish = () => { if (sliding === a) sliding = null; };
 }
 new ResizeObserver(level).observe(panel);
+/** How far to slide the globe up so it sits in the middle of what the sheet leaves showing. */
+const above = () => MID - (globeCanvas.clientHeight - panel.offsetHeight + 8) / 2 / globeCanvas.clientHeight;
 function shut() { adding = door; plus.classList.remove("away", "in"); tally.classList.remove("away"); tuck(); }
 /** Put the sheet away without coming home. */
 function tuck() { step++; if (panel.hidden) return; const id = step, y = new DOMMatrix(getComputedStyle(panel).transform).m42; sliding?.cancel(); const a = (sliding = panel.animate([{ transform: `translateY(${y}px)` }, { transform: "translateY(105%)" }], { duration: 260, easing: "cubic-bezier(.6,0,.8,.4)", fill: "forwards" })); a.onfinish = () => { if (id === step) { panel.hidden = true; tall = 0; } a.cancel(); if (sliding === a) sliding = null; }; }
@@ -205,7 +208,7 @@ function stats() {
   sheet("stats", h("div", { className: "find" }, back("Close")), h("div", { className: "facts" }, fact(String(beenCount(rs)), `of ${counted.size} countries`), fact(String(cs.filter((c) => c.been).length), "of 7 continents"), fact(percent(total(rs)), "of land lit")),
     h("div", { className: "lots" }, ...cs.map((c) => h("div", { className: c.been ? "" : "none_" }, h("span", {}, c.name), h("span", { className: "bar", style: `--n:${c.all ? c.been / c.all : c.been}` }), h("span", { className: "num soft" }, c.all ? `${c.been} of ${c.all}` : c.been ? "Been" : "")))), stickers,
     seen.length > 1 && h("div", { className: "ends" }, h("p", {}, h("span", { className: "soft" }, "Furthest north"), seen[0].name), h("p", {}, h("span", { className: "soft" }, "Furthest south"), seen.at(-1)!.name)));
-  globe.roam(); globe.slide(0.45); globe.onRest = () => {}; up(home);
+  globe.roam(); globe.slide(above()); globe.onRest = () => {}; up(home);
 }
 
 // Settings and backup
@@ -214,14 +217,14 @@ function settings() {
   const read = (f: (lights: Light[], spread: number) => void) => { if (phone) return later(); const i = h("input", { type: "file", accept: ".json,application/json" }); i.onchange = async () => { try { const raw = JSON.parse(await i.files![0].text()); if (raw?.version !== 1 || !Array.isArray(raw.lights) || !raw.lights.every((l: any) => typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay])) throw 0; f(raw.lights, raw.spread >= 0.5 && raw.spread <= 4 ? raw.spread : 1.5); } catch { toast("That file isn't a Have Been map. Nothing changed."); } }; i.click(); };
   const show = (text: string) => { home(); globe.sweep(); toast(text); };
   sheet("settings", head("Settings"),
-    h("section", {}, h("h2", {}, "Grain"), h("div", { className: "acts" }, ...(Object.keys(GRAINS) as (keyof typeof GRAINS)[]).map((p) => h("button", { className: S.grain === p ? "line on" : "line", onclick: () => { S.grain = p; home(); globe.redraw(); } }, p)))),
+    h("section", {}, h("h2", {}, "Grain"), h("div", { className: "acts" }, ...(Object.keys(GRAINS) as (keyof typeof GRAINS)[]).map((p) => h("button", { className: S.grain === p ? "line on" : "line", onclick: () => { S.grain = p; paper(); home(); globe.redraw(); } }, p)))),
     h("section", {}, h("h2", {}, "Backup"),
       h("div", { className: "acts" }, h("button", { className: "line", onclick: () => { if (phone) return later(); const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify({ version: 1, spread: S.spread, lights: S.lights }, null, 2)], { type: "application/json" })), download: "have-been-backup.json" }); a.click(); toast(`Saved ${plural(S.lights.length, "place", "places")}.`); } }, "Save a copy"),
         h("button", { className: "line", onclick: () => read((lights, spread) => { const n = S.lights.length; if (n && !confirm(`Replace the ${plural(n, "place", "places")} on your map with the ${lights.length} in this copy?`)) return; S.lights = lights; S.spread = spread; show(`Restored ${plural(lights.length, "place", "places")}.`); }) }, "Restore"))),
     h("section", {}, h("h2", {}, "Add trips from a file"),
       h("div", { className: "acts" }, h("button", { className: "line", onclick: () => read((lights) => { const old = new Map(S.lights.map((l) => [l.id, l])), n = lights.filter((l) => !save({ ...l, id: old.has(l.id) ? `${l.id}+` : l.id }).includes("Nothing changed")).length; show(`${plural(n, "place", "places")} added.`); }) }, "Choose a file"), h("button", { className: "line", onclick: () => show("This is what an import looks like.") }, "Show me"))),
     h("section", { className: "credits soft" }, h("p", {}, "Have Been never sends anything anywhere."), h("p", {}, "Towns: GeoNames, CC BY 4.0. Countries: mledoze/countries, ODbL. Borders: Natural Earth. Type: Figtree and Josefin Sans, OFL.")));
-  globe.roam(); globe.slide(0.3); globe.onRest = () => {}; up(door);
+  globe.roam(); globe.slide(above()); globe.onRest = () => {}; up(door);
 }
 
 globe.onPress = (lon, lat) => { const c = panel.hidden ? globe.country(lon, lat) : undefined; return c && countryName.has(c) ? c : undefined; };
@@ -230,8 +233,8 @@ globe.onTap = (lon, lat) => { if (!panel.hidden) { if (panel.dataset.kind === "d
 
 /** It starts as night over where they probably are: the stars fade in round the Earth's outline, then the sun comes round from
  *  behind. Until someone touches it, the globe drifts closer. */
-export function rouse() {
-  globe.ball.look(here.lon, here.lat, 1); globe.dark(); let touched = false; const wake = document.querySelector("#wake");
+export async function rouse() {
+  globe.ball.look(here.lon, here.lat, 1); globe.dark(); const bar = document.querySelector<HTMLElement>("#wake i"); await globe.load((n) => bar?.style.setProperty("--n", String(0.15 + 0.85 * n))); document.querySelector("#wake")?.classList.add("made"); await new Promise((r) => setTimeout(r, 420)); let touched = false; const wake = document.querySelector("#wake");
   const begin = () => { globe.sunrise(6500, () => touched); if (!touched) globe.drift({ lon: here.lon, lat: here.lat, zoom: 3.2 }, 48000); setTimeout(() => { app.classList.replace("asleep", "dawn"); setTimeout(() => app.classList.remove("dawn"), 1700); }, touched ? 0 : 3400); };
   requestAnimationFrame(() => requestAnimationFrame(() => { wake?.classList.add("up"); setTimeout(() => wake?.remove(), 1900); setTimeout(begin, 1300); }));
   const stop = () => { touched = true; app.classList.remove("asleep", "dawn"); globe.stop(); }; for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, stop, { once: true, capture: true });

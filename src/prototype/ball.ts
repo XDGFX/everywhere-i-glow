@@ -36,6 +36,8 @@ export class Ball {
   hold(x: number, y: number) { this.held = { spot: this.toEarth(this.under(x, y)), x, y }; }
   drag(x: number, y: number) { if (this.held) { this.held.x = x; this.held.y = y; } }
   pinch(f: number) { const w = this.want * f; this.want = clamp(w, 0.85, MAX * 1.15); }
+  /** Stop turning and let go, so zooming goes straight in to the middle. */
+  still() { this.held = null; this.spin = [0, 0, 0]; }
   release() { this.held = null; this.want = clamp(this.want, 1, MAX); }
   private turn(a: V3) {
     const t = Math.hypot(...a); if (t < 1e-9) return; const k = a.map((v) => v / t) as V3, c = Math.cos(t), s = Math.sin(t);
@@ -76,7 +78,7 @@ export class Ball {
 /** Fingers and mouse to a ball. `place` gives a pointer's position in whole-globe radii from the middle, up positive. */
 export function handle(el: HTMLElement, ball: Ball, place: (x: number, y: number) => [number, number], wake: () => void, tap: (at: [number, number]) => void = () => {}, press: (at: [number, number] | null) => boolean = () => false) {
   // A second tap close behind the first zooms: by itself a step in, or held and slid down to go in and up to come out.
-  let last = { x: 0, y: 0, t: -1e9 }, soon: any, still: any, sliding: { y: number; from: number } | null = null;
+  let last = { x: 0, y: 0, t: -1e9 }, soon: any, still: any, sliding: { y: number; from: number; off: boolean } | null = null;
   const on = new Map<number, [number, number]>(); let gap = 0, first: { x: number; y: number; t: number } | null = null;
   const mid = () => { const p = [...on.values()].slice(0, 2); return place(p.reduce((a, b) => a + b[0], 0) / p.length, p.reduce((a, b) => a + b[1], 0) / p.length); };
   const width = () => { const [a, b] = [...on.values()]; return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; };
@@ -84,13 +86,13 @@ export function handle(el: HTMLElement, ball: Ball, place: (x: number, y: number
   el.style.touchAction = "none";
   el.addEventListener("pointerdown", (e) => {
     clearTimeout(soon); clearTimeout(still); press(null); el.setPointerCapture(e.pointerId); on.set(e.pointerId, [e.clientX, e.clientY]);
-    sliding = on.size === 1 && e.timeStamp - last.t < 300 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 48 ? { y: e.clientY, from: e.clientY } : null; last.t = -1e9;
-    first = on.size === 1 && !sliding ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; again(); });
+    sliding = on.size === 1 && e.timeStamp - last.t < 300 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 48 ? { y: e.clientY, from: e.clientY, off: false } : null; last.t = -1e9;
+    first = on.size === 1 && !sliding ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; again(); if (sliding) ball.still(); });
   el.addEventListener("pointermove", (e) => { if (!on.has(e.pointerId)) return; on.set(e.pointerId, [e.clientX, e.clientY]);
-    if (sliding) { ball.pinch(Math.exp((e.clientY - sliding.y) * 0.009)); sliding.y = e.clientY; wake(); return; }
+    if (sliding) { if (!sliding.off) { if (Math.abs(e.clientY - sliding.from) < 10) return; sliding.off = true; sliding.y = e.clientY; } ball.pinch(Math.exp((e.clientY - sliding.y) * 0.0045)); sliding.y = e.clientY; wake(); return; }
     const w = width(); if (gap > 0 && w > 0) ball.pinch(w / gap); gap = w; ball.drag(...mid()); wake(); });
   for (const t of ["pointerup", "pointercancel"] as const) el.addEventListener(t, (e) => { if (!on.delete(e.pointerId)) return;
-    if (sliding && t === "pointerup" && Math.abs(e.clientY - sliding.from) < 9) { ball.pinch(1.9); still = setTimeout(again, 380); sliding = first = null; wake(); return; } // the spot stays held until the zoom has arrived
+    if (sliding && t === "pointerup" && !sliding.off) { ball.hold(...place(e.clientX, e.clientY)); ball.pinch(1.9); still = setTimeout(again, 380); sliding = first = null; wake(); return; } // the spot stays held until the zoom has arrived
     sliding = null; again(); if (t === "pointerup" && first && e.timeStamp - first.t < 350 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 9) { last = { x: e.clientX, y: e.clientY, t: e.timeStamp }; const at = place(e.clientX, e.clientY); if (press(at)) { wake(); soon = setTimeout(() => { last.t = -1e9; tap(at); press(null); }, 230); } else tap(at); } first = null; });
   el.addEventListener("wheel", (e) => { e.preventDefault(); ball.pinch(Math.exp(-e.deltaY * 0.002)); wake(); }, { passive: false });
 }

@@ -68,7 +68,7 @@ const tileV = `#version 300 es
 in vec2 a; layout(location=3) in vec2 tile; uniform vec2 grid; out vec2 uv; void main(){ uv=(tile+a*.5+.5)/grid; gl_Position=vec4(uv*2.-1.,0,1); }`;
 // The map with the raised countries in it, and the same for the tallest thing nearby.
 const stage = H + LOOK + `void main(){ float h=texelFetch(src,ivec2(gl_FragCoord.xy),0).r; if(h>.72){ vec3 q=textureLod(ids,uv,0.).rgb; h+=mix(up(q.g),up(q.r),smoothstep(.22,.78,q.b))*smoothstep(.72,1.32,h); } o=vec4(h,0,0,1); }`;
-const stageTall = H + LOOK + `void main(){ float m=0.; vec2 s=vec2(min(by.x/max(cos((uv.y-.5)*PI),.04),.2),by.y); for(int y=-3;y<=3;y++) for(int x=-3;x<=3;x++) { vec2 q=textureLod(ids,uv+s*vec2(x,y)/3.,0.).rg; m=max(m,max(up(q.r),up(q.g))); } o=vec4(texelFetch(src,ivec2(gl_FragCoord.xy),0).r+m,0,0,1); }`;
+const stageTall = H + LOOK + `void main(){ float m=0.; vec2 s=vec2(min(by.x/max(cos((uv.y-.5)*PI),.04),.2),by.y); for(int y=-3;y<=3;y++) for(int x=-3;x<=3;x++) { vec2 q=textureLod(ids,uv+s*vec2(x,y)/3.,0.).rg; m=max(m,max(up(q.r),up(q.g))); } ivec2 f=ivec2(gl_FragCoord.xy)*2; o=vec4(max(max(texelFetch(src,f,0).r,texelFetch(src,f+ivec2(1,0),0).r),max(texelFetch(src,f+ivec2(0,1),0).r,texelFetch(src,f+1,0).r))+m,0,0,1); }`;
 const lampV = `#version 300 es
 in vec2 a; uniform vec3 at; uniform vec2 box; out vec2 uv; void main(){ vec2 c=at.xy+a*box; uv=c+vec2(at.z,0); gl_Position=vec4(uv*2.-1.,0,1); }`;
 // Scattering as in looks/atmos.py, on a ring: x is the angle, y the distance from the middle.
@@ -239,18 +239,33 @@ export class LiveGlobe {
     this.gl = gl; this.fb = gl.createFramebuffer()!;
     this.quad = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     {       this.stars = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.stars); gl.bufferData(gl.ARRAY_BUFFER, STARS, gl.STATIC_DRAW); }
-    const t = performance.now(); this.prepare(); this.relight(); gl.finish(); this.startMs = performance.now() - t;
-    this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     handle(canvas, this.ball, (x, y) => { const r = this.size(); return [(x - canvas.clientWidth / 2) / r, (this.middle() - y) / r]; }, () => this.wake(), (at) => { const v = this.ball.at(...at); if (v) this.onTap(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); }, (at) => { const v = at && this.ball.at(...at), code = v && this.onPress(Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD); this.pressed = code || ""; return !!code; });
     new ResizeObserver(() => this.redraw()).observe(canvas);
+  }
+  private made = false;
+  /** Make everything the globe is drawn from, a step at a time so the page can show how far along it is. */
+  async load(on: (share: number) => void) {
+    const t = performance.now(), gl = this.gl, steps = this.prepare(), next = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r)));
+    // Reading a pixel back is the only sure way to wait for the drawing, and so to know how far along it is.
+    const settle = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.UNSIGNED_BYTE ? gl.UNSIGNED_BYTE : gl.FLOAT, new (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.UNSIGNED_BYTE ? Uint8Array : Float32Array)(4)); };
+    // The big programs are made ready alongside, not after.
+    this.compile("main", MAIN); this.compile("scout", SCOUT); this.compile("final", final);
+    for (let s = steps.next(); !s.done; s = steps.next()) { settle(); on(s.value); await next(); }
+    this.made = true; this.relight(); settle(); on(0.88); await next(); this.moving = true; this.paint(); this.moving = false; settle(); on(1); this.startMs = performance.now() - t; this.redraw();
+  }
+  private pending = new Map<string, WebGLProgram>();
+  /** Start making a program. Asking how it went is what waits for it, so that is left until it is used. */
+  private compile(name: string, fs: string, vs = V) {
+    const gl = this.gl, p = gl.createProgram()!;
+      for (const [k, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) { const s = gl.createShader(k)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
+    gl.bindAttribLocation(p, 0, "a"); gl.linkProgram(p); this.pending.set(name, p); return p;
   }
   private use(name: string, fs: string, vs = V) {
     const gl = this.gl; let e = this.progs.get(name);
     if (!e) {
-      const p = gl.createProgram()!;
-      for (const [k, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) { const s = gl.createShader(k)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`${name}: ${gl.getShaderInfoLog(s)}`); }
-      gl.bindAttribLocation(p, 0, "a"); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`);
+      const p = this.pending.get(name) ?? this.compile(name, fs, vs);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${gl.getAttachedShaders(p)!.map((s) => gl.getShaderInfoLog(s)).join(" ")}`);
       this.progs.set(name, (e = { p, u: new Map() }));
     }
     gl.useProgram(e.p); let unitNo = 0; const { p, u } = e;
@@ -286,24 +301,24 @@ export class LiveGlobe {
   }
   private sheet?: HTMLCanvasElement; private soften!: (src: Tex, tmp: Tex, out: Tex, km: number, cut: number) => void;
   /** Everything that never changes: stepped land, its soft shading, and the air. */
-  private prepare() {
+  private *prepare(): Generator<number, void> {
     const gl = this.gl, W = 4096, Hh = 2048, big = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 2 : 1, huge = this.tex(W * big, Hh * big, gl.R8), ink_ = this.tex(W * big, Hh * big, gl.R8), a = this.tex(W, Hh, gl.R16F);
     const tiny = new Set(DOTS.map((d) => d[0]));
-    this.chart(huge, all((feature(COAST, COAST.objects.land) as any).geometry, ...DOTS.map(disc)));
-    this.chart(ink_, all(mesh(COAST, COAST.objects.countries, (a: any, b: any) => a !== b && !tiny.has(a.id) && !tiny.has(b.id))), 0.85 * big);
-    const studs = this.tex(W, Hh, gl.R8), stud = this.tex(W, Hh, gl.R16F); this.chart(studs, all(...DOTS.filter((d) => d[3]).map(disc)));
+    this.chart(huge, all((feature(COAST, COAST.objects.land) as any).geometry, ...DOTS.map(disc))); yield 0.06;
+    this.chart(ink_, all(mesh(COAST, COAST.objects.countries, (a: any, b: any) => a !== b && !tiny.has(a.id) && !tiny.has(b.id))), 0.85 * big); yield 0.08;
+    const studs = this.tex(W, Hh, gl.R8), stud = this.tex(W, Hh, gl.R16F); this.chart(studs, all(...DOTS.filter((d) => d[3]).map(disc))); yield 0.09;
     const soften = this.soften = (src: Tex, tmp: Tex, out: Tex, km: number, cut: number) => { let u = this.use("blur", blur); this.into(tmp); u.tex("src", src); u.f("dir", 1, 0); u.f("km", km); u.f("cut", 0); this.full(); u = this.use("blur", blur); this.into(out); u.tex("src", tmp); u.f("dir", 0, 1); u.f("cut", cut); this.full(); };
     const BW = W * big, BH = Hh * big, wide = this.tex(BW, BH, gl.R16F), shore = this.tex(BW, BH, gl.R16F);
-    const line = this.tex(BW, BH, gl.R16F); soften(huge, wide, shore, 9, 0);
-    const cuts = [...LAYERS, __STEPS__].map((q) => { const raw_ = this.tex(BW, BH, gl.R8), out = this.tex(BW, BH, gl.R16F); this.chart(raw_, q); soften(raw_, wide, out, 9, 0); gl.deleteTexture(raw_.t); return out; });
-    soften(ink_, wide, line, 4, 0); soften(studs, a, stud, 6, 0);
-    this.high = this.tex(BW, BH, gl.R16F, true, 8); { const u = this.use("build", build); this.into(this.high); u.tex("shore", shore); ["in1", "in2", "in3", "shelf"].forEach((n, i) => u.tex(n, cuts[i])); u.tex("line", line); u.tex("stud", stud); this.full(); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.high.t); gl.generateMipmap(gl.TEXTURE_2D);
-    { const half = this.tex(2048, BH, gl.R16F); this.tall = this.tex(2048, 1024, gl.R16F); let u = this.use("tallest", tallest); this.into(half); u.tex("src", this.high); u.f("dir", 1, 0); this.full(); u = this.use("tallest", tallest); this.into(this.tall); u.tex("src", half); u.f("dir", 0, 1); this.full(); gl.deleteTexture(half.t); }
-    this.ao = this.tex(4096, 2048, gl.RG8); { const u = this.use("ao", ambient); this.into(this.ao); this.land(u); u.tex("line", line); this.full(); }
+    const line = this.tex(BW, BH, gl.R16F); soften(huge, wide, shore, 9, 0); yield 0.12;
+    const cuts: Tex[] = []; for (const q of [...LAYERS, __STEPS__]) { const raw_ = this.tex(BW, BH, gl.R8), out = this.tex(BW, BH, gl.R16F); this.chart(raw_, q); soften(raw_, wide, out, 9, 0); gl.deleteTexture(raw_.t); cuts.push(out); yield 0.12 + cuts.length * 0.04; }
+    soften(ink_, wide, line, 4, 0); soften(studs, a, stud, 6, 0); yield 0.3;
+    this.high = this.tex(BW, BH, gl.R16F, true, 8); { const u = this.use("build", build); this.into(this.high); u.tex("shore", shore); ["in1", "in2", "in3", "shelf"].forEach((n, i) => u.tex(n, cuts[i])); u.tex("line", line); u.tex("stud", stud); this.full(); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.high.t); gl.generateMipmap(gl.TEXTURE_2D); yield 0.32;
+    { const half = this.tex(2048, BH, gl.R16F); this.tall = this.tex(2048, 1024, gl.R16F); let u = this.use("tallest", tallest); this.into(half); u.tex("src", this.high); u.f("dir", 1, 0); this.full(); u = this.use("tallest", tallest); this.into(this.tall); u.tex("src", half); u.f("dir", 0, 1); this.full(); gl.deleteTexture(half.t); } yield 0.34;
+    this.ao = this.tex(4096, 2048, gl.RG8); { const u = this.use("ao", ambient); this.into(this.ao); this.land(u); u.tex("line", line); this.full(); } yield 0.35;
     const raw = this.tex(1024, 256, gl.RGBA16F); this.ring = this.tex(1024, 256, gl.RGBA16F);
     { const l = unit([-0.36, 0.4, -0.84]), u = this.use("air", air); this.into(raw); u.f("sun", ...l); this.full(); }
     { const u = this.use("ink", ink); this.into(this.ring); u.tex("src", raw); this.full(); }
-    this.area = this.tex(4096, 2048, gl.RGBA8); this.grain = grain(gl); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(2048, 1024, gl.R16F); this.survey();
+    this.area = this.tex(4096, 2048, gl.RGBA8); this.grain = grain(gl); this.stage = this.tex(BW, BH, gl.R16F, true, 8); this.stageTall = this.tex(1024, 512, gl.R16F); yield 0.42; yield* this.survey();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const t of [a, raw, huge, ink_, line, studs, stud, wide, shore, ...cuts]) gl.deleteTexture(t.t);
   }
   private scout?: Tex;
@@ -352,6 +367,7 @@ export class LiveGlobe {
   }
   /** Redo the light. Only needed when trips or the spread change. */
   relight() {
+    if (!this.made) return;
     const gl = this.gl, each = (l: Light, r: number, draw: (k: number, x: number, y: number) => void) => {
       const top = Math.abs(l.lat * RAD) + r, half = top > 1.5 ? 0.5 : Math.min(0.5, (r * 1.1) / Math.cos(top) / (2 * Math.PI)); for (const k of [-1, 0, 1]) draw(k, half, r / Math.PI); };
     const start = (t: Tex) => { this.into(t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); };
@@ -438,29 +454,34 @@ export class LiveGlobe {
   private boxes = new Map<string, [[number, number], [number, number]]>(); private box(c: string) { let b = this.boxes.get(c); if (!b) this.boxes.set(c, (b = geoBounds(COUNTRIES.get(c)))); return b; }
   /** Every country's number on the map, a sparse outline of it as directions, its middle and how far it reaches from there. */
   private lands: { code: string; dirs: Float32Array; mid: number[]; wide: number }[] = []; private who!: Uint8Array;
-  private survey() {
+  private *survey(): Generator<number, void> {
     const gl = this.gl, W = this.high.w, Hh = this.high.h, TW = 4096, TH = 2048, c = this.sheet!, x = c.getContext("2d")!, sheet = this.tex(TW, TH, gl.RGBA8, false);
     const codes = [...new Set([...COUNTRIES.keys(), ...DOTS.map((d) => d[0])])].filter(Boolean).slice(0, 254), tiny = new Set(DOTS.map((d) => d[0])), order = codes.map((code, i) => ({ code, i: i + 1 })).sort((a, b) => +tiny.has(a.code) - +tiny.has(b.code)); const raw = this.tex(W, Hh, gl.R8, false);
     for (let i = 0; i < W / TW; i++) for (let j = 0; j < Hh / TH; j++) {
       x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#000"; x.fillRect(0, 0, TW, TH); x.setTransform(1, 0, 0, 1, -i * TW, -j * TH); for (const { code, i: n } of order) { x.fillStyle = `rgb(${n},${(n * 89) % 256},${(n * 157) % 256})`; x.fill(this.shapeOf(code)); }
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      const u = this.use("sort", sort); this.into(raw); gl.viewport(i * TW, Hh - (j + 1) * TH, TW, TH); u.tex("src", sheet); this.full();
+      const u = this.use("sort", sort); this.into(raw); gl.viewport(i * TW, Hh - (j + 1) * TH, TW, TH); u.tex("src", sheet); this.full(); yield 0.42 + (0.2 * (i * (Hh / TH) + j + 1) * TW * TH) / (W * Hh);
     }
-    { const small = this.tex(2048, 1024, gl.RGBA8), u = this.use("copy", H + "uniform sampler2D src; out vec4 o; void main(){ o=texture(src,uv); }"), px = new Uint8Array(2048 * 1024 * 4); this.into(small); u.tex("src", raw); this.full(); gl.readPixels(0, 0, 2048, 1024, gl.RGBA, gl.UNSIGNED_BYTE, px); this.who = px.filter((_, i) => i % 4 === 0); gl.deleteTexture(small.t); } gl.deleteTexture(sheet.t); { this.ids = this.tex(W, Hh, gl.RGBA8, false); const u = this.use("pair", pair); this.into(this.ids); u.tex("src", raw); this.full(); gl.deleteTexture(raw.t); }
+    { const small = this.tex(2048, 1024, gl.RGBA8), u = this.use("copy", H + "uniform sampler2D src; out vec4 o; void main(){ o=texture(src,uv); }"), px = new Uint8Array(2048 * 1024 * 4); this.into(small); u.tex("src", raw); this.full(); gl.readPixels(0, 0, 2048, 1024, gl.RGBA, gl.UNSIGNED_BYTE, px); this.who = new Uint8Array(2048 * 1024); for (let i = 0; i < this.who.length; i++) this.who[i] = px[i * 4]; gl.deleteTexture(small.t); } gl.deleteTexture(sheet.t); { this.ids = this.tex(W, Hh, gl.RGBA8, false); const u = this.use("pair", pair); this.into(this.ids); u.tex("src", raw); this.full(); gl.deleteTexture(raw.t); } yield 0.66;
     this.lands = codes.map((code) => {
       const g = COUNTRIES.get(code)?.geometry, rings: number[][][] = [...(g ? (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map((p: any) => p[0]) : []), ...DOTS.filter((d) => d[0] === code).map((d) => disc(d).coordinates[0])], out: number[][] = [];
       for (const r of rings) { let last: number[] | null = null; for (const [lon, lat] of r) { const v = dirOf({ lon, lat }); if (last) { const far = Math.acos(Math.min(1, dot(last, v))); if (far < 0.004) continue; for (let k = 1, n = Math.ceil(far / 0.02); k < n && n < 40; k++) out.push(unit(last.map((q, i) => q + ((v[i] - q) * k) / n))); } out.push(v); last = v; } }
       const f = COUNTRIES.get(code) ?? disc(DOTS.find((d) => d[0] === code)!), [lon, lat] = geoCentroid(f), mid = dirOf({ lon, lat }); return { code, dirs: new Float32Array(out.flat()), mid, wide: out.reduce((m, v) => Math.max(m, Math.acos(Math.max(-1, Math.min(1, dot(mid, v))))), 0) };
     });
+    yield 0.71;
     // Which countries touch each patch of the map, and which come near enough to shade it.
     const S_ = 2048 / TX, sets = Array.from({ length: TX * TY }, () => new Set<number>()); for (let y = 0; y < 1024; y++) for (let x = 0; x < 2048; x++) { const id = this.who[y * 2048 + x]; if (id) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ty = Math.floor((y + j) / S_); if (ty >= 0 && ty < TY) sets[ty * TX + Math.floor(((x + i + 2048) % 2048) / S_)].add(id); } }
-    this.within = sets.map((q) => [...q]); this.around = sets.map((_, t) => { const ty = Math.floor(t / TX), tx = t % TX, wide = Math.min(TX >> 1, Math.ceil(75 / ((40030 / TX) * Math.max(0.03, Math.cos(((ty + 0.5) / TY - 0.5) * Math.PI))))), all = new Set<number>(); for (let j = -1; j <= 1; j++) if (sets[(ty + j) * TX]) for (let i = -wide; i <= wide; i++) for (const id of sets[(ty + j) * TX + ((tx + i + TX) % TX)]) all.add(id); return [...all]; });
-    for (let l = 0; l < 6; l++) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h]); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015]);
+    this.within = sets.map((q) => [...q]); this.around = sets.map((_, t) => { const ty = Math.floor(t / TX), tx = t % TX, wide = Math.min(TX >> 1, Math.ceil(75 / ((40030 / TX) * Math.max(0.03, Math.cos(((ty + 0.5) / TY - 0.5) * Math.PI))))), all = new Set<number>(); for (let j = -1; j <= 1; j++) if (sets[(ty + j) * TX]) for (let i = -wide; i <= wide; i++) for (const id of sets[(ty + j) * TX + ((tx + i + TX) % TX)]) all.add(id); return [...all]; }); yield 0.76;
+    for (let l = 0; l < 6; l++) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h]); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [95 / 40030, 95 / 20015]);
+    for (let t = 0; t < TX * TY; t++) { const lat = ((Math.floor(t / TX) + 0.5) / TY - 0.5) * Math.PI, lon = (((t % TX) + 0.5) / TX - 0.5) * 2 * Math.PI, c = Math.cos(lat); this.spots.set([c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat), Math.hypot(Math.PI / TY, (2 * Math.PI / TX) * Math.min(1, c + Math.PI / TY / 2)) / 2], t * 4); }
   }
+  /** The middle of each patch as a direction, and how far its corners are from it. */
+  private spots = new Float32Array(TX * TY * 4);
   /** How far each country is raised, by its number. It falls away smoothly with distance from the middle of the view, so
    *  several ride up and down together as the globe turns: `reach` is how far that goes and `curve` how it falls. */
   private ups = new Float32Array(256); private peak = 0; heights = { top: 1.8, reach: 0.26, curve: 1.3, middle: 0.7 };
   private rise(dt: number) {
+    if (!this.made) return false;
     const c = this.ball.m[2], z = this.ball.zoom, H_ = this.heights, k = Math.max(0, Math.min(1, (z - 1.25) / 0.75)), top = H_.top * k * k * (3 - 2 * k), R = H_.reach / z, soon = this.ball.calm ? 1 : 1 - Math.exp(-dt / 0.07), over = this.who[Math.min(1023, Math.floor((Math.asin(Math.max(-1, Math.min(1, c[2]))) / Math.PI + 0.5) * 1024)) * 2048 + (Math.floor((Math.atan2(c[1], c[0]) / (2 * Math.PI) + 0.5) * 2048) % 2048)]; let busy = false; this.peak = 0;
     this.lands.forEach((l, i) => {
       let to = 0; if (top > 0) { const far = Math.acos(Math.max(-1, Math.min(1, dot(l.mid, c)))); if (i + 1 === over || far - l.wide < R * 3) {
@@ -472,16 +493,12 @@ export class LiveGlobe {
   }
   /** Write the raised countries into the copy of the map, for the part in view and at the detail in use. */
   private raise(lod: number) {
-    const gl = this.gl, r = this.size() * this.ball.zoom, x = this.canvas.clientWidth / 2 / r, y0 = -(this.canvas.clientHeight - this.middle()) / r, y1 = this.middle() / r, at = Math.atan2(this.ball.m[2][1], this.ball.m[2][0]) / RAD; let w = 0, e = 0, s = 90, n = -90;
-    const see = (px: number, py: number) => { const v = this.ball.toEarth([px, py, Math.sqrt(Math.max(0, 1 - px * px - py * py))]), lat = Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD, lon = ((Math.atan2(v[1], v[0]) / RAD - at + 540) % 360) - 180; w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); };
-    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 16; j++) { const px = -x + (2 * x * i) / 10, py = y0 + ((y1 - y0) * j) / 16; if (px * px + py * py < 1) see(px, py); }
-    for (let i = 0; i < 64; i++) { const px = Math.cos((i * Math.PI) / 32), py = Math.sin((i * Math.PI) / 32); if (Math.abs(px) <= x && py >= y0 && py <= y1) see(px, py); }
-    if (n < s) return; // out of sight
-    s = Math.max(-90, s - 5); n = Math.min(90, n + 5); const pad = 5 / Math.max(0.1, Math.cos(Math.max(Math.abs(s), Math.abs(n)) * RAD)); w -= pad; e += pad; if (n > 82 || s < -82 || e - w > 355) { w = -at - 180; e = 180 - at; }
-    // Only patches holding a country whose height has changed since they were last written.
-    const a = Math.floor(((w + at + 180) / 360) * TX), b = Math.min(a + TX, Math.ceil(((e + at + 180) / 360) * TX)), y = Math.max(0, Math.floor(((s + 90) / 180) * TY)), top = Math.min(TY, Math.ceil(((n + 90) / 180) * TY)), step_ = this.steps; for (let i = 1; i < 256; i++) this.laid[i] = (step_[i] = Math.round(this.ups[i] * 100)) / 100;
-    const stale = (seen: Int32Array, near: number[][]) => { let k = 0; for (let ty = y; ty < top; ty++) for (let x_ = a; x_ < b; x_++) { const tx = ((x_ % TX) + TX) % TX, t = ty * TX + tx, ids = near[t]; if (!ids.length) continue; let key = 0; for (const id of ids) key = (Math.imul(key, 211) + step_[id]) | 0; if (key !== seen[t]) { seen[t] = key; this.patch[k++] = tx; this.patch[k++] = ty; } } return k / 2; };
-    const f = Math.floor(lod); for (const l of new Set([f, Math.ceil(lod)])) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h], stale((this.seen[l] ??= new Int32Array(TX * TY)), this.within)); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [75 / 40030, 75 / 20015], stale((this.seen[9] ??= new Int32Array(TX * TY)), this.around));
+    const r = this.size() * this.ball.zoom, x = this.canvas.clientWidth / 2 / r, y0 = -(this.canvas.clientHeight - this.middle()) / r, y1 = this.middle() / r, [E, N, C] = this.ball.m, P = this.spots, step_ = this.steps;
+    for (let i = 1; i < 256; i++) this.laid[i] = (step_[i] = Math.round(this.ups[i] * 100)) / 100;
+    // Only patches in view, with 5° to spare, holding a country whose height has changed since they were last written.
+    const inView: number[] = []; for (let t = 0; t < TX * TY; t++) { const p = t * 4, a = P[p], b = P[p + 1], c = P[p + 2], far = P[p + 3] + 0.09; if (a * C[0] + b * C[1] + c * C[2] < -far) continue; const px = a * E[0] + b * E[1] + c * E[2], py = a * N[0] + b * N[1] + c * N[2]; if (Math.abs(px) < x + far && py > y0 - far && py < y1 + far) inView.push(t); }
+    const stale = (seen: Int32Array, near: number[][]) => { let k = 0; for (const t of inView) { const ids = near[t]; if (!ids.length) continue; let key = 0; for (const id of ids) key = (Math.imul(key, 211) + step_[id]) | 0; if (key !== seen[t]) { seen[t] = key; this.patch[k++] = t % TX; this.patch[k++] = Math.floor(t / TX); } } return k / 2; };
+    const f = Math.floor(lod); for (const l of new Set([f, Math.ceil(lod)])) this.bake("stage", stage, this.high, this.stage, l, [2 ** l / this.high.w, 2 ** l / this.high.h], stale((this.seen[l] ??= new Int32Array(TX * TY)), this.within)); this.bake("stageTall", stageTall, this.tall, this.stageTall, 0, [95 / 40030, 95 / 20015], stale((this.seen[9] ??= new Int32Array(TX * TY)), this.around));
   }
   /** Heights as written to the map, in small steps, so patches written at different moments still meet. */
   private laid = new Float32Array(256); private steps = new Int32Array(256); private patch = new Float32Array(TX * TY * 2); private patches?: WebGLBuffer; private seen: Int32Array[] = []; private within: number[][] = []; private around: number[][] = [];
@@ -503,6 +520,7 @@ export class LiveGlobe {
   private tick = (now: number) => { if (this.lazy && now - this.clock < 15) { this.frame = requestAnimationFrame(this.tick); return; } const dt = Math.max(0, now - this.clock) / 1000; this.clock = now; for (const f of [...this.acts]) if (!f(now)) this.acts.delete(f); const turning = this.ball.step(dt), rising = this.rise(Math.min(dt, 0.05)); if (turning || rising || this.acts.size) this.calmed = now; this.moving = now - this.calmed < 140; this.paint(); if (!this.moving) this.onRest(); if (this.moving) this.frame = requestAnimationFrame(this.tick); };
   redraw() { if (this.moving) return; cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.paint()); }
   private paint() {
+    if (!this.made) return;
     const gl = this.gl, c = this.canvas, now = performance.now(), dpr = window.devicePixelRatio || 1;
     if (now - this.last < 100) { this.times.push(now - this.last); if (this.times.length >= 20) { const m = this.times.sort((a, b) => a - b)[10]; this.times = []; this.onFps(`${Math.round(1000 / m)} fps`); } }
     this.last = now;
