@@ -106,6 +106,7 @@ let owed: { l: Light; first: boolean } | null = null, hurry: (() => void) | null
 /** A place is lit: the island gathers itself, leaps and turns once round, light and paper fly, and a sun comes up behind it. */
 async function celebrate(l: Light, first: boolean, was: number) {
   const code = l.country, r = rows().find((x) => x.code === code)!, line = title.querySelector("p")!, count = beenCount(rows()), cool = !!l.faint, k = landCanvas.clientHeight; let on = true, leap = 0;
+  if (landCanvas.hidden) { landCanvas.hidden = false; island.show(code); void globe.slide(-1.9, 500); } // lit before the island had arrived
   owed = { l, first }; clearBack(); pushBack(() => hurry?.()); names.replaceChildren(); landCanvas.style.transform = "none"; landCanvas.style.opacity = "1"; tuck(); island.pulse.fresh = first; island.busy = true;
   shout.replaceChildren(caps(l.name), h("p", {}, first ? (count === 1 ? "Your first country" : `Your ${count}${["th", "st", "nd", "rd"][count % 100 > 10 && count % 100 < 14 ? 0 : count % 10] ?? "th"} country`) : stayLabel(l)));
   const sun = h("div", { className: "sun" }), rings = (cool ? ["#5f6fc0", "#8ea9ec", "#b9d3ff"] : ["#8a4f9e", "#e58a86", "#ffb878"]).map((c, i) => { const n = h("i", { style: `background:${c}` }); sun.append(n); return n; }); landCanvas.before(sun);
@@ -133,7 +134,7 @@ let open = ""; let after = home;
 async function land(code: string, from: () => void = home, light?: Light) {
   after = from; open = code; globe.lively = false; globe.onRest = () => {}; const f = outline(code) ?? shapes.get(code); if (!f) return; const parts: any[] = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates, big = parts.map((c) => ({ type: "Polygon", coordinates: c }) as any).sort((a, b) => geoArea(b) - geoArea(a))[0], [lon, lat] = geoCentroid(big), wide = Math.max(...big.coordinates[0].map((c: any) => geoDistance(c, [lon, lat])));
   head_(code); globe.stand(code); if (light) pick(light, () => about(code)); else about(code);
-  await globe.fly({ lon, lat, zoom: Math.max(1, Math.min(6, 1.0 / Math.sin(Math.min(1.5, wide)))) }, 750); if (open !== code) return;
+  await globe.fly({ lon, lat, zoom: Math.max(1, Math.min(6, 1.0 / Math.sin(Math.min(1.5, wide)))) }, 750); if (open !== code || hurry) return;
   landCanvas.style.opacity = "0"; landCanvas.hidden = false; island.show(code); island.busy = true; globe.slide(-1.9, 1100);
   await rise(1000); if (open !== code) return; label(S.draft ?? undefined);
 }
