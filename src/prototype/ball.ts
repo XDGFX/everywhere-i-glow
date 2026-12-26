@@ -45,12 +45,19 @@ export class Ball {
       if (Math.abs(ez) > 1e-4 || Math.abs(this.vz) > 1e-3) busy = true;
       if (this.held) {
         const at = this.toScreen(this.held.spot), to = this.under(this.held.x, this.held.y), x = cross(at, to), s = Math.hypot(...x), a = Math.atan2(s, dot(at, to)), g = s > 1e-9 ? a / s : 0;
-        const k = this.calm ? 40 : 8.5 + 13.5 * this.near;
+        const k = this.calm ? 40 : 8 + 14 * this.near;
         for (let j = 0; j < 3; j++) this.spin[j] += (k * k * x[j] * g - 2 * k * this.spin[j]) * h;
         if (a * this.zoom > 2e-4) busy = true;
+        // With the whole globe showing it hangs on its axis, so north stays near the top even while held.
+        const ex = this.m[0][2], ny = this.m[1][2], here = this.toScreen(this.held.spot); this.turn([0, 0, Math.atan2(ex, ny) * (1 - Math.exp((-h / 0.12) * (1 - this.near) ** 3 * Math.min(1, Math.hypot(ex, ny) * 2)))]);
+        this.held.spot = this.toEarth(here); // the levelling slides under the finger, or the two would fight for ever
       } else {
         const v = Math.hypot(...this.spin), tau = this.calm ? 0.02 : 1.7 - 1.15 * this.near, slow = v > 0 ? Math.max(0, v * Math.exp(-h / tau) - (0.05 / this.zoom) * h) / v : 0;
-        this.spin = this.spin.map((s) => s * slow) as V3; this.since += h;
+        const thick = 1 / (1 + h * 1.6 * v * (1 - this.near));
+        this.spin = this.spin.map((s) => s * slow * thick) as V3; this.since += h;
+        // Zoomed out, a sideways push turns it about its own axis rather than sending it over the shoulder.
+        const lean = clamp(this.m[2][2] / Math.max(0.05, this.m[1][2]), -1.7, 1.7);
+        this.spin[2] += (this.spin[1] * lean * (1 - this.near) - this.spin[2]) * (1 - Math.exp(-h / 0.08));
         // North drifts back to the top, less so near the poles where "up" means little.
         const ex = this.m[0][2], ny = this.m[1][2], tilt = Math.atan2(ex, ny), ease = Math.min(1, this.since / 0.8) * Math.min(1, Math.hypot(ex, ny) * 2);
         if (Math.abs(tilt) > 1e-3 && ease > 0.02) { this.turn([0, 0, tilt * (1 - Math.exp((-h / 0.7) * ease))]); busy = true; }
