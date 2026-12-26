@@ -1,4 +1,5 @@
-import { BLEND, STAYS, TAIL, makesBeen, type Light } from "../light";
+import { STAYS, TAIL, makesBeen, type Light } from "../light";
+import { blendOf, reachOf } from "../reach";
 import { completes, whole } from "../share";
 import { TINY, coast, drawnAs, partsOf } from "../outlines";
 import type { Painter, Tex } from "./painter";
@@ -42,18 +43,18 @@ export class Lighting {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     for (const l of this.lights()) {
-      const reach = (STAYS[l.stay].reach / EARTH) * (l.id === this.pulse.id ? this.pulse.reach : 1) + 1e-4;
+      const blend = blendOf(l.country) / EARTH, reach = (reachOf(l) / EARTH) * (l.id === this.pulse.id ? this.pulse.reach : 1) + 1e-4;
       const u = p.use(SHADERS.area);
       u.tex("high", terrain.high);
       u.f("lod", 1);
       u.tex("mine", this.countries);
       u.f("pos", ...toward(l));
       u.f("reach", reach);
-      u.f("blend", BLEND / EARTH);
+      u.f("blend", blend);
       u.f("heat", STAYS[l.stay].heat);
       u.i("faint", l.faint ? 1 : 0);
       // A box on the map that holds the whole light, drawn again either side so it can cross the map's edge.
-      const far = reach + (TAIL * BLEND) / EARTH, top = Math.abs(l.lat * RAD) + far;
+      const far = reach + TAIL * blend, top = Math.abs(l.lat * RAD) + far;
       u.f("box", top > 1.5 ? 0.5 : Math.min(0.5, (far * 1.1) / Math.cos(top) / (2 * Math.PI)), far / Math.PI);
       for (const side of [-1, 0, 1]) {
         u.f("at", l.lon / 360 + 0.5, l.lat / 180 + 0.5, side);

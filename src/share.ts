@@ -1,6 +1,7 @@
 import { km } from "./distance";
-import { STAYS, makesBeen, pool, type Light } from "./light";
+import { makesBeen, pool, type Light } from "./light";
 import { spotsIn, townCount } from "./places";
+import { blendOf, reachOf } from "./reach";
 
 /** Anything that reads as 100% is. */
 export const isWhole = (share: number) => share >= 0.995;
@@ -12,7 +13,7 @@ export function share(code: string, lights: Light[]): number {
   if (!seen.some(makesBeen)) return 0;
   const key = seen.map((l) => `${l.lat},${l.lon},${l.stay}`).sort().join("|"), had = known.get(code);
   if (had?.key === key) return had.share;
-  const towns = spotsIn(code), near = towns.filter(([lat, lon]) => seen.reduce((n, l) => n + pool(km(lat, lon, l.lat, l.lon), STAYS[l.stay].reach), 0) > 1);
+  const blend = blendOf(code), towns = spotsIn(code), near = towns.filter(([lat, lon]) => seen.reduce((n, l) => n + pool(km(lat, lon, l.lat, l.lon), reachOf(l), blend), 0) > 1);
   const share = towns.length ? near.length / towns.length : 1;
   known.set(code, { key, share });
   return share;

@@ -1,5 +1,6 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoPath, type GeoProjection } from "d3-geo";
-import { BLEND, STAYS, makesBeen, type Light } from "../light";
+import { STAYS, makesBeen, type Light } from "../light";
+import { blendOf, reachOf } from "../reach";
 import { whole } from "../share";
 import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
@@ -169,7 +170,7 @@ export class Island {
     u.f("mid", w / 2, h / 2 + this.bob * unit);
     u.f("unit", unit);
     u.f("yaw", this.yaw);
-    u.f("blend", (BLEND / EARTH) * this.scale);
+    u.f("blend", (blendOf(this.code) / EARTH) * this.scale);
     u.i("still", this.busy ? 0 : 1);
     u.i("visited", been ? 1 : 0);
     // 2 while the last of the country is still filling in.
@@ -178,7 +179,7 @@ export class Island {
     u.f("flood", ...(own ? this.flat([own.lon, own.lat]) : [0, 0]), pulse.flood || -1);
     const lamps = new Float32Array(LAMPS * 4), beads = new Float32Array(LAMPS * 4);
     lights.forEach((l, i) => {
-      const reach = (STAYS[l.stay].reach / EARTH) * this.scale * (l === own ? pulse.reach : 1);
+      const reach = (reachOf(l) / EARTH) * this.scale * (l === own ? pulse.reach : 1);
       lamps.set([...this.flat(ashore(this.code, [l.lon, l.lat])), reach, l.faint ? 1 : 0], i * 4);
       beads.set([l === own ? pulse.bead : 1, STAYS[l.stay].heat], i * 4);
     });
