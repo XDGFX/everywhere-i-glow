@@ -2,7 +2,7 @@
 import { geoArea, geoAzimuthalEqualArea, geoCentroid, geoDistance, geoPath } from "d3-geo";
 import { LiveGlobe, outline } from "./globe";
 import { CLOSE, Island } from "./island";
-import { PARTIES, party, type Party } from "./party";
+import { party } from "./party";
 import { sticker } from "./stickers";
 import { S, STAYS, continent, counted, total, type Row, beenCount, cities, countryName, exists, find, clearBack, goBack, h, icon, lightFor, nearest, onChange, percent, plural, pushBack, remove, rows, save, shapes, stayLabel, toast, type City, type Light } from "./kit";
 
@@ -15,7 +15,8 @@ const fit = () => { const w = app.clientWidth, was = +globeCanvas.dataset.w!, H 
 
 export const globe = new LiveGlobe(globeCanvas), island = new Island(landCanvas);
 onChange(() => globe.relight());
-const count_ = () => { const n = beenCount(rows()); tally.replaceChildren(h("b", {}, String(n)), h("span", {}, `of ${counted.size} countries`)); }; count_(); onChange(count_);
+const more = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 8 12"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", "M1.500 1 6.500 6 1.500 11"); s.append(p); return s as unknown as Node; };
+const count_ = () => { const n = beenCount(rows()); tally.replaceChildren(h("b", {}, String(n)), h("span", {}, `of ${counted.size} countries`, more())); }; count_(); onChange(count_);
 globe.onEdge = (y) => plus.classList.toggle("over", y > app.clientHeight - 78);
 
 // One sheet, whose contents change as you go deeper. Back undoes one step.
@@ -45,7 +46,7 @@ function shape(code: string, size = 34) {
 /** Where Back goes from here. */
 const up = (f: () => void) => { clearBack(); pushBack(f); };
 // Home: only the globe.
-function home() { clearBack(); shut(); globe.slide(0); globe.onRest = () => {}; if (owed) { const o = owed; owed = null; setTimeout(() => void globe.bloom(o.l, o.first), 450); } }
+function home() { clearBack(); shut(); globe.settle(); globe.slide(0); globe.onRest = () => {}; if (owed) { const o = owed; owed = null; setTimeout(() => void globe.bloom(o.l, o.first), 450); } }
 
 /** How far a country is from where the globe is looking: 0 if we are over it. */
 const rims = new Map<string, [number, number][]>();
@@ -61,7 +62,7 @@ function door() {
   const one = (code: string) => { const r = rs.get(code), slot = h("span", { className: "slot" }); slot.dataset.code = code; return row(slot, countryName.get(code)!, r?.been ? percent(r.share) : "", () => { field.blur(); void land(code, door); }, r ? (r.been ? "been" : r.note === "Not remembered" ? "faint" : "") : "dark"); };
   // Outlines take a moment to draw, so they arrive a few at a time.
   const fill = () => { const id = ++turn, slots = [...list.querySelectorAll<HTMLElement>(".slot")]; const go = () => { if (id !== turn) return; const end = performance.now() + 5; while (slots.length && performance.now() < end) { const s = slots.shift()!, c = s.dataset.code!; if (!small.has(c)) small.set(c, shape(c)); s.replaceChildren(small.get(c)!); } if (slots.length) requestAnimationFrame(go); }; go(); };
-  const near = () => { const { lon, lat } = globe.ball.pose(), over = globe.country(lon, lat); list.replaceChildren(...codes.map((c) => [c, away(c, [lon, lat], over)] as const).sort((a, b) => a[1] - b[1]).map(([c]) => one(c))); fill(); };
+  const near = () => { const { lon, lat } = globe.aim(), over = globe.country(lon, lat); list.replaceChildren(...codes.map((c) => [c, away(c, [lon, lat], over)] as const).sort((a, b) => a[1] - b[1]).map(([c]) => one(c))); fill(); };
   const field = h("input", { className: "field", type: "search", placeholder: "Where have you been?", autocomplete: "off", "aria-label": "Search for a country or town", oninput: () => {
     const t = field.value.trim(), q = t.toLowerCase(); body.scrollTop = 0; if (!q) return near();
     const lands = codes.filter((c) => countryName.get(c)!.toLowerCase().split(/[ -]/).some((w, i, all) => all.slice(i).join(" ").startsWith(q))).slice(0, 4), towns = find(t, 7);
@@ -69,7 +70,7 @@ function door() {
   } });
   field.onkeydown = (e) => { if (e.key === "Enter") list.querySelector("button")?.click(); };
   sheet("door", h("div", { className: "find" }, back("Close"), field, icon("tune", "Settings", settings)), list); near();
-  globe.slide(0.27); up(home); globe.onRest = () => { if (panel.dataset.kind === "door" && !panel.hidden && !field.value && body.scrollTop < 8) near(); };
+  globe.settle(); globe.slide(0.27); up(home); globe.onRest = () => { if (panel.dataset.kind === "door" && !panel.hidden && !field.value && body.scrollTop < 8) near(); };
 }
 const town = (c: City, note: string, go: () => void) => { const l = S.lights.find((x) => x.name === c.name && x.country === c.country); return row(l ? disc(l.stay, l.faint) : null, c.name, l ? stayLabel(l) : note, go); };
 
@@ -117,7 +118,7 @@ async function celebrate(l: Light, first: boolean, was: number) {
   owed = { l, first }; clearBack(); pushBack(() => hurry?.()); names.replaceChildren(); landCanvas.style.transform = "none"; landCanvas.style.opacity = "1"; tuck(); island.pulse.fresh = first; island.busy = true;
   shout.replaceChildren(caps(l.name), h("p", {}, first && counted.has(code) ? `Your ${nth(count)} country` : first && code === "ATA" ? `Your ${nth(continents(rows()).filter((c) => c.been).length)} continent` : stayLabel(l)));
   const sun = h("div", { className: "sun" }), rings = (cool ? ["#5f6fc0", "#8ea9ec", "#b9d3ff"] : ["#8a4f9e", "#e58a86", "#ffb878"]).map((c, i) => { const n = h("i", { style: `background:${c}` }); sun.append(n); return n; }); landCanvas.before(sun);
-  const behind = h("canvas", { className: "party" }), front = h("canvas", { className: "party" }), W = app.clientWidth, Hh = app.clientHeight, fly = globe.ball.calm ? null : party(behind, front, S.party, cool, first);
+  const behind = h("canvas", { className: "party" }), front = h("canvas", { className: "party" }), W = app.clientWidth, Hh = app.clientHeight, fly = globe.ball.calm ? null : party(behind, front, cool, first);
   landCanvas.before(behind); shout.before(front); const won = first && !cool ? h("div", { className: "won" }) : null; if (won) { won.innerHTML = badge(code); shout.append(won); }
   let from = [W / 2, k]; const clamp = (v: number) => Math.max(0, Math.min(1, v)), T = first ? 4.2 : 3.4, t0 = performance.now();
   hurry = () => { leap = Math.max(leap, T - 0.55 - (performance.now() - t0) / 1000); };
@@ -138,19 +139,24 @@ const nth = (n: number) => (n === 1 ? "first" : `${n}${["th", "st", "nd", "rd"][
 const caps = (name: string) => { const long = Math.max(...name.split(" ").map((w) => w.length)); return h("h1", { className: "caps", style: `font-size:${Math.min(38, Math.max(20, 330 / (long * 0.98)))}px` }, name); };
 
 let open = ""; let after = home;
-/** Lift one country off the globe. The globe sinks away and leaves it floating in the sky. */
+/** Where the island sits as a piece of the globe: how far from its own place, and how big. */
+const nest = (up: number) => { const g = globe.where(...island.mid, up), k = Math.max(0.12, Math.min(3, g.r / island.span)); return g.front ? [g.x - landCanvas.clientWidth / 2, g.y - landCanvas.offsetTop - landCanvas.clientHeight / 2, k] : [0, app.clientHeight * 0.3, 0.3]; };
+const seat = ([x, y, k]: number[], e: number) => `translate(${x * (1 - e)}px,${y * (1 - e)}px) scale(${k + (1 - k) * e},${(k + (1 - k) * e) * (1.2 - 0.2 * e)})`;
+/** Lift one country off the globe. It leaves from where it lies while the globe sinks away behind it. */
 async function land(code: string, from: () => void = home, light?: Light) {
-  after = from; open = code; globe.onRest = () => {}; const f = outline(code) ?? shapes.get(code); if (!f) return; const parts: any[] = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates, big = parts.map((c) => ({ type: "Polygon", coordinates: c }) as any).sort((a, b) => geoArea(b) - geoArea(a))[0], [lon, lat] = geoCentroid(big), wide = Math.max(...big.coordinates[0].map((c: any) => geoDistance(c, [lon, lat])));
+  if (!(outline(code) ?? shapes.get(code))) return; after = from; open = code; globe.stop(); globe.onRest = () => {}; const zoom = Math.max(1.7, globe.ball.zoom);
+  island.show(code); landCanvas.style.opacity = "0"; landCanvas.hidden = false; const at = nest(globe.up); landCanvas.style.transform = seat(at, 0); island.busy = true;
   head_(code); if (light) pick(light, () => about(code)); else about(code);
-  await globe.fly({ lon, lat, zoom: Math.max(1, Math.min(6, 1.0 / Math.sin(Math.min(1.5, wide)))) }, 750); if (open !== code || hurry) return;
-  landCanvas.style.opacity = "0"; landCanvas.hidden = false; island.show(code); island.busy = true; globe.slide(-1.9, 1100);
-  await rise(1000); if (open !== code) return; label(S.draft ?? undefined);
+  void globe.slide(-1.9, 800).then(() => { if (open === code && globe.up < -1.8) globe.ball.look(...island.mid, zoom); });
+  await tween(680, (t) => { const e = 1 - (1 - t) ** 3.2; landCanvas.style.transform = t < 1 ? seat(at, e) : "none"; landCanvas.style.opacity = String(Math.min(1, t * 9)); island.bob = 0.05 * Math.sin(t * Math.PI) * t; island.busy = t < 1; island.redraw(); }); if (open !== code) return; label(S.draft ?? undefined);
 }
-const leave = () => { leaveLand(); after(); globe.fly({ zoom: 1.7 }, 900); };
+/** Put it back where it came from, meeting the globe on its way up. */
+const leave = () => {
+  if (!open) return; open = ""; names.replaceChildren(); title.hidden = true; if (globe.up < -1.5) globe.ball.look(...island.mid, Math.max(1.7, globe.ball.zoom)); after(); island.busy = true;
+  const t0 = performance.now(), go = (now: number) => { if (open) return; const t = globe.ball.calm ? 1 : Math.min(1, Math.max(0, now - t0) / 620); if (t === 1) { landCanvas.hidden = true; return; } landCanvas.style.transform = seat(nest(Math.max(globe.up, globe.goal - 0.3)), 1 - t * t * (3 - 2 * t)); landCanvas.style.opacity = String(Math.min(1, (1 - t) * 5)); requestAnimationFrame(go); }; requestAnimationFrame(go);
+};
 const head_ = (code: string) => { const r = rows().find((x) => x.code === code); title.hidden = false; title.replaceChildren(caps(countryName.get(code)!), h("p", {}, r ? r.note : "Not been yet")); };
-const rise = (ms: number) => tween(ms, (t) => { const e = 1 - (1 - t) ** 3; landCanvas.style.transform = `scale(${0.82 + 0.18 * e})`; landCanvas.style.opacity = String(Math.min(1, t * 3)); island.bob = 0.07 * Math.sin(t * Math.PI * 1.5) * (1 - t); island.yaw = -0.22 * (1 - e); island.busy = t < 1; island.redraw(); });
 function tween(ms: number, f: (t: number) => void) { if (globe.ball.calm) ms = 1; const id = open, t0 = performance.now(); return new Promise<void>((done) => { const go = (n: number) => { if (id !== open || (hurry && !landCanvas.hidden)) return done(); const t = Math.max(0, Math.min(1, (n - t0) / ms)); f(t); t < 1 ? requestAnimationFrame(go) : done(); }; requestAnimationFrame(go); }); }
-function leaveLand() { if (!open) return; open = ""; names.replaceChildren(); title.hidden = true; const a = landCanvas.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.86)" }], { duration: 320, easing: "ease-in", fill: "forwards" }); a.finished.then(() => { if (!open) landCanvas.hidden = true; a.cancel(); }); globe.slide(0, 700); }
 /** The name above, the stays below. A country with nothing in it goes straight to choosing a town. */
 function about(code: string) {
   const r = rows().find((x) => x.code === code), again = () => { about(code); label(); }; head_(code); if (!r) return add(leave);
@@ -182,25 +188,31 @@ function stats() {
   sheet("stats", h("div", { className: "find" }, back("Close")), h("div", { className: "facts" }, fact(String(beenCount(rs)), `of ${counted.size} countries`), fact(String(cs.filter((c) => c.been).length), "of 7 continents"), fact(percent(total(rs)), "of land lit")),
     h("div", { className: "lots" }, ...cs.map((c) => h("div", { className: c.been ? "" : "none_" }, h("span", {}, c.name), h("span", { className: "bar", style: `--n:${c.all ? c.been / c.all : c.been}` }), h("span", { className: "num soft" }, c.all ? `${c.been} of ${c.all}` : c.been ? "Been" : "")))), stickers,
     seen.length > 1 && h("div", { className: "ends" }, h("p", {}, h("span", { className: "soft" }, "Furthest north"), seen[0].name), h("p", {}, h("span", { className: "soft" }, "Furthest south"), seen.at(-1)!.name)));
-  globe.slide(0.45); globe.onRest = () => {}; up(home);
+  globe.roam(); globe.slide(0.45); globe.onRest = () => {}; up(home);
 }
 
 // Settings and backup
-/** Play a way of celebrating, on a country already been to. */
-async function show_(kind: Party) { S.party = kind; const r = rows().find((x) => x.been); if (!r) return toast("Light a place first."); const l = r.lights[0]; await land(r.code, settings); if (open !== r.code) return; await celebrate(l, true, 0); owed = null; }
 function settings() {
   const phone = location.hostname === "have-been.invalid", later = () => toast("Files don't work in the phone prototype yet. They do in a browser.");
   const read = (f: (lights: Light[], spread: number) => void) => { if (phone) return later(); const i = h("input", { type: "file", accept: ".json,application/json" }); i.onchange = async () => { try { const raw = JSON.parse(await i.files![0].text()); if (raw?.version !== 1 || !Array.isArray(raw.lights) || !raw.lights.every((l: any) => typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay])) throw 0; f(raw.lights, raw.spread >= 0.5 && raw.spread <= 4 ? raw.spread : 1.5); } catch { toast("That file isn't a Have Been map. Nothing changed."); } }; i.click(); };
   const show = (text: string) => { home(); globe.sweep(); toast(text); };
   sheet("settings", head("Settings"),
-    h("section", {}, h("h2", {}, "When a place is lit"), h("div", { className: "acts" }, ...PARTIES.map((p) => h("button", { className: S.party === p ? "line on" : "line", onclick: () => void show_(p) }, p)))),
     h("section", {}, h("h2", {}, "Backup"),
       h("div", { className: "acts" }, h("button", { className: "line", onclick: () => { if (phone) return later(); const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify({ version: 1, spread: S.spread, lights: S.lights }, null, 2)], { type: "application/json" })), download: "have-been-backup.json" }); a.click(); toast(`Saved ${plural(S.lights.length, "place", "places")}.`); } }, "Save a copy"),
         h("button", { className: "line", onclick: () => read((lights, spread) => { const n = S.lights.length; if (n && !confirm(`Replace the ${plural(n, "place", "places")} on your map with the ${lights.length} in this copy?`)) return; S.lights = lights; S.spread = spread; show(`Restored ${plural(lights.length, "place", "places")}.`); }) }, "Restore"))),
     h("section", {}, h("h2", {}, "Add trips from a file"),
       h("div", { className: "acts" }, h("button", { className: "line", onclick: () => read((lights) => { const old = new Map(S.lights.map((l) => [l.id, l])), n = lights.filter((l) => !save({ ...l, id: old.has(l.id) ? `${l.id}+` : l.id }).includes("Nothing changed")).length; show(`${plural(n, "place", "places")} added.`); }) }, "Choose a file"), h("button", { className: "line", onclick: () => show("This is what an import looks like.") }, "Show me"))),
     h("section", { className: "credits soft" }, h("p", {}, "Have Been never sends anything anywhere."), h("p", {}, "Towns: GeoNames, CC BY 4.0. Countries: mledoze/countries, ODbL. Borders: Natural Earth. Type: Figtree and Josefin Sans, OFL.")));
-  globe.slide(0.3); globe.onRest = () => {}; up(door);
+  globe.roam(); globe.slide(0.3); globe.onRest = () => {}; up(door);
 }
 
 globe.onTap = (lon, lat) => { if (!panel.hidden) { if (panel.dataset.kind === "door") goBack(); return; } const c = globe.country(lon, lat); if (c && countryName.has(c)) void land(c); };
+
+
+/** Coming to: the sky is already there, so the globe fades in under it and its lights come on. Then, until someone touches
+ *  it, it drifts towards where they probably are. The time zone's own town is a good enough guess, and needs no permission. */
+export function rouse() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()!.replaceAll("_", " "), longest = [...S.lights].sort((a, b) => b.stay - a.stay)[0], here = cities.find((c) => c.name === zone) ?? longest ?? { lon: 134, lat: -25 };
+  globe.ball.look(here.lon - 105, 18, 1); let touched = false; setTimeout(() => { if (!touched) globe.drift({ lon: here.lon, lat: here.lat, zoom: 3.2 }, 45000); }, 1500); void globe.rouse(); const wake = document.querySelector("#wake"); requestAnimationFrame(() => requestAnimationFrame(() => { app.classList.remove("asleep"); wake?.classList.add("up"); setTimeout(() => wake?.remove(), 2200); }));
+  const stop = () => { touched = true; globe.stop(); }; for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, stop, { once: true, capture: true });
+}

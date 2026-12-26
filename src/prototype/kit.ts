@@ -2,7 +2,6 @@
 import { geoAzimuthalEqualArea, geoCentroid, geoContains, geoEqualEarth, geoMercator, geoOrthographic, geoPath, geoArea } from "d3-geo";
 import { feature } from "topojson-client";
 import { STAYS, falloff, km, litShare, type Light } from "../light";
-import type { Party } from "./party";
 export { STAYS, km, type Light };
 
 declare const __PLACES__: { code: string; name: string; continent: string; country: boolean; at: [number, number] }[];
@@ -46,7 +45,7 @@ const TRIPS = [
 ];
 
 // State, in memory only
-export const S = { lights: TRIPS as Light[], spread: 1.5, draft: null as Light | null, party: "Birds" as Party };
+export const S = { lights: TRIPS as Light[], spread: 1.5, draft: null as Light | null };
 let listeners: (() => void)[] = [];
 export const onChange = (f: () => void) => { listeners.push(f); return () => { listeners = listeners.filter((g) => g !== f); }; };
 export const changed = () => listeners.forEach((f) => f());

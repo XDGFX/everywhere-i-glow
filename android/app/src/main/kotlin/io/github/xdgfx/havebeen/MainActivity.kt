@@ -3,6 +3,7 @@ package io.github.xdgfx.havebeen
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowInsets
 import android.webkit.WebChromeClient
@@ -23,7 +24,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val web = WebView(this)
-        web.setBackgroundColor(getColor(R.color.page))
+        web.setBackgroundColor(Color.TRANSPARENT)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.webChromeClient = WebChromeClient()

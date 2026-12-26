@@ -1,4 +1,4 @@
 <resources>
-    <color name="page">#141a33</color>
+    <color name="page">#2c0d64</color>
     <bool name="light_bars">false</bool>
 </resources>
