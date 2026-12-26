@@ -1,11 +1,11 @@
-/** Reach is how far the light carries in km, which stops growing at a few days. Longer stays burn hotter instead, from 0 to 1. */
+/** Reach is how far the light carries in km, and heat how hot it burns, from 0 to 1. Even living somewhere falls short of lighting a whole country the size of the UK. */
 export const STAYS = [
   { name: "Passed through", reach: 45, heat: 0 },
-  { name: "A day", reach: 120, heat: 0.05 },
-  { name: "A few days", reach: 300, heat: 0.15 },
-  { name: "A few weeks", reach: 300, heat: 0.4 },
+  { name: "A day", reach: 100, heat: 0.05 },
+  { name: "A few days", reach: 180, heat: 0.2 },
+  { name: "A few weeks", reach: 240, heat: 0.45 },
   { name: "Months", reach: 300, heat: 0.7 },
-  { name: "Lived there", reach: 300, heat: 1 },
+  { name: "Lived there", reach: 360, heat: 1 },
 ] as const;
 /** How readily near lights flow into one another, in km, and how many times that past its reach a light is still felt. */
 export const BLEND = 190, TAIL = 4;
