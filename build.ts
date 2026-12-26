@@ -48,7 +48,7 @@ const rough = quantize(simplify(weighted, quantile(weighted, 0.87)), 1e4);
 
 // Coast and borders come from one topology, so they simplify together and always meet. Every country survives:
 // its largest piece is always kept, small ones are simplified less, and the tiniest also get a disc of a visible size.
-const { fine, dots } = (() => {
+const { fine, close, dots } = (() => {
   let t: any = presimplify(label(structuredClone(atlasFine)));
   const main = new Map<string, { ring: any; km2: number; deg: number; arcs: string }>(), coords = (arcs: any): any => (feature(t, { type: "Polygon", arcs: [arcs] } as any) as any).geometry.coordinates[0];
   for (const g of t.objects.countries.geometries) for (const poly of g.type === "Polygon" ? [g.arcs] : g.arcs) {
@@ -59,6 +59,8 @@ const { fine, dots } = (() => {
   t = filter(t, (arcs: any, hole: boolean) => (!hole && keep.has(arcs.join())) || planarRingArea(coords(arcs)) >= 0.5);
   const geoms = t.objects.countries.geometries, limit = new Map<number, number>();
   for (const g of geoms) { const l = Math.min(0.5, (main.get(g.id)?.deg ?? 99) * 0.012); for (const a of (g.arcs ?? []).flat(9)) { const i = a < 0 ? ~a : a; limit.set(i, Math.min(l, limit.get(i) ?? 1)); } }
+  // The same outlines with several times the detail, for a country shown on its own.
+  const near = { ...t, arcs: t.arcs.map((a: any[], i: number) => a.map((pt) => [pt[0], pt[1], (pt[2] * 0.5) / Math.min(0.12, (limit.get(i) ?? 0.5) * 0.05)])) }, close: any = quantize(simplify(near, 0.5), 1e5);
   for (const [i, l] of limit) for (const pt of t.arcs[i]) pt[2] *= 0.5 / l;
   t.objects.land = mergeArcs(t, geoms);
   // Slivers left between disputed borders are not lakes.
@@ -71,10 +73,11 @@ const { fine, dots } = (() => {
     return [[code, +lon.toFixed(2), +lat.toFixed(2), code === "VAT" || code === "SMR" || (i >= 0 && next[i].length > 0) ? 1 : 0]];
   });
   console.log("discs for", dots.length, "tiny countries:", dots.map((d) => d[0] + (d[3] ? "*" : "")).join(" "));
-  return { fine: t, dots };
+  return { fine: t, close, dots };
 })();
 
 const cut: any = quantize(simplify(fine, 0.5), 1e5);
+console.log("close outlines", Math.round(JSON.stringify(close).length / 1024), "KB");
 const steps = (() => {
   const g: any = (feature(cut, cut.objects.land) as any), geo = g.geometry ?? g.features[0].geometry, rings = geo.coordinates.flat() as [number, number][][];
   const islands = dots.filter((d) => !d[3]).map(([, lon, lat]) => Array.from({ length: 13 }, (_, k) => [(lon as number) + (0.2 * Math.cos((k * Math.PI) / 6)) / Math.cos(((lat as number) * Math.PI) / 180), (lat as number) + 0.2 * Math.sin((k * Math.PI) / 6)] as [number, number]));
@@ -117,7 +120,7 @@ const fonts = (await Promise.all([
 type Page = { out: string; html: string; entry: string; example: unknown; embed?: string; tail?: string; coast?: unknown };
 async function page({ out, html, entry, example, embed = "", tail = "", coast = null }: Page) {
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: {
-    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __STEPS__: JSON.stringify(coast ? steps : null), __DOTS__: JSON.stringify(coast ? dots : []), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
+    __PLACES__: JSON.stringify(places), __TOPO__: JSON.stringify(small), __COAST__: JSON.stringify(coast), __CLOSE__: JSON.stringify(coast ? close : null), __STEPS__: JSON.stringify(coast ? steps : null), __DOTS__: JSON.stringify(coast ? dots : []), __TOPO_LOW__: JSON.stringify(rough), __CITIES__: JSON.stringify(cities), __EXAMPLE__: JSON.stringify(example) } });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
   await Bun.write(out, (await Bun.file(html).text()).replace("/*APP*/", () => js).replace("/*EMBED*/", embed).replace("/*FONTS*/", fonts));

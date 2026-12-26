@@ -103,7 +103,7 @@ function leaveLand() { if (!open) return; open = ""; names.replaceChildren(); ti
 /** The name above, the stays below. */
 function about(code: string) {
   const r = rows().find((x) => x.code === code), name = countryName.get(code)!; title.hidden = false; title.replaceChildren(caps(name), h("p", {}, r ? r.note : "Not been yet"));
-  sheet("land", ...(r?.lights.map((l) => row(disc(l.stay, l.faint), l.name, [stayLabel(l), l.when].filter(Boolean).join(", "), () => { const c = open, b = after; pick({ ...l }, () => land(c, b)); })) ?? []), h("button", { className: "row add", onclick: () => { const c = open, b = after; leaveLand(); door(c, () => land(c, b)); } }, h("span", { className: "grow" }, `Add a place in ${name}`)));
+  sheet("land", ...(r?.lights.map((l) => row(disc(l.stay, l.faint), l.name, [stayLabel(l), l.when].filter(Boolean).join(", "), () => { const c = open, b = after; pick({ ...l }, () => land(c, b)); })) ?? []), h("button", { className: "row add", onclick: () => { const c = open, b = after; leaveLand(); door(c, () => land(c, b)); } }, h("span", { className: "grow" }, "Add a place here")));
 }
 function label() {
   const w = landCanvas.clientWidth, taken: number[][] = []; names.replaceChildren();
