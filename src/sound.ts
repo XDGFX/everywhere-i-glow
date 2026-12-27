@@ -233,12 +233,25 @@ function ready() {
 
 /** Once round the chords. What is still ringing at the end is carried round to the start. */
 async function tune() {
-  const length = TUNE.length * BAR, all = await bake(length + 12, (d) => TUNE.forEach(([chord, notes], i) => bar(d, chord, notes, i * BAR)));
+  const length = TUNE.length * BAR, all = await bake(length + 12, (d) => TUNE.forEach(([chord, notes], i) => {
+    bar(d, chord, notes, i * BAR);
+    // Every other bar at most, so there is always room to breathe.
+    if (i % 2 && Math.random() < 0.8) run(d, chord, i * BAR);
+  }));
   for (const side of [0, 1]) {
     const x = all.getChannelData(side), end = Math.round(length * all.sampleRate);
     for (let i = end; i < x.length; i++) x[i - end] += x[i];
   }
   return all;
+}
+/** A chord without its bass, from middle C up and within reach of one hand. */
+const hand = (chord: number[]) => [...new Set(chord.slice(1).map((n) => 60 + (n % 12)))].sort((a, b) => a - b);
+/** A short run of plucks up or down the chord, on the half beat, dying away as it goes. */
+function run(d: Desk, chord: number[], at: number) {
+  const low = hand(chord), notes = [...low, ...low.map((n) => n + 12)].filter((n) => n < 80), size = 3 + Math.floor(Math.random() * 3);
+  const from = Math.floor(Math.random() * Math.max(1, notes.length - size + 1)), some = notes.slice(from, from + size), start = 3 + Math.floor(Math.random() * 6);
+  if (Math.random() < 0.4) some.reverse();
+  some.forEach((note, i) => pluck(d, note, at + ((start + i) * BAR) / 16 + Math.random() * 0.02, 0.034 - 0.004 * i, 0.6, 0.12 * i - 0.25, 0.9));
 }
 /** A chord that drifts into the next, spread slowly from the bottom up, with the tune far off above it. */
 function bar(d: Desk, chord: number[], notes: number[], at: number) {
@@ -346,8 +359,7 @@ export function pass(code: string) {
     passed.clear();
     if (resting || desk?.ctx !== ctx || muted()) return;
     const bar = Math.floor(Math.max(0, at - from) / BAR) % TUNE.length, when = Math.max(at, ctx.currentTime);
-    // Without its bass, an octave up, and all within reach of one hand.
-    const notes = [...new Set(TUNE[bar][0].slice(1).map((n) => 60 + (n % 12)))].sort((a, b) => a - b);
+    const notes = hand(TUNE[bar][0]);
     if (many === 1) {
       const all = [...notes, ...notes.map((n) => n + 12)].filter((n) => n < 80);
       // Up through the chord to its top, then down again.
