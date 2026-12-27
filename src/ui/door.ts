@@ -1,4 +1,5 @@
 import { geoDistance } from "d3-geo";
+import { base, likely } from "../likely";
 import { lightFor, lights } from "../map";
 import { closest, drawn, partsOf, rough } from "../outlines";
 import { countryName, findCountries, findTowns } from "../places";
@@ -19,10 +20,15 @@ function away(code: string, spot: [number, number]) {
 }
 const kind = (c?: Country) => (!c ? "dark" : c.been ? "been" : c.lights.every((l) => l.faint) ? "faint" : "");
 
-/** The one way in: every country, nearest first, with search on top. */
+/** Whether the globe has been turned by hand since the list opened. */
+let turned = false;
+globe.canvas.addEventListener("pointerdown", () => { turned = true; });
+
+/** The one way in: every country, likeliest first, with search on top. Turning the globe puts the nearest first instead. */
 export function door() {
   const list = h("div", { className: "hits" }), lit = new Map(countries(lights).map((c) => [c.code, c]));
   let turn = 0;
+  turned = false;
   const go = (code: string) => () => {
     field.blur();
     void lift(code, door);
@@ -47,15 +53,18 @@ export function door() {
     };
     some();
   };
-  const nearest = () => {
-    const { lon, lat } = globe.aim(), over = globe.country(lon, lat);
-    const order = known.map((code) => ({ code, d: code === over ? -1 : away(code, [lon, lat]) })).sort((a, b) => a.d - b.d);
-    list.replaceChildren(...order.map(({ code }) => country(code)));
+  const order = () => {
+    const from = turned ? globe.aim() : (base() ?? globe.aim()), { lon, lat } = from, over = globe.country(lon, lat);
+    const all = known.map((code) => {
+      const d = code === over ? -1 : away(code, [lon, lat]);
+      return { code, d: turned || d < 0 ? d : -likely(code, d) };
+    }).sort((a, b) => a.d - b.d);
+    list.replaceChildren(...all.map(({ code }) => country(code)));
     fill();
   };
   const field = searchField("Where have you been?", "Search for a country or town", (text) => {
     body.scrollTop = 0;
-    if (!text) return nearest();
+    if (!text) return order();
     const lands = findCountries(text).filter((c) => known.includes(c)).slice(0, 4), found = findTowns(text, 7);
     list.replaceChildren(...lands.map(country), ...found.map((t) => townRow(t, [t.region, countryName.get(t.country)].filter(Boolean).join(", "), () => {
       field.blur();
@@ -65,9 +74,9 @@ export function door() {
   });
   enterPicks(field, list);
   sheet("door", h("div", { className: "find" }, backButton("Close"), field), list);
-  nearest();
+  order();
   globe.settle();
   void globe.slide(0.27);
   onBack(home);
-  globe.onRest = () => { if (showing() === "door" && !field.value && body.scrollTop < 8) nearest(); };
+  globe.onRest = () => { if (showing() === "door" && !field.value && turned && body.scrollTop < 8) order(); };
 }

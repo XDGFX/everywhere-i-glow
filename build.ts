@@ -48,13 +48,15 @@ const fonts = (await Promise.all([
   face("Josefin Sans", "/josefin-sans/files/josefin-sans-latin-ext-100", "100", EXTENDED),
 ])).join("\n");
 
+const icon = Buffer.from(await Bun.file("src/touch-icon.png").arrayBuffer()).toString("base64");
+
 /** `tail` is run after the app, for checking it. */
 async function page(out: string, example: unknown, tail = "") {
   const data = { __PLACES__: places.map(({ at, ...p }) => p), __ZONES__: await Bun.file("data/zones.tsv").text(), __RECORDS__: await Bun.file("data/records.tsv").text(), __EXAMPLE__: example };
   const r = await Bun.build({ entrypoints: ["src/main.ts"], minify: true, target: "browser", define: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)])) });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
-  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*FONTS*/", fonts).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, shelves })).replace("/*APP*/", () => js));
+  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*FONTS*/", fonts).replace("/*ICON*/", icon).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, shelves })).replace("/*APP*/", () => js));
   console.log(out, Math.round(Bun.file(out).size / 1024), "KB");
 }
 await page("dist/index.html", null);

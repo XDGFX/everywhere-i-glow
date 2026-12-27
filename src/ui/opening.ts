@@ -5,6 +5,7 @@ import { door } from "./door";
 import { home } from "./home";
 import { app, globe, goBack, onPlus, onTally, showing } from "./stage";
 import { stats } from "./stats";
+import { leaveWelcome } from "./welcome";
 
 const SUNRISE = 4500;
 /** Where to start for someone whose time zone has no town of its own. */
@@ -34,7 +35,9 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   globe.onTap = (x, y) => {
     if (showing() === "door") return void goBack();
     const code = showing() ? undefined : at(x, y);
-    if (code) void lift(code, home);
+    if (!code) return;
+    leaveWelcome();
+    void lift(code, home);
   };
 
   globe.ball.look(lon, lat, 1);
