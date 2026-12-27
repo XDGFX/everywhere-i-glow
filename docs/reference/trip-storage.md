@@ -30,8 +30,25 @@ If the map can't be read, the previous version opens instead. Damaged files are 
 deleted or overwritten.
 
 On iPhones and iPads, Safari deletes a site's storage after a week of use without a tap on that site. A site added to
-the Home Screen is exempt, but [starts with its own empty storage](https://webkit.org/tracking-prevention/). So the
-first start offers the Home Screen before any place is added, and Settings has the steps for moving a map there.
+the Home Screen is exempt, but [starts with its own empty storage](https://webkit.org/tracking-prevention/). So once
+there's a place on the map, the web version suggests the Home Screen, and takes the map there in a link.
+
+## Maps in links
+
+`src/carry.ts` packs a map into about 7 characters a place, and `src/ui/move.ts` uses that in three ways:
+
+| From | To | How |
+|---|---|---|
+| Computer | Phone's browser | A QR code of the page's own address with `#map=`, for up to about 140 places |
+| Android browser | Android app | An `everywhereiglow://map/` link to the app by its ID, so no other app can take it |
+| Safari tab | Home Screen | `#map=` in the address while the steps are showing, because the Home Screen keeps the address it was added from |
+
+- The first two are hidden until [the app is on Google Play](android-build.md#google-play).
+- Browsers never send what follows `#` to the site. The page takes it out of the address as soon as it has read it,
+  but a browser that syncs its history may already have kept the link.
+- An empty map takes the new one straight away. Otherwise the person chooses which places to add. The Home Screen opens
+  the same link every time, so it is ignored there once a map has been saved.
+- A page opened from a file has no address to share, so its QR code goes to Google Play without the map.
 
 ## Backups
 

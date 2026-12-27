@@ -15,10 +15,11 @@ export const shout = h("div", { className: "shout", role: "status" });
 export const body = h("div", { className: "body" });
 export const panel = h("section", { className: "sheet", hidden: true }, body);
 
-const tip = h("p", { className: "hint", role: "status", hidden: true });
-/** Says what to try next, above the plus, until the next screen. */
-export function hint(text: string) {
-  tip.textContent = text;
+const tip = h("div", { className: "hint", role: "status", hidden: true });
+/** Says what to try next, above the plus, until the next screen. One with something to do can be closed instead. */
+export function hint(text: string, does?: { name: string; go: () => void; close: () => void }) {
+  tip.replaceChildren(...(does ? [h("button", { className: "does", onclick: does.go }, h("span", {}, text), h("b", {}, does.name)),
+    icon("close", "Close", () => { hint(""); does.close(); })] : [text]));
   tip.hidden = !text;
 }
 
@@ -73,8 +74,16 @@ let step = 0, sliding: Animation | null = null, leaving = false;
 /** Where the sheet's top edge rests on the page, once it is up. */
 let rest: number | null = null;
 const shift = () => new DOMMatrix(getComputedStyle(panel).transform).m42;
-export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "keep";
+export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "keep" | "app";
 export const showing = (): Screen | "" => (panel.hidden ? "" : (panel.dataset.kind as Screen));
+let gone = () => {};
+/** Runs once, when the sheet on show gives way to another or is put away. */
+export const onGone = (f: () => void) => { gone = f; };
+function leftSheet() {
+  const f = gone;
+  gone = () => {};
+  f();
+}
 /** Puts away the two buttons over the globe. */
 export function bare() {
   plus.classList.add("away");
@@ -82,6 +91,7 @@ export function bare() {
   tally.classList.add("away");
 }
 export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
+  leftSheet();
   toast("");
   hint("");
   step++;
@@ -122,6 +132,7 @@ moved.observe(panel);
 moved.observe(app);
 /** Puts the sheet away without going anywhere. */
 export function tuck() {
+  leftSheet();
   step++;
   if (panel.hidden) return;
   const from = shift();

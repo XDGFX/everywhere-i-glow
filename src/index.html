@@ -71,7 +71,7 @@ canvas{display:block;touch-action:none}
 [data-kind=door] .body{height:58vh;max-height:none}
 [data-kind=door] .body,[data-kind=add] .body{--lid:22px}
 [data-kind=stats] .body{height:74vh;max-height:none;--lid:20px}
-[data-kind=settings] .body,[data-kind=keep] .body,[data-kind=found] .body{max-height:76vh}
+[data-kind=settings] .body,[data-kind=keep] .body,[data-kind=app] .body,[data-kind=found] .body{max-height:76vh}
 header{display:flex;align-items:center;gap:4px;margin:0 0 12px -14px}
 header h1{font-size:22px;line-height:1.2;font-weight:600}
 h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
@@ -137,8 +137,11 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 .go{flex:1;background:var(--gold);color:var(--dark)}
 .quiet,.line{background:var(--lift)}
 .line{flex:1;font-weight:500;padding:0 8px}
+a:is(.go,.line){display:grid;place-items:center;text-decoration:none}
 .donate{display:block;margin-top:14px;-webkit-touch-callout:none}
-.donate:active{scale:.97}
+.signs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:10px}
+.sign{display:block;-webkit-touch-callout:none}
+.donate:active,.sign:active{scale:.97}
 details{font-size:14px}
 summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -160,6 +163,17 @@ ol{margin:12px 0 0;padding:0;list-style:none;counter-reset:step}
 li{display:flex;gap:14px;padding:10px 0;border-top:1px solid var(--lift);counter-increment:step}
 li::before{content:counter(step);flex:none;width:16px;font-weight:600;color:var(--gold)}
 .hint{position:absolute;left:0;right:0;bottom:calc(var(--foot) + var(--lifted) + var(--plus) + 14px);width:fit-content;max-width:min(320px,calc(100% - 40px));margin:auto;padding:10px 18px;text-align:center;text-wrap:balance;background:var(--paper);clip-path:polygon(0 3px,60% 0,100% 2px,99% 100%,40% 97%,1% 100%);pointer-events:none;animation:in .6s 1.6s both}
+.hint:has(.does){display:flex;align-items:center;padding:0 2px 0 18px;text-align:left;pointer-events:auto}
+.does{min-height:64px;padding:10px 0}
+.does span{display:block;font-size:14px;color:var(--soft)}
+.does b{font-weight:600;color:var(--gold)}
+.hint .icon svg{width:18px}
+.after{margin-top:12px}
+
+/* A map on its way to a phone */
+.code{width:min(248px,36vh);margin:18px auto 0;background:var(--ink);clip-path:polygon(0 1%,52% 0,100% 1.5%,99% 100%,47% 98.8%,1% 99.6%)}
+.code svg{display:block;width:100%;fill:var(--dark);shape-rendering:crispEdges}
+.scan{margin:14px 0 4px;text-align:center;text-wrap:balance}
 
 /* Stats */
 .facts{display:flex;justify-content:space-between;text-align:center;margin:0 4px 22px}

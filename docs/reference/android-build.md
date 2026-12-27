@@ -22,6 +22,9 @@ Upload `app-release.aab`. Play signs what it hands out, by default with a new ke
 before it reaches open testing or production, choose **Change key** and give it a copy of `release.jks`. Otherwise
 phones with an APK from here can never update from Play without uninstalling, which deletes their trips.
 
+The web version doesn't mention the app until `ON_PLAY` in `src/ui/move.ts` is true. Turn it on once the Play page is
+public and the version there can open `everywhereiglow://map/` links (`arrived` in `MainActivity.kt`).
+
 ## Signing key
 
 Android only installs an update signed with the same key as the app it replaces. If the key is lost,
