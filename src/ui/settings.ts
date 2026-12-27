@@ -36,15 +36,21 @@ async function chosen() {
 export function settings() {
   const line = (name: string, onclick: () => void) => h("button", { className: "line", onclick }, name);
   const link = (name: string, href: string) => h("a", { href, target: "_blank", rel: "noreferrer" }, name);
+  const more = (name: string, ...lines: Node[]) => h("details", { className: "soft" }, h("summary", {}, name), ...lines);
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),
     h("section", {}, h("h2", {}, "Backup"), h("div", { className: "acts" },
       line("Save a copy", () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
-      h("p", { className: "soft hint" }, "Reads a Google Timeline export or a Have Been file, and asks before adding anything. To export Timeline on Android, open Settings, then Location, Location services, Timeline, and Export Timeline data. The file never leaves your device.")),
-    h("section", { className: "credits soft" }, h("p", {}, "Have Been never sends your map anywhere. On Android, your phone's encrypted backup can include it."),
-      h("p", {}, "Towns and areas: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0. Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL. Borders: Natural Earth. Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL. Type: Figtree and Josefin Sans, OFL.")));
+      more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
+    more("Privacy and credits",
+      h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
+      h("p", {}, "Towns: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
+      h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
+      h("p", {}, "Borders: Natural Earth"),
+      h("p", {}, "Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL"),
+      h("p", {}, "Type: Figtree and Josefin Sans, OFL")));
   globe.roam();
   void globe.slide(above());
   globe.onRest = () => {};
