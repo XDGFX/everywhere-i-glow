@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="#try-it"><img src="docs/readme/play.svg" width="230" alt="Get it on Google Play"></a>&nbsp;
-  <a href="#try-it"><img src="docs/readme/web.svg" width="230" alt="Try it on the web"></a><br>
-  <sub>Both coming soon</sub>
+  <a href="https://everywhereiglow.app"><img src="docs/readme/web.svg" width="230" alt="Try it on the web"></a><br>
+  <sub>Google Play is coming soon</sub>
 </p>
 
 <img align="right" width="42%" src="docs/readme/australia.webp" alt="Australia lifted off the globe as a paper island, with lights at Sydney, Melbourne, Perth and Cairns">
@@ -61,7 +61,9 @@ Trips from elsewhere can go in [a file](docs/reference/import-file.md).
 
 ## Try it
 
-The Play Store and web versions are on their way. Until then, you can build it with [Bun](https://bun.sh):
+Open [everywhereiglow.app](https://everywhereiglow.app) in any browser. The Play Store version is on its way.
+
+You can also build it yourself with [Bun](https://bun.sh):
 
 ```sh
 bun install
@@ -71,7 +73,8 @@ bun run build
 Open `dist/index.html` for an empty map, or `dist/example.html` for one with made-up trips. There are separate steps for
 [the Android app](docs/reference/android-build.md).
 
-Your map stays on your device, apart from Android's own encrypted backup and copying it to a new phone.
+Your map stays on your device, apart from Android's own encrypted backup and copying it to a new phone. Here is the
+[privacy policy](PRIVACY.md).
 
 ## Licence and data
 

@@ -21,6 +21,8 @@ bun run android # APKs; set-up and signing are in docs/reference/android-build.m
 
 There are no tests or other gates yet.
 
+Every push to `main` publishes https://everywhereiglow.app: see `docs/reference/web-hosting.md`.
+
 Before asking Cal to approve any change to the app, give him a build to try. If the change works in a
 browser, link the built page, such as `dist/example.html`. If it needs Android, install the debug build on
 his phone: `bun run android`, then `adb install -r dist/apk/app-debug.apk`. If no phone is connected, say so.

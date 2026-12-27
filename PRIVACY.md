@@ -1,8 +1,9 @@
 # Everywhere I Glow privacy policy
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 This is the privacy policy for Everywhere I Glow, an Android app made by [XDGFX](https://github.com/XDGFX).
+The web version is covered [at the end](#the-web-version).
 
 **Your map stays on your phone. Nobody collects it, and I can't see it.** The app has no account, adverts or
 analytics, and no permission to use the internet.
@@ -46,6 +47,18 @@ policy, and the app tells it nothing about your map.
 
 Google Play has [its own privacy policy](https://policies.google.com/privacy) too. It can show me general figures
 about the app, such as how many people installed it and whether it crashed, but nothing from your map.
+
+## The web version
+
+The web version, at [everywhereiglow.app](https://everywhereiglow.app), works the same way: your map stays in your browser,
+and I can't see it. There is no account, and there are no adverts, analytics or cookies. Files you import are read in your browser.
+
+- **Opening the page.** It's hosted on GitHub Pages. Like any web host, GitHub sees your IP address when your browser
+  fetches the page, and [logs it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
+  [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+  covers that. I can't see those logs. Once open, the page is blocked from sending your map anywhere.
+- **Keeping and deleting.** Your map isn't backed up unless you save a copy. Clearing this site's data in your browser
+  deletes it, and some browsers do that by themselves if you don't visit for a while.
 
 ## Changes and questions
 
