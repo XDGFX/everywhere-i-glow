@@ -32,7 +32,7 @@ const KINDS: [what: string, most: (f: Figures) => number, note: (f: Figures) => 
   ["Most crowded", (f) => f.people / f.area, density],
   ["Emptiest", (f) => -f.people / f.area, density],
 ];
-/** A country has to be among this many of the world's 195 to hold a record, or a few trips would fill the page with dull ones. */
+/** A country has to be among this many of the world's 196 to hold a record, or a few trips would fill the page with dull ones. */
 const NOTABLE = 25;
 
 export type CountryRecord = { what: string; country: string; name: string; note: string };

@@ -27,6 +27,10 @@ How far a light carries on its own, set by its stay and the size of its country.
 A stay the person can't recall, usually from childhood. It glows blue and never counts.
 _Avoid_: Faint, forgotten
 
+**Country**:
+One of the 196 that count: the UN's 193 members, its two observers (Palestine and the Vatican), and Taiwan. Other places, such as Greenland, can be lit but don't count.
+_Avoid_: Nation, state
+
 **Been**:
 A country is been once it has a remembered stay longer than passed through.
 _Avoid_: Visited, counted
