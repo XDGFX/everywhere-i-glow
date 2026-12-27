@@ -10,14 +10,14 @@ import { badge } from "./pieces";
 import { settings } from "./settings";
 import { above, backButton, body, globe, onBack, sheet } from "./stage";
 
-/** A country's sticker and how much of it is lit. Coming back from the country returns to the same place in the list. */
+/** A country's sticker and how much of it is lit. */
 function entry(c: Country, i: number) {
   const open = () => {
     const at = body.scrollTop;
     void lift(c.code, () => stats(at));
   };
   return h("button", { style: `rotate:${[-3, 2, -1, 3, -2, 1][i % 6]}deg`, onclick: open }, badge(c.code, c.share),
-    h("span", { className: `num ${isWhole(c.share) ? "whole" : "soft"}` }, c.note));
+    h("span", { className: `num ${isWhole(c.share) ? "whole" : "soft"}` }, c.note.replace("under ", "<")));
 }
 
 /** How much of the world, then each continent with a sticker for every country been. Starts scrolled down to `at`. */
