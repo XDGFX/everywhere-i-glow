@@ -339,6 +339,8 @@ export const sticker = () => play((d, at) => {
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5));
 /** Something moving past. */
 export const whoosh = (volume: number, length: number) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
+/** The chord the music is on at some time, or would be if it were playing. */
+const chordAt = (time: number) => TUNE[Math.floor(Math.max(0, time - (band?.began ?? 0)) / BAR) % TUNE.length][0];
 /** Countries that have passed since the last note, waiting for the next. */
 const passed = new Set<string>();
 let phrase: ReturnType<typeof setTimeout> | undefined, free = 0, last = 67, step = 1;
@@ -358,8 +360,8 @@ export function pass(code: string) {
     const many = Math.min(4, passed.size);
     passed.clear();
     if (resting || desk?.ctx !== ctx || muted()) return;
-    const bar = Math.floor(Math.max(0, at - from) / BAR) % TUNE.length, when = Math.max(at, ctx.currentTime);
-    const notes = hand(TUNE[bar][0]);
+    const when = Math.max(at, ctx.currentTime);
+    const notes = hand(chordAt(at));
     if (many === 1) {
       const all = [...notes, ...notes.map((n) => n + 12)].filter((n) => n < 80);
       // Up through the chord to its top, then down again.
@@ -370,8 +372,20 @@ export function pass(code: string) {
     free = when + BAR / (many === 1 ? 4 : 2);
   }, (at - ctx.currentTime - 0.05) * 1000);
 }
-/** A country lifting off the globe, or sliding past: low and soft, because it happens so often. */
-export const lift = (volume = 1) => play((d, at) => air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2));
+/**
+ * A country lifting off the globe, or sliding past: a low breath of air, and a note for each place lit there, up to a
+ * hand's worth, from the chord the music is on.
+ */
+export const lift = (places: number, volume = 1) => play((d, at) => {
+  air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2);
+  const low = hand(chordAt(at)), notes = [...low, ...low.map((n) => n + 12)].slice(0, Math.min(places, 5));
+  notes.forEach((note, i) => pluck(d, note, at + 0.12 + i * 0.09, (0.075 * volume) / Math.sqrt(notes.length), 0.7, 0.12 * i - 0.25, 0.9));
+  // Nothing it passed on the way should answer back.
+  clearTimeout(phrase);
+  phrase = undefined;
+  passed.clear();
+  free = at + BAR / 4;
+});
 /** A country dropping back onto the globe. */
 export const land = () => play((d, at) => boom(d, at, 0.3, 0.09), "land");
 /** A light going out. */

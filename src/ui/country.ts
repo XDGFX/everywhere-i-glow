@@ -60,6 +60,7 @@ function tween(ms: number, f: (t: number) => void) {
   });
 }
 
+const litIn = (code: string) => lights.filter((l) => l.country === code).length;
 /** Lifts one country off the globe. It leaves from where it lies while the globe sinks away behind it. */
 export async function lift(code: string, back: () => void = home, light?: Light) {
   if (!drawn.includes(code)) return;
@@ -77,7 +78,7 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   about(code);
   if (light) pick(light, () => about(code));
   void globe.slide(AWAY, 800);
-  if (!globe.ball.calm) sound.lift();
+  sound.lift(litIn(code));
   await tween(680, (t) => {
     seat(start, 1 - (1 - t) ** 3.2);
     isle.style.opacity = String(Math.min(1, t * 9));
@@ -261,7 +262,7 @@ export function swiping() {
       return;
     }
     const edge = Math.sign(far) * isle.clientWidth * 1.1;
-    sound.lift(0.7);
+    sound.lift(litIn(to), 0.7);
     leaving = glide(190, (t) => { slip = x0 + (edge - x0) * t * t; });
     const gone = await leaving;
     leaving = null;
