@@ -3,7 +3,7 @@ import { EARTH } from "./globe/vector";
 import { lights } from "./map";
 
 /** The countries people travel to most, very roughly in order. */
-const DRAWS = `FRA ESP USA ITA TUR MEX GBR DEU GRC JPN THA AUT CHN PRT MYS NLD CAN ARE HRV VNM IDN KOR SGP CHE IND EGY MAR IRL CZE BEL POL HUN
+const DRAWS = `FRA ESP USA ITA TUR MEX GBR DEU GRC JPN THA AUT CHN PRT MYS NLD CAN ARE HRV VNM IDN KOR SGP HKG CHE IND EGY MAR IRL CZE BEL POL HUN
 DNK SWE AUS NZL ZAF BRA NOR ISL ARG PER PHL KHM LKA DOM CUB CRI TUN COL CHL JOR FIN MLT CYP KEN TZA NPL FJI`.split(/\s+/);
 const draw = new Map(DRAWS.map((code, i) => [code, 1 / (i + 9)]));
 

@@ -12,6 +12,8 @@ export const row = (left: Node | null, name: string, note: string, onclick: () =
 /** A light as a dot: the longer the stay, the bigger. */
 export const dot = (l: Light) => h("span", { className: `dot${l.faint ? " cool" : ""}${l.stay === 0 ? " pass" : ""}`, style: `--d:${8 + l.stay * 5}px` }, h("i"));
 export const nothing = () => h("p", { className: "soft none" }, "Nothing by that name. Try the nearest bigger town.");
+/** The region and country a town is in. */
+export const whereabouts = (t: Town) => [t.region, countryName.get(t.country)].filter(Boolean).join(", ");
 export function townRow(t: Town, note: string, go: () => void) {
   const l = saved(t);
   return row(l ? dot(l) : null, t.name, l ? stayName(l) : note, go);
@@ -20,9 +22,14 @@ export function searchField(placeholder: string, label: string, oninput: (text: 
   const field = h("input", { className: "field", type: "search", placeholder, autocomplete: "off", "aria-label": label, oninput: () => oninput(field.value.trim()) });
   return field;
 }
-/** Enter chooses the first thing found. */
-export const enterPicks = (field: HTMLInputElement, list: HTMLElement) => {
-  field.onkeydown = (e) => { if (e.key === "Enter") list.querySelector("button")?.click(); };
+/** Enter chooses the first thing found, or ticks it. */
+export const enterPicks = (field: HTMLInputElement, list: HTMLElement, then = () => {}) => {
+  field.onkeydown = (e) => {
+    const first = list.querySelector<HTMLElement>("button, input");
+    if (e.key !== "Enter" || !field.value || !first) return;
+    if (!(first instanceof HTMLInputElement && first.checked)) first.click();
+    then();
+  };
 };
 
 /** A country's outline as a path in a square, without its far-flung scraps, which Gaza is only just too big to be. The square starts `back` before the origin. */

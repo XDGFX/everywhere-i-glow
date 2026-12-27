@@ -1,13 +1,13 @@
 import { geoDistance } from "d3-geo";
 import { base, likely } from "../likely";
-import { lightFor, lights } from "../map";
+import { lightFor, lights, plural } from "../map";
 import { closest, drawn, partsOf, rough } from "../outlines";
 import { countryName, findCountries, findTowns } from "../places";
 import { countries, type Country } from "../tally";
-import { lift } from "./country";
-import { h } from "./dom";
+import { goRound, lift } from "./country";
+import { h, icon } from "./dom";
 import { home } from "./home";
-import { enterPicks, nothing, row, searchField, small, townRow } from "./pieces";
+import { enterPicks, nothing, row, searchField, small, townRow, whereabouts } from "./pieces";
 import { backButton, body, globe, onBack, sheet, showing } from "./stage";
 
 const known = drawn.filter((c) => countryName.has(c));
@@ -24,7 +24,17 @@ const kind = (c?: Country) => (!c ? "dark" : c.been ? "been" : c.lights.every((l
 let turned = false;
 globe.canvas.addEventListener("pointerdown", () => { turned = true; });
 
-/** The one way in: every country, likeliest first, with search on top. Turning the globe puts the nearest first instead. */
+/** The countries ticked, in order, while choosing several. */
+let ticks: Set<string> | null = null;
+const done = () => {
+  ticks = null;
+  home();
+};
+
+/**
+ * The one way in: every country, likeliest first, with search on top. Turning the globe puts the nearest first instead.
+ * Several can be ticked, to go round them one after another.
+ */
 export function door() {
   const list = h("div", { className: "hits" }), lit = new Map(countries(lights).map((c) => [c.code, c]));
   let turn = 0;
@@ -33,9 +43,34 @@ export function door() {
     field.blur();
     void lift(code, door);
   };
-  const country = (code: string) => {
+  /** Whether something was ticked since the last search, so the next one starts afresh. */
+  let ticked = false;
+  const start = h("button", { className: "go", onclick: () => goRound([...ticks!], door, done) }), acts = h("div", { className: "acts last" }, start);
+  const count = () => {
+    many.setAttribute("aria-pressed", String(!!ticks));
+    acts.hidden = !ticks;
+    start.disabled = !ticks?.size;
+    start.textContent = ticks?.size ? `Choose places in ${plural(ticks.size, "country", "countries")}` : "Tick some countries";
+  };
+  const many = icon("ticks", "Choose several countries", () => {
+    ticks = ticks ? null : new Set();
+    count();
+    search(field.value.trim());
+  });
+  const tickable = (code: string, slot: Node, note: string, cls: string) => {
+    const box = h("input", { type: "checkbox", id: `tick-${code}`, checked: ticks!.has(code), onchange: () => {
+      if (box.checked) ticks!.add(code);
+      else ticks!.delete(code);
+      ticked = !!field.value;
+      field.blur();
+      count();
+    } });
+    return h("div", { className: "top" }, h("label", { className: `row ${cls}`, htmlFor: box.id }, slot, h("span", { className: "grow" }, countryName.get(code)!), h("span", { className: "soft num" }, note)), box);
+  };
+  const country = (code: string, why = "") => {
     const c = lit.get(code), slot = h("span", { className: "slot" });
     slot.dataset.code = code;
+    if (ticks) return tickable(code, slot, why || (c?.been ? c.note.replace(" lit", "") : ""), kind(c));
     return row(slot, countryName.get(code)!, c?.been ? c.note.replace(" lit", "") : "", go(code), kind(c));
   };
   // Outlines take a moment to draw, so they arrive a few at a time.
@@ -59,24 +94,46 @@ export function door() {
       const d = code === over ? -1 : away(code, [lon, lat]);
       return { code, d: turned || d < 0 ? d : -likely(code, d) };
     }).sort((a, b) => a.d - b.d);
-    list.replaceChildren(...all.map(({ code }) => country(code)));
+    const codes = new Set([...(ticks ?? []), ...all.map(({ code }) => code)]);
+    list.replaceChildren(...[...codes].map((code) => country(code)));
     fill();
   };
-  const field = searchField("Where have you been?", "Search for a country or town", (text) => {
+  const search = (text: string) => {
     body.scrollTop = 0;
+    ticked = false;
     if (!text) return order();
-    const lands = findCountries(text).filter((c) => known.includes(c)).slice(0, 4), found = findTowns(text, 7);
-    list.replaceChildren(...lands.map(country), ...found.map((t) => townRow(t, [t.region, countryName.get(t.country)].filter(Boolean).join(", "), () => {
+    const lands = findCountries(text).filter((c) => known.includes(c)).slice(0, 4), found = findTowns(text, 7), none = text.length > 1 && !lands.length && !found.length ? [nothing()] : [];
+    if (ticks) {
+      // Only countries are ticked, so a town finds the one it is in.
+      const why = new Map(lands.map((c) => [c, ""]));
+      for (const t of found) if (!why.has(t.country)) why.set(t.country, t.name);
+      list.replaceChildren(...[...why].map(([c, w]) => country(c, w)), ...none);
+      return fill();
+    }
+    list.replaceChildren(...lands.map((c) => country(c)), ...found.map((t) => townRow(t, whereabouts(t), () => {
       field.blur();
       void lift(t.country, door, lightFor(t));
-    })), ...(text.length > 1 && !lands.length && !found.length ? [nothing()] : []));
+    })), ...none);
     fill();
+  };
+  const field = searchField("Where have you been?", "Search for a country or town", search);
+  const afresh = () => {
+    if (!ticked) return;
+    field.value = "";
+    search("");
+  };
+  field.onfocus = afresh;
+  enterPicks(field, list, () => {
+    // Ready for the next to be typed.
+    if (!ticks) return;
+    field.focus();
+    afresh();
   });
-  enterPicks(field, list);
-  sheet("door", h("div", { className: "find" }, backButton("Close"), field), list);
+  count();
+  sheet("door", h("div", { className: "find" }, backButton("Close"), field, many), list, acts);
   order();
   globe.settle();
   void globe.slide(0.27);
-  onBack(home);
+  onBack(done);
   globe.onRest = () => { if (showing() === "door" && !field.value && turned && body.scrollTop < 8) order(); };
 }

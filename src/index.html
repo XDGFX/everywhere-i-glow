@@ -128,16 +128,19 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 .dial input::-moz-range-thumb{border:0;border-radius:0;width:60px;height:60px;background:radial-gradient(circle,var(--core) calc(var(--r)*.58),var(--mid) calc(var(--r)*.6) var(--r),transparent calc(var(--r) + 1px))}
 .dial i{position:absolute;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--ink);opacity:.55;pointer-events:none}
 .switch{display:flex;align-items:center;justify-content:space-between;min-height:52px}
-.switch input,.group input{appearance:none;width:26px;height:26px;margin:0;background:var(--lift);clip-path:polygon(4% 0,96% 5%,100% 96%,0 100%)}
-.group input{flex:none}
-.switch.warm input:checked,.group input:is(:checked,:indeterminate){background:var(--gold) linear-gradient(var(--paper),var(--paper)) center/12px 12px no-repeat}
-.group input:indeterminate{background-size:14px 4px}
+.switch input,.top input{appearance:none;width:26px;height:26px;margin:0;background:var(--lift);clip-path:polygon(4% 0,96% 5%,100% 96%,0 100%)}
+.top input{flex:none}
+.switch.warm input:checked,.top input:is(:checked,:indeterminate){background:var(--gold) linear-gradient(var(--paper),var(--paper)) center/12px 12px no-repeat}
+.top input:indeterminate{background-size:14px 4px}
 .switch input:checked{background:var(--cool) linear-gradient(var(--paper),var(--paper)) center/12px 12px no-repeat}
 .switch input:focus-visible{background-color:var(--gold)}
 /* What an import found, by country. */
 .group{border-top:1px solid var(--lift)}
 .group:first-child{margin-top:12px;border:0}
 .top{display:flex;align-items:center;gap:14px}
+[data-kind=door] .top+.top{border-top:1px solid var(--lift)}
+[data-kind=door] .find{margin-right:-14px}
+.icon[aria-pressed=true]{color:var(--gold)}
 .within{padding-left:12px}
 .within .row{font-size:16px;border-top:1px solid var(--lift)}
 .within .row .soft{line-height:1.25}

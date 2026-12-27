@@ -1,16 +1,16 @@
 import { nearest } from "../areas";
 import { clamp } from "../globe/vector";
 import type { Light } from "../light";
-import { draft, lightFor, lights } from "../map";
+import { draft, lightFor, lights, places, trouble } from "../map";
 import { drawn } from "../outlines";
-import { towns } from "../places";
+import { countryName, towns } from "../places";
 import { isWhole } from "../share";
 import * as sound from "../sound";
 import { countries, country, stayName } from "../tally";
 import { add, pick } from "./choose";
 import { hurry } from "./celebrate";
-import { h } from "./dom";
-import { home } from "./home";
+import { h, toast } from "./dom";
+import { home, sweep } from "./home";
 import { caps, dot, row } from "./pieces";
 import { FALL, splash } from "./splash";
 import { app, backButton, globe, island, isle, names, onBack, onPlus, plus, sheet, showing, title } from "./stage";
@@ -21,6 +21,31 @@ export let open = "";
 let guest = "";
 /** Where leaving goes. */
 let from: () => void = () => home();
+
+/** Countries being gone round one after another, and what to do after the last. */
+export let round: { codes: string[]; before: number; done: () => void } | null = null;
+/** Goes round some countries, choosing places in each. Back from the first leads to `back`. */
+export function goRound(codes: string[], back: () => void, done: () => void) {
+  round = { codes, before: lights.length, done };
+  void lift(codes[0], back);
+}
+/** On to the next country, or everything lights up after the last. */
+export function onward() {
+  const { codes, before, done } = round!, to = codes[codes.indexOf(open) + 1];
+  return h("button", { className: "go", onclick: () => {
+    if (to) return void slideTo(to, -1);
+    from = () => {
+      const n = lights.length - before;
+      done();
+      if (n <= 0) return;
+      void sweep();
+      if (!trouble) toast(`Lit up ${places(n)}.`);
+    };
+    leave();
+  } }, to ? `Next: ${countryName.get(to)}` : "Done");
+}
+/** Slides to another country from the right, or from the left if `way` is 1. */
+let slideTo = async (_to: string, _way: number) => {};
 
 /** How far out of sight the globe goes. */
 const AWAY = -1.9;
@@ -94,6 +119,11 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   });
   if (open === code) label();
 }
+/** From the country on show to choosing a stay in another, which leads back to the same place. */
+export function cross(light: Light) {
+  if (round && !round.codes.includes(light.country)) round.codes.splice(round.codes.indexOf(open) + 1, 0, light.country);
+  return lift(light.country, from, light);
+}
 /** Straight to its own place, for lighting somewhere before the island has arrived. */
 export function arrive() {
   seat(SIDE, 1);
@@ -104,6 +134,7 @@ function leave() {
   if (!open) return;
   const code = open;
   open = "";
+  round = null;
   names.replaceChildren();
   title.hidden = true;
   // Whatever it was before, the globe comes back to where this country fits.
@@ -139,6 +170,7 @@ function leave() {
 /** Puts it away unseen. */
 export function drop() {
   open = "";
+  round = null;
   names.replaceChildren();
   isle.hidden = title.hidden = true;
 }
@@ -150,7 +182,9 @@ export function about(code: string) {
     label();
   };
   title.hidden = false;
-  title.replaceChildren(caps(c.name), h("p", {}, c.note));
+  const at = round?.codes.indexOf(code) ?? -1;
+  title.replaceChildren(caps(c.name), h("p", {}, round ? `${at + 1} of ${round.codes.length}` : c.note));
+  if (round) return add(at > 0 ? () => void slideTo(round!.codes[at - 1], 1) : leave);
   if (!c.lights.length) return add(leave);
   sheet("land", h("header", {}, backButton(), h("h1", {}, "Stays")), ...c.lights.map((l) => row(dot(l), l.name, [stayName(l), l.when].filter(Boolean).join(", "), () => pick(l, again))));
   onBack(leave);
@@ -223,6 +257,7 @@ export function swiping() {
   };
   /** Which country a swipe leads to, if any. */
   const next = (far: number) => {
+    if (round) return (Math.abs(far) >= FAR && showing() === "add" && round.codes[round.codes.indexOf(open) + (far < 0 ? 1 : -1)]) || "";
     const been = countries(lights).map((c) => c.code), all = been.includes(guest) ? been : [guest, ...been];
     const free = showing() === "land" || (showing() === "add" && !been.includes(open)), to = all.at((all.indexOf(open) + (far < 0 ? 1 : -1)) % all.length)!;
     return Math.abs(far) >= FAR && free && to !== open ? to : "";
@@ -267,14 +302,18 @@ export function swiping() {
       if (settled) rest();
       return;
     }
-    const edge = Math.sign(far) * isle.clientWidth * 1.1;
+    await go(to, Math.sign(far), x0, () => !!next(far));
+  };
+  /** Slides one country off and another on. `still` is whether that is still wanted once the first has gone. */
+  const go = async (to: string, way: number, x0: number, still: () => boolean) => {
+    const edge = way * isle.clientWidth * 1.1;
     sound.lift(notes(to), 0.7);
     leaving = glide(190, (t) => { slip = x0 + (edge - x0) * t * t; });
     const gone = await leaving;
     leaving = null;
     if (!gone) return;
     // Something else may have been opened meanwhile.
-    if (!next(far)) {
+    if (!still()) {
       slip = lean = 0;
       put();
       return rest();
@@ -285,9 +324,16 @@ export function swiping() {
     const landed = await glide(560, (t) => {
       const left = (1 - t) ** 4;
       slip = -edge * left;
-      lean = -Math.sign(far) * 0.6 * left;
+      lean = -way * 0.6 * left;
     });
     if (landed) rest();
+  };
+  slideTo = async (to, way) => {
+    if (leaving) return;
+    const code = open;
+    names.replaceChildren();
+    island.busy = true;
+    await go(to, way, 0, () => open === code);
   };
   isle.onpointerup = isle.onpointercancel = (e) => void end(e);
 }
