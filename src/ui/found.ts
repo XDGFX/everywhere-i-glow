@@ -4,10 +4,10 @@ import { canUndo, gather, lights, offers, places, plural, readBackup, settled, t
 import { countryName } from "../places";
 import { readTimeline, staysIn } from "../timeline";
 import { h, toast } from "./dom";
-import { home } from "./home";
+import { home, sweep } from "./home";
 import { dot } from "./pieces";
 import { settings } from "./settings";
-import { backButton, globe, onBack, sheet, showing } from "./stage";
+import { backButton, onBack, sheet, showing } from "./stage";
 
 let turn = 0;
 /** The app's own files are far smaller than this, in bytes, and Timeline exports are mostly far bigger. */
@@ -89,7 +89,7 @@ function choose(fresh: Offer[], had: number) {
 function light(some: Light[]) {
   gather(some);
   home();
-  void globe.sweep();
+  void sweep();
   if (!trouble) toast(`Lit up ${places(some.length)}.`, canUndo() ? { name: "Undo", go: undo } : undefined);
 }
 export function undo() {

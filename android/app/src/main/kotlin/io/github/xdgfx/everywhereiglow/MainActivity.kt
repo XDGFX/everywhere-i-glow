@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Insets
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -47,6 +48,8 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.setBackgroundColor(getColor(R.color.page))
         web.settings.javaScriptEnabled = true
+        // Only for whether sounds are on. The map is kept in files.
+        web.settings.domStorageEnabled = true
         web.addJavascriptInterface(Bridge(), "Android")
         web.webChromeClient = Chrome()
         web.webViewClient = Page()
@@ -128,6 +131,10 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setAside(slot: String) = files.setAside(slot)
+
+        /** Whether the phone is on silent or vibrate, which would otherwise only quieten calls and notifications. */
+        @JavascriptInterface
+        fun silent(): Boolean = getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL
 
         @JavascriptInterface
         fun export(name: String, text: String) = runOnUiThread {

@@ -2,6 +2,7 @@ import { km } from "../distance";
 import { STAYS, type Light } from "../light";
 import { backup, lights, setDraft } from "../map";
 import { areas, here } from "../places";
+import { tick } from "../sound";
 import { exportBackup } from "../trips";
 import { h } from "./dom";
 import { door } from "./door";
@@ -76,6 +77,7 @@ export function welcome() {
       setDraft(l);
       tag.textContent = STAYS[stay].name;
       tag.hidden = false;
+      tick(stay);
       const reach = STAYS[stay].reach;
       if (stay === 1) await globe.bloom(l, true);
       else await globe.grow(l, was / reach, 900);

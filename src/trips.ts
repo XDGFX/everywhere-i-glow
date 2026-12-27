@@ -10,7 +10,7 @@ type Shelf = {
 };
 /** The Android side is `Bridge` in MainActivity.kt. */
 declare global {
-  interface Window { Android?: Shelf & { export(name: string, text: string): void } }
+  interface Window { Android?: Shelf & { export(name: string, text: string): void; silent(): boolean } }
 }
 
 const KEYS: Record<Slot, string> = { trips: "have-been.v1", previous: "have-been.v1.previous" };

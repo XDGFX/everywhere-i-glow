@@ -26,6 +26,8 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 | Before the last change | `files/trips/previous.json` | `have-been.v1.previous` |
 | Couldn't be read | `files/trips/damaged-*.json` | `have-been.damaged.*` |
 
+Whether sounds are on is `have-been.sound` in local storage on both, and is never backed up.
+
 If the map can't be read, the previous version opens instead. Damaged files are moved aside, never
 deleted or overwritten.
 

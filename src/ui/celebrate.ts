@@ -3,6 +3,7 @@ import type { Light } from "../light";
 import { lights } from "../map";
 import { official } from "../places";
 import { completes, isWhole, whole } from "../share";
+import * as sound from "../sound";
 import { continents, countBeen, country, percent, stayName } from "../tally";
 import { flock } from "./birds";
 import { about, arrive, drop, fitted, label, open } from "./country";
@@ -25,6 +26,16 @@ const soft = (v: number) => {
 /** Past its end and back, like a spring. */
 const spring = (x: number) => 1 + 2.6 * (x - 1) ** 3 + 1.6 * (x - 1) ** 2;
 const quick = (x: number) => 1 - (1 - x) ** 2;
+
+/** Runs each thing as its time comes, in seconds. Anything a skip jumps over is left out. */
+function cues(...all: [at: number, go: () => void][]) {
+  return (s: number) => {
+    while (all.length && s >= all[0][0]) {
+      const [at, go] = all.shift()!;
+      if (s - at < 0.3) go();
+    }
+  };
+}
 
 function news(l: Light, first: boolean) {
   if (first && official.has(l.country)) return `Your ${nth(countBeen(lights))} country`;
@@ -63,7 +74,11 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
     if (hurry) onBack(skip);
   });
 
+  const hear = cues([0, () => sound.gather(GATHER)], [GATHER, () => { sound.light(l); sound.pass(1, 1.6); }], ...(prize ? [[GATHER + 1.1, sound.sticker] as [number, () => void]] : []));
+  // With movement turned off it is over at once.
+  if (globe.ball.calm) sound.light(l);
   const draw = (s: number) => {
+    hear(s);
     const g = clamp(s / GATHER), gather = g * g * (3 - 2 * g), b = Math.max(0, s - GATHER), left = length - s, strength = soft((left - 0.25) / 0.6);
     const hop = (at: number, over: number) => Math.sin(Math.PI * clamp((b - at) / over)) ** 2, burst = b ? spring(clamp(b / 0.95)) : 0;
     island.yaw = (2 * Math.PI + 0.18) * soft(clamp(b / 2.3) ** 0.72) - 0.18 * gather;
@@ -145,7 +160,11 @@ async function finale(l: Light, say: string) {
   const prize = shout.lastElementChild as HTMLElement;
   shout.before(night);
 
+  const glints = Array.from({ length: 16 }, (_, i): [number, () => void] => [T.spread + (T.spreadBy - T.spread) * (i / 16) ** 0.8, () => sound.glint(0.5 + i / 24)]);
+  const hear = cues([0, () => sound.act(0, 2.8)], [T.black, () => sound.pass(0.7, 2.6)], [T.spread - 0.4, () => sound.act(1, 2.6)], ...glints, [T.news, () => { sound.act(2, 3); sound.light(l); }], [T.news + 1, sound.sticker]);
+  if (calm) sound.light(l);
   const draw = (s: number) => {
+    hear(s);
     const since = (at: number, over: number) => clamp((s - at) / over), left = T.end - s;
     night.style.opacity = String(away ? 1 - since(T.black, 0.5) : soft(s / T.black));
     if (s < T.black) return;

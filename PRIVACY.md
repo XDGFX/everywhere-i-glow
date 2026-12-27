@@ -14,6 +14,7 @@ analytics, and no permission to use the internet.
   anything you write under "When".
 - **Your map as it was before your last change,** in case the new one can't be opened. If a saved map is ever
   damaged, that file is kept as well.
+- **Whether sounds are on.**
 
 The app never asks for your phone's location. The globe starts near you by looking at your phone's time zone.
 
