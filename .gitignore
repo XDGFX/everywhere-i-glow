@@ -5,6 +5,7 @@ dist/
 # Location history is private: never commit it.
 Timeline*.json
 location-history*.json
-have-been-backup*.json
+have-been-*.json
+everywhere-i-glow-*.json
 *.jks
 *.apk

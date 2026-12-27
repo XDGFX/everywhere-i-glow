@@ -5,7 +5,7 @@ import { openTrips, saveTrips } from "./trips";
 
 declare const __EXAMPLE__: Light[] | null;
 
-const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
+const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Everywhere I Glow and open it again.";
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const places = (n: number) => plural(n, "place", "places");
 
@@ -67,7 +67,7 @@ function change(next: Light[]) {
   trouble = canSave || __EXAMPLE__ ? "" : UNREACHABLE;
   if (canSave) try { saveTrips(backup()); } catch (e) {
     console.error("Could not save the map", e);
-    trouble = "Your last change couldn't be saved. Save a copy from Settings before you close Have Been.";
+    trouble = "Your last change couldn't be saved. Save a copy from Settings before you close Everywhere I Glow.";
   }
   for (const f of listeners) f();
 }

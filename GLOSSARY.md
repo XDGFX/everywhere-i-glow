@@ -1,4 +1,4 @@
-# Have Been
+# Everywhere I Glow
 
 A personal map of where someone has been, drawn as light rather than ticked-off countries.
 

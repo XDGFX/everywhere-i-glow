@@ -26,7 +26,7 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /** The page's made-up address. Nothing is ever fetched from it. */
-private const val HOME = "https://have-been.invalid/"
+private const val HOME = "https://everywhere-i-glow.invalid/"
 private const val EXPORT = 1
 private const val IMPORT = 2
 private const val EXPORTING = "exporting"

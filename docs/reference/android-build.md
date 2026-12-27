@@ -28,4 +28,5 @@ Without them, `bun run android` still works but the release APK comes out unsign
 ## Things that would lose trips
 
 Trips are files belonging to the app's ID, `io.github.xdgfx.havebeen`. Changing the ID starts an empty
-map, and uninstalling deletes them. [Trip storage](trip-storage.md) covers the files and backups.
+map, and uninstalling deletes them. The app was called Have Been until December 2026, and the ID, the
+key's folder and the web version's storage names still use it for this reason. [Trip storage](trip-storage.md) covers the files and backups.
