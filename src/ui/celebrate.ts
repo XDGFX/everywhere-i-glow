@@ -77,7 +77,7 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
 
   const hear = cues([
     { at: 0, go: () => sound.gather(GATHER) },
-    { at: GATHER, go: () => sound.light(l), kept: true },
+    { at: GATHER, go: () => sound.light(l, 1, first && !!birds), kept: true },
     { at: GATHER, go: () => sound.whoosh(1, 1.6) },
     ...(prize ? [{ at: GATHER + 1.1, go: sound.sticker }] : []),
   ]);
@@ -168,7 +168,11 @@ async function finale(l: Light, say: string) {
     { at: 0, go: () => sound.finale("night", 2.8) },
     { at: T.black, go: () => sound.whoosh(0.7, 2.6) },
     { at: T.spread - 0.4, go: () => sound.finale("spread", 2.6) },
-    ...Array.from({ length: 16 }, (_, i): Cue => ({ at: T.spread + (T.spreadBy - T.spread) * (i / 16) ** 0.8, go: () => sound.glint(0.5 + i / 24) })),
+    ...Array.from({ length: 16 }, (_, i): Cue => {
+      const at = T.spread + (T.spreadBy - T.spread) * (i / 16) ** 0.8;
+      // One any later would cut short what is felt with the news.
+      return { at, go: () => sound.glint(0.5 + i / 24, at < T.news ? (i + 1) / 16 : 0) };
+    }),
     { at: T.news, go: () => { sound.finale("news", 3); sound.light(l); }, kept: true },
     { at: T.news + 1, go: sound.sticker },
   ].sort((a, b) => a.at - b.at));
