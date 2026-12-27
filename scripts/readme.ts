@@ -66,7 +66,7 @@ await save("hero", 1000, 500, "Have Been", `
   ${cut("M16 18 512 11 984 19 980 480 480 486 19 478Z", ["#2b2262", "#f3a38f"], photo("horizon", -1, 5, 1002, 489), 18)}
   ${letters("HAVE BEEN", { x: 500, y: 172, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
 await save("australia", 420, 310, "Australia", `<g transform="rotate(1.200 210 155)">
-  ${cut("M18 20 214 14 404 19 401 286 208 290 21 285Z", ["#2b2262", "#f3a38f"], photo("australia", 24, -164, 372, 744))}</g>`, "dist/readme");
+  ${cut("M18 20 214 14 404 19 401 286 208 290 21 285Z", ["#2b2262", "#f3a38f"], photo("australia", 14, -181, 392, 784))}</g>`, "dist/readme");
 
 /** A button: a small picture beside two lines of lettering. */
 const button = (name: string, small: string, big: string, window: string, sky: string[], scene: string) => save(name, 330, 100, `${small} ${big}`, `
