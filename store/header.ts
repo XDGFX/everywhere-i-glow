@@ -7,7 +7,7 @@ const W = 1024, H = 500, SKY = 320;
 export async function header(out: string) {
   const p = await app(W, H, 2);
   await p.addStyleTag({ content: "#app>:not(canvas){display:none!important}" });
-  await look(p, { lon: 14, lat: -11, zoom: 3.4, up: -1.5 });
+  await look(p, { lon: 14, lat: -11, zoom: 5.29, up: -1.475 });
   const sky = picture(await p.screenshot());
   await p.close();
   await draw(`${out}/header.jpg`, W, H, `<img src="${sky}" style="position:absolute;inset:0;width:${W}px">
