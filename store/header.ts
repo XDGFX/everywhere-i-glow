@@ -11,5 +11,5 @@ export async function header(out: string) {
   const sky = picture(await p.screenshot());
   await p.close();
   await draw(`${out}/header.jpg`, W, H, `<img src="${sky}" style="position:absolute;inset:0;width:${W}px">
-    <div style="position:absolute;inset:0 0 auto;height:${SKY}px;display:grid;place-items:center;font:100 52px/1 Josefin;letter-spacing:.16em;text-indent:.16em;-webkit-text-stroke:1.2px #fdf0ea">HAVE BEEN</div>`);
+    <div style="position:absolute;inset:0 0 auto;height:${SKY}px;display:grid;place-items:center;font:100 52px/1 Josefin;letter-spacing:.16em;text-indent:.16em;-webkit-text-stroke:1.2px #fdf0ea">EVERYWHERE I GLOW</div>`);
 }
