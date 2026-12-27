@@ -64,7 +64,7 @@ const photo = (name: string, x: number, y: number, w: number, h: number) => `<im
 // The Play Store's header, in a paper edge.
 await save("hero", 1000, 500, "Have Been", `
   ${cut("M16 18 512 11 984 19 980 480 480 486 19 478Z", ["#2b2262", "#f3a38f"], photo("horizon", -1, 5, 1002, 489), 18)}
-  ${letters("HAVE BEEN", { x: 500, y: 259, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
+  ${letters("HAVE BEEN", { x: 500, y: 172, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
 await save("australia", 1000, 480, "Australia", `
   ${cut("M20 22 490 14 980 24 974 436 520 444 24 432Z", ["#2b2262", "#f3a38f"], photo("australia", 10, -194, 1000, 1000), 18)}
   <path d="M50 414 294 410 290 458 54 460Z" fill="#fdf0ea" filter="url(#shadow)"/>${letters("AUSTRALIA, 77% LIT", { x: 172, y: 443, size: 20 })}`, "dist/readme");
