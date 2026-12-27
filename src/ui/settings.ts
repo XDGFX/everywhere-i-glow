@@ -1,6 +1,7 @@
 import { backup, canUndo, lights, places, readBackup, restore, trouble } from "../map";
 import { exportBackup } from "../trips";
 import { h, toast } from "./dom";
+import { donate } from "./donate";
 import { look, undo } from "./found";
 import { home } from "./home";
 import { stats } from "./stats";
@@ -44,6 +45,7 @@ export function settings() {
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
+    h("section", {}, h("h2", {}, "Support Have Been"), donate()),
     more("Privacy and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
       h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
