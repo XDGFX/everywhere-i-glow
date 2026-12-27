@@ -1,9 +1,5 @@
 import type { Scene } from ".";
-
-/** Draws one piece for each value. */
-const each = <T>(all: T[], draw: (one: T, i: number) => string) => all.map(draw).join("");
-/** A fir tree standing on x,y. */
-const fir = (x: number, y: number, s: number, fill: string) => `<path d="M0-30 7-17H4L11-6H-11L-4-17H-7ZM-2-6H2V0H-2Z" transform="translate(${x} ${y}) scale(${s})" fill="${fill}"/>`;
+import { each, fir } from "./draw";
 
 export const europe: Record<string, Scene> = {
   ALB: ["#ffd9b0", "#f3a9a0", `<path d="M-60-8-24-28 20-34 60-18V80H-60Z" fill="#7d9e7a"/><path d="M-24-28-10 10-60 30V-8ZM20-34 60-18V20L34 0Z" fill="#648a6c"/>${each([[-20, -18, 19], [3, -20, 20], [24, -15, 19], [-43, -2, 20], [-21, -5, 22], [4, -3, 19], [26, -1, 24], [-54, 13, 20], [-32, 11, 22], [-7, 13, 19], [14, 10, 22], [38, 13, 22], [-46, 28, 21], [-22, 26, 22], [2, 29, 22], [26, 27, 21], [48, 29, 14], [-57, 42, 21], [-34, 41, 23], [-9, 43, 20], [13, 41, 24], [39, 43, 22]], ([x, y, w]) => `<path d="M${x} ${y}h${w}v22h-${w}Z" fill="#fdf0ea"/><path d="M${x + w - 4} ${y}h4v22h-4Z" fill="#cdbad6"/><path d="M${x - 2} ${y}L${x + 3} ${y - 6}H${x + w - 3}L${x + w + 2} ${y}Z" fill="#a8583f"/><path d="M${x + w - 6} ${y - 6}h3L${x + w + 2} ${y}h-6Z" fill="#8a4438"/><path d="${each([2.5, 7, 11.5], (d) => `M${x + d} ${y + 2}h2.500v5h-2.500Z`)}" fill="#5a4796"/>`)}<path d="M-60 48H60V60H-60Z" fill="#b98a78"/><path d="M-60 56H60V80H-60Z" fill="#3f8fa3"/><path d="M-60 61-24 64-60 67ZM60 66 20 69 60 72Z" fill="#7fc0c4"/>`],
