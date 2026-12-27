@@ -33,7 +33,7 @@ const KINDS: [what: string, most: (f: Figures) => number, note: (f: Figures) => 
   ["Emptiest", (f) => -f.people / f.area, density],
 ];
 /** A country has to be among this many of the world's 195 to hold a record, or a few trips would fill the page with dull ones. */
-const NOTABLE = 20;
+const NOTABLE = 25;
 
 export type CountryRecord = { what: string; country: string; name: string; note: string };
 /** Whichever country been has the most of each thing, where that is remarkable, then the furthest north and south. */

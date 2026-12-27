@@ -39,7 +39,7 @@ export function stats(at = 0) {
       return h("section", { className: `continent${p.lit ? "" : " soft"}` }, h("h2", {}, p.name), h("span", { className: "num soft" }, note), bar(share),
         p.lit && h("div", { className: "stickers" }, ...all.filter((c) => c.been && continentOf.get(c.code) === p.name).map(entry)));
     }),
-    held.length > 0 && h("section", {}, h("h2", { className: "holds" }, "Records from where you've been"), h("div", { className: "records" }, ...held.map(record))));
+    held.length > 0 && h("section", {}, h("h2", { className: "holds" }, "Records"), h("div", { className: "records" }, ...held.map(record))));
   body.scrollTop = at;
   globe.roam();
   void globe.slide(above());
