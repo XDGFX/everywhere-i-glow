@@ -18,11 +18,11 @@ const CLIMATE: Record<string, [number, number]> = {
   ATA: [-35.2, 175], BLM: [26.2, 899], BVT: [-0.6, 984], ESH: [24.3, 37], FLK: [6.6, 617], SGS: [-0.6, 1655], UNK: [10.7, 813],
 };
 /**
- * Highest points that Wikidata leaves out, has wrong, or puts in a territory that is a place of its own here. From the CIA
- * World Factbook, but for Sweden's, whose glacier has melted below its northern peak.
+ * Highest points that Wikidata leaves out, has wrong, or puts in a territory that is a place of its own here, from the CIA
+ * World Factbook. Sweden's is Kebnekaise's northern peak, also from Wikidata.
  */
 const PEAKS: Record<string, number> = {
-  AIA: 73, AUS: 2228, BMU: 79, CCK: 9, CHN: 8849, CUW: 372, CYM: 50, DZA: 2908, ESH: 805, GIB: 426, GMB: 63, GNB: 277,
+  AIA: 73, AUS: 2228, BMU: 79, CCK: 9, CHN: 8849, CUW: 372, CYM: 50, DZA: 2908, ESH: 805, FIN: 1324, GIB: 426, GMB: 63, GNB: 277,
   IOT: 9, JEY: 136, KWT: 300, MHL: 14, MNP: 965, MSR: 1050, NCL: 1628, NFK: 319, NIU: 80, NLD: 322, NPL: 8849, PCN: 347,
   SAU: 3000, SEN: 648, SRB: 2169, SUR: 1230, SWE: 2097, SXM: 383, TKL: 5, UNK: 2656, VGB: 521,
 };
@@ -40,7 +40,7 @@ for (const l of (await text("peaks.csv")).trim().split(/\r?\n/).slice(1)) {
 }
 
 const rows = (countries as any[]).map((c) => {
-  const code = c.cca3, { area, people } = info.get(c.cca2 ?? "XK") ?? info.get("XK")!, [warm, wet] = CLIMATE[code] ?? [temperature.get(code), rain.get(code)];
+  const code = c.cca3, { area, people } = info.get(c.cca2 || "XK") ?? { area: NaN, people: NaN }, [warm, wet] = CLIMATE[code] ?? [temperature.get(code), rain.get(code)];
   const high = PEAKS[code] ?? peaks.get(code)?.m, size = c.area > 0 ? c.area : area;
   if ([warm, wet, high, people, size].some((n) => !Number.isFinite(n))) throw new Error(`Something is missing for ${code}`);
   return [code, warm!.toFixed(1), Math.round(wet!), Math.round(high!), people, size].join("\t");

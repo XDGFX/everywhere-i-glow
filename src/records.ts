@@ -1,5 +1,5 @@
 import { makesBeen, type Light } from "./light";
-import { countryName } from "./places";
+import { countryName, official } from "./places";
 
 /** As in data/records.tsv. */
 declare const __RECORDS__: string;
@@ -11,28 +11,40 @@ const figures = new Map(__RECORDS__.trim().split("\n").map((l): [string, Figures
 
 const plain = (n: number, digits = 2) => n.toLocaleString("en-AU", { maximumSignificantDigits: digits });
 const large = (n: number) => (n < 1e6 ? plain(n) : n.toLocaleString("en-AU", { notation: "compact", compactDisplay: "long", maximumSignificantDigits: 2 }));
+const degrees = (f: Figures) => `${String(Math.round(f.warmth) || 0).replace("-", "−")} °C on average`;
+const rainfall = (f: Figures) => `${plain(f.rain)} mm a year`;
+const size = (f: Figures) => `${large(f.area)} km²`;
+const population = (f: Figures) => (f.people ? large(f.people) : "No permanent residents");
+const density = (f: Figures) => `${plain(f.people / f.area)} per km²`;
 
-/** What countries are compared by: the most, the least, the figure and how to write it. */
-const KINDS: [most: string, least: string, of: (f: Figures) => number, write: (n: number) => string][] = [
-  ["Hottest", "Coldest", (f) => f.warmth, (n) => `${String(Math.round(n) || 0).replace("-", "−")} °C on average`],
-  ["Wettest", "Driest", (f) => f.rain, (n) => `${plain(n)} mm a year`],
-  ["Highest peak", "Lowest peak", (f) => f.peak, (n) => `${plain(n, 4)} m`],
-  ["Biggest", "Smallest", (f) => f.area, (n) => `${large(n)} km²`],
-  ["Most people", "Fewest people", (f) => f.people, (n) => (n ? large(n) : "No permanent residents")],
-  ["Most crowded", "Emptiest", (f) => f.people / f.area, (n) => `${plain(n)} per km²`],
+/** What a country can hold a record for, by whichever has the most of something, and how to write its figure. */
+const KINDS: [what: string, most: (f: Figures) => number, note: (f: Figures) => string][] = [
+  ["Hottest", (f) => f.warmth, degrees],
+  ["Coldest", (f) => -f.warmth, degrees],
+  ["Wettest", (f) => f.rain, rainfall],
+  ["Driest", (f) => -f.rain, rainfall],
+  ["Tallest", (f) => f.peak, (f) => `Up to ${plain(f.peak, 4)} m`],
+  ["Flattest", (f) => -f.peak, (f) => `Nothing above ${plain(f.peak, 4)} m`],
+  ["Biggest", (f) => f.area, size],
+  ["Smallest", (f) => -f.area, size],
+  ["Most people", (f) => f.people, population],
+  ["Fewest people", (f) => -f.people, population],
+  ["Most crowded", (f) => f.people / f.area, density],
+  ["Emptiest", (f) => -f.people / f.area, density],
 ];
+/** A country has to be among this many of the world's 195 to hold a record, or a few trips would fill the page with dull ones. */
+const NOTABLE = 20;
 
-export type Entry = { what: string; country: string; name: string; note: string };
-/** The extremes among everywhere been, in pairs, leaving out any that would name the same place twice. */
-export function records(lights: Light[]): Entry[] {
-  const seen = lights.filter(makesBeen), codes = [...new Set(seen.map((l) => l.country))];
-  const ends = <T>(all: T[], of: (x: T) => number) => {
-    const sorted = [...all].sort((a, b) => of(b) - of(a));
-    return sorted.length && of(sorted[0]) > of(sorted.at(-1)!) ? [sorted[0], sorted.at(-1)!] : [];
-  };
-  return [
-    ...KINDS.flatMap(([most, least, of, write]) => ends(codes, (c) => of(figures.get(c)!)).map((c, i): Entry =>
-      ({ what: i ? least : most, country: c, name: countryName.get(c)!, note: write(of(figures.get(c)!)) }))),
-    ...ends(seen, (l) => l.lat).map((l, i): Entry => ({ what: i ? "Furthest south" : "Furthest north", country: l.country, name: l.name, note: countryName.get(l.country)! })),
-  ];
+export type CountryRecord = { what: string; country: string; name: string; note: string };
+/** Whichever country been has the most of each thing, where that is remarkable, then the furthest north and south. */
+export function records(lights: Light[]): CountryRecord[] {
+  const seen = lights.filter(makesBeen).sort((a, b) => b.lat - a.lat), been = [...new Set(seen.map((l) => l.country))];
+  if (!seen.length) return [];
+  const held = KINDS.flatMap(([what, most, note]): CountryRecord[] => {
+    const of = (code: string) => most(figures.get(code)!), country = been.reduce((a, b) => (of(b) > of(a) ? b : a));
+    const ahead = [...official].filter((code) => of(code) > of(country)).length;
+    return ahead < NOTABLE ? [{ what, country, name: countryName.get(country)!, note: note(figures.get(country)!) }] : [];
+  });
+  const end = (what: string, l: Light): CountryRecord => ({ what, country: l.country, name: l.name, note: countryName.get(l.country)! });
+  return seen.length > 1 ? [...held, end("Furthest north", seen[0]), end("Furthest south", seen.at(-1)!)] : held;
 }

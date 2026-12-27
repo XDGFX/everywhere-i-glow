@@ -36,5 +36,5 @@ The share of a country's or the world's towns that stand on lit ground, for coun
 _Avoid_: Completed, explored
 
 **Record**:
-The hottest, biggest, emptiest and so on of the places someone has been, not of the whole world.
+What a country been is the hottest, biggest, emptiest and so on of, among those someone has been. Only countries that are remarkable for it worldwide hold one.
 _Avoid_: Extreme, superlative
