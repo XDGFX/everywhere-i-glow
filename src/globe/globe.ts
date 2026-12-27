@@ -12,8 +12,10 @@ import { tilt } from "./tilt";
 import { handle } from "./touch";
 import { EARTH, RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vector";
 
-/** How far down the screen the middle of the globe sits. */
-export const MIDDLE = 0.485;
+/** How far down the screen the middle of the globe sits. Just below half, as its glow is brighter above. */
+export const MIDDLE = 0.51;
+/** Pixels the country count takes up at the top of the page, and the plus at the bottom. */
+const TAKEN = 108;
 /** How strong the paper grain is, as a share of the brightness. */
 export const GRAIN = 0.12;
 /** Where the sun sits by day: low, over the left shoulder. As an angle round from straight in front. */
@@ -120,7 +122,11 @@ export class Globe {
 
   // Where things are
   /** How big the whole globe is on the page. */
-  private get radius() { return Math.min(this.canvas.clientWidth, this.canvas.clientHeight) / 2.57; }
+  private get radius() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    // On a wide screen the gaps to the count and the plus grow with the globe. A very short window has no room for them, so there it runs behind both.
+    return Math.min(w / 2.57, Math.max((h / 2 - TAKEN) / 1.28, h / 4));
+  }
   private get middle() { return this.canvas.clientHeight * (MIDDLE - this.up); }
   private get view(): View {
     const r = this.radius * this.ball.zoom;
