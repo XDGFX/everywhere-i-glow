@@ -4,7 +4,6 @@
 // view behind the Play Store's header, and australia.png, from dist/example.html, beside them. Then save them from a browser as docs/readme/*.webp.
 import * as fontkit from "fontkit";
 import { STAYS } from "../src/light";
-import { SIGNS } from "../src/ui/signs";
 import { sticker } from "../src/ui/stickers";
 
 const font = (weight: number) => fontkit.openSync(`node_modules/@fontsource/josefin-sans/files/josefin-sans-latin-${weight}-normal.woff2`) as fontkit.Font;
@@ -69,12 +68,13 @@ await save("hero", 1000, 500, "Everywhere I Glow", `
 await save("australia", 420, 310, "Australia", `<g transform="rotate(1.200 210 155)">
   ${cut("M18 20 214 14 404 19 401 286 208 290 21 285Z", ["#2b2262", "#f3a38f"], photo("australia", 14, -181, 392, 784))}</g>`, "dist/readme");
 
-for (const name of ["play", "web"] as const) {
-  const { small, big, window, sky, scene } = SIGNS[name];
-  await save(name, 330, 100, `${small} ${big}`, `
+/** A button: a small picture beside two lines of lettering. */
+const button = (name: string, small: string, big: string, window: string, sky: string[], scene: string) => save(name, 330, 100, `${small} ${big}`, `
   ${cut(window, sky, scene, 10)}
   ${letters(small.toUpperCase(), { x: 112, y: 42, size: 12.500, fill: "#ffe3b4", anchor: "start" })}${letters(big, { x: 111, y: 72, size: 28, spacing: 0.01, fill: "#fdf0ea", anchor: "start" })}`);
-}
+const world = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="27" fill="#ffb08f" opacity=".35"/><circle cx="${x}" cy="${y}" r="21" fill="#5a56b8"/><path d="M-15-9-6-17 4-14 1-5-6-2-4 6-9 9-16 0ZM5-1 13-6 19 0 14 11 6 8Z" transform="translate(${x} ${y})" fill="#a58fd6"/><circle cx="${x - 5}" cy="${y - 9}" r="4" fill="#ffc48a"/><circle cx="${x + 12}" cy="${y + 3}" r="5.500" fill="#ffc48a"/><circle cx="${x + 12}" cy="${y + 3}" r="2.500" fill="#fff0cf"/>`;
+await button("play", "Get it on", "Google Play", "M11 13 166 9 319 12 317 85 160 88 13 86Z", ["#3a2a63", "#6b4a9c"], `<g transform="rotate(-7 62 50)"><path d="M42 17 83 16 84 84 41 85Z" fill="#fdf0ea"/><path d="M46 22 79 21 80 79 45 80Z" fill="#c9688f"/>${`<g transform="translate(62.500 48) scale(.58)">${world(0, 0)}</g>`}<path d="M56 71H69V74H56Z" fill="#fdf0ea"/></g>`);
+await button("web", "Try it on", "the web", "M12 11 170 13 318 10 319 87 164 85 11 88Z", ["#8d3f5e", "#c9688f"], `<path d="M28 24 98 22 99 78 27 79Z" fill="#fdf0ea"/><path d="M32 36 94 35 95 74 31 75Z" fill="#3a2a63"/><circle cx="36" cy="30" r="2.500" fill="#d6504f"/><circle cx="44" cy="30" r="2.500" fill="#ffc64f"/><circle cx="52" cy="30" r="2.500" fill="#3f8f8a"/><clipPath id="screen"><path d="M32 36 94 35 95 74 31 75Z"/></clipPath><g clip-path="url(#screen)">${world(63, 62)}</g>`);
 
 /** What stands in the light of each stay, from passing through to living there. The ground is at 44. */
 const THINGS = [

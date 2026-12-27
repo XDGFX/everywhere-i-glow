@@ -7,10 +7,10 @@ import { drawing, h, toast } from "./dom";
 import { bring, undo } from "./found";
 import { home } from "./home";
 import { above, backButton, globe, hint, onBack, onGone, sheet, showing } from "./stage";
-import { picture } from "./signs";
 import { leaveWelcome } from "./welcome";
 
-const APP = "io.github.xdgfx.everywhereiglow", PLAY = `https://play.google.com/store/apps/details?id=${APP}`;
+const APP = "io.github.xdgfx.everywhereiglow";
+export const PLAY = `https://play.google.com/store/apps/details?id=${APP}`;
 /** The longest map a QR code still scans easily with, about 140 places. */
 const LONGEST = 1000;
 
@@ -21,8 +21,6 @@ export const inAppleTab = () => standalone === false && navigator.maxTouchPoints
 /** Whether the Android app would be news: any browser that isn't Apple's on a phone or tablet. */
 export const canGetApp = () => !window.Android && !inAppleTab() && !standalone;
 export const onAndroid = () => /Android/.test(navigator.userAgent);
-
-export const playSign = () => h("a", { className: "sign", href: PLAY, target: "_blank", rel: "noreferrer", "aria-label": "Get it on Google Play" }, picture("play"));
 
 export const saveCopy = () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup());
 
@@ -65,15 +63,15 @@ function code(text: string) {
 /** Getting the Android app and taking the map there, on this phone or from a computer by QR code. */
 export function getApp(from: () => void, name = "Get the Android app") {
   const some = lights.length > 0, packed = some ? pack(lights) : "";
-  const top = [h("header", {}, backButton(), h("h1", {}, name)), h("p", {}, "It works offline, and your phone can back up your map.")];
+  const top = [h("header", {}, backButton(), h("h1", {}, name)), h("p", {}, "The Android app works offline, and your phone can back up your map.")];
   had = lights.length;
   passed();
   if (onAndroid()) {
     sheet("app", ...top,
       some && h("ol", {}, h("li", {}, h("span", {}, "Install it from Google Play.")), h("li", {}, h("span", {}, "Come back here and tap Bring my map."))),
-      h("div", { className: "signs" }, playSign()),
-      // Handed from the browser straight to the app, so it never leaves the phone.
-      some && h("div", { className: "acts" }, h("a", { className: "go", href: `intent://map/${packed}#Intent;scheme=everywhereiglow;package=${APP};end` }, "Bring my map")));
+      h("div", { className: "acts" }, h("a", { className: "go", href: PLAY, rel: "noreferrer" }, "Google Play"),
+        // Handed from the browser straight to the app, so it never leaves the phone.
+        some && h("a", { className: "line", href: `intent://map/${packed}#Intent;scheme=everywhereiglow;package=${APP};end` }, "Bring my map")));
   } else {
     // A page opened from a file has no address a phone could reach.
     const carries = some && packed.length <= LONGEST && /^https?:$/.test(location.protocol);
