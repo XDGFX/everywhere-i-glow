@@ -1,4 +1,4 @@
-package io.github.xdgfx.havebeen
+package io.github.xdgfx.everywhereiglow
 
 import android.app.Activity
 import android.app.AlertDialog
