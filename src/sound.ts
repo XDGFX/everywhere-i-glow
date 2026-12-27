@@ -7,6 +7,8 @@ import type { Feel } from "./trips";
 const KEY = "have-been.sound";
 /** Notes for lights, as MIDI numbers. Any of them sound right together, however they overlap. */
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88, 91];
+/** Notes for countries, one each, which go with every chord of the music. */
+const COUNTRIES = [57, 60, 62, 64, 67, 69, 72, 74, 76];
 /** The chords under each part of a finale. */
 const CHORDS = { night: [41, 53, 57, 60, 64], spread: [43, 55, 59, 62], news: [48, 55, 60, 64] };
 /** The music, a bar at a time: a chord, mostly wistful ones, and the two notes of the tune over it. Then how long a bar is, in seconds. */
@@ -25,6 +27,8 @@ let desk: Desk<AudioContext> | null = null, band: Band | null = null, idle: Retu
 let allowed = false;
 /** Whether the opening glow is still to come. */
 let opening = false;
+/** Whether the speaker has been let go because nobody has touched anything for a while. */
+let resting = false;
 
 // Reading storage throws where a browser blocks it.
 let on = true;
@@ -74,6 +78,7 @@ async function wake() {
       band.gain.connect(limit);
     }
   }
+  resting = false;
   clearTimeout(idle);
   idle = setTimeout(rest, IDLE);
   const b = band;
@@ -89,6 +94,7 @@ async function wake() {
 }
 /** Fades the music out, then lets the speaker go. */
 function rest() {
+  resting = true;
   if (band) stop(band);
   idle = setTimeout(() => void desk?.ctx.suspend(), FADE);
 }
@@ -312,6 +318,13 @@ export const sticker = () => play((d, at) => {
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5));
 /** Something moving past. */
 export const whoosh = (volume: number, length: number) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
+/** A country they have been to passing the middle of the globe. It always has the same note, low if none of it is remembered. */
+export const pass = (code: string, faint: boolean) => {
+  // The globe drifts by itself, which shouldn't keep the speaker going.
+  if (resting || !desk || !allowed || document.hidden || muted()) return;
+  const note = COUNTRIES[[...code].reduce((n, c) => n * 31 + c.charCodeAt(0), 0) % COUNTRIES.length];
+  pluck(desk, note - (faint ? 12 : 0), desk.ctx.currentTime + 0.01, 0.05, 0.6, 0, 1);
+};
 /** A country lifting off the globe, or sliding past: low and soft, because it happens so often. */
 export const lift = (volume = 1) => play((d, at) => air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2));
 /** A country dropping back onto the globe. */
