@@ -7,8 +7,6 @@ import type { Feel } from "./trips";
 const KEY = "have-been.sound";
 /** Notes for lights, as MIDI numbers. Any of them sound right together, however they overlap. */
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88, 91];
-/** Notes for countries, one each, which go with every chord of the music. */
-const COUNTRIES = [57, 60, 62, 64, 67, 69, 72, 74, 76];
 /** The chords under each part of a finale. */
 const CHORDS = { night: [41, 53, 57, 60, 64], spread: [43, 55, 59, 62], news: [48, 55, 60, 64] };
 /** The music, a bar at a time: a chord, mostly wistful ones, and the two notes of the tune over it. Then how long a bar is, in seconds. */
@@ -20,8 +18,8 @@ const TUNE: [chord: number[], tune: number[]][] = [
 const IDLE = 120000, FADE = 3000;
 
 type Desk<C = BaseAudioContext> = { ctx: C; dry: AudioNode; wet: AudioNode; noise: AudioBuffer };
-/** What the music plays through, so it can be turned down by itself. `source` is there while it plays. */
-type Band = { ctx: AudioContext; gain: GainNode; source?: AudioBufferSourceNode };
+/** What the music plays through, so it can be turned down by itself. `source` is there while it plays, and `began` is when that started. */
+type Band = { ctx: AudioContext; gain: GainNode; source?: AudioBufferSourceNode; began?: number };
 let desk: Desk<AudioContext> | null = null, band: Band | null = null, idle: ReturnType<typeof setTimeout>;
 /** Whether the browser has let any sound out yet, which takes a touch. */
 let allowed = false;
@@ -104,6 +102,10 @@ function hush() {
   opening = false;
   if (band) band.source = undefined;
   void desk?.ctx.close();
+  clearTimeout(phrase);
+  phrase = undefined;
+  passed.clear();
+  free = 0;
   desk = band = null;
 }
 // A finger going down doesn't count as a touch to a browser, but one coming up does.
@@ -248,6 +250,12 @@ function bar(d: Desk, chord: number[], notes: number[], at: number) {
 function distant(d: Desk, note: number, at: number, volume: number) {
   wave(d, "sine", hz(note), at, 10).connect(struck(d, at, 0.15, 1.6)).connect(out(d, volume, Math.random() - 0.5, 1.6));
 }
+/** A note plucked with the flat of a finger. */
+function soft(d: Desk, note: number, at: number, volume: number) {
+  const dull = d.ctx.createBiquadFilter();
+  dull.frequency.value = 900;
+  wave(d, "triangle", hz(note), at, 6).connect(dull).connect(struck(d, at, 0.03, 0.9)).connect(out(d, volume, (note - 67) / 30, 1.2));
+}
 /** One warm chord, slowly opening out as the sun comes round. */
 function sunrise(d: Desk) {
   pad(d, [41, 57, 60], 0, 0.07, 4.5, { rise: 3.5, fall: 5, bright: 420 });
@@ -266,7 +274,7 @@ async function start(b: Band, wait: number) {
   s.loop = true;
   s.loopEnd = TUNE.length * BAR;
   s.connect(b.gain);
-  s.start(b.ctx.currentTime + wait);
+  s.start((b.began = b.ctx.currentTime + wait));
   level(b, 1, b.ctx.currentTime + wait, 2.5);
 }
 function stop(b: Band) {
@@ -318,13 +326,38 @@ export const sticker = () => play((d, at) => {
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5));
 /** Something moving past. */
 export const whoosh = (volume: number, length: number) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
-/** A country they have been to passing the middle of the globe. It always has the same note, low if none of it is remembered. */
-export const pass = (code: string, faint: boolean) => {
+/** Countries that have passed since the last note, waiting for the next. */
+const passed = new Set<string>();
+let phrase: ReturnType<typeof setTimeout> | undefined, free = 0, last = 67, step = 1;
+/**
+ * A country they have been to passing the middle of the globe. It waits for the beat, and takes its note from the chord
+ * the music is on: one country is a note next to the last one, and several are a chord.
+ */
+export function pass(code: string) {
   // The globe drifts by itself, which shouldn't keep the speaker going.
   if (resting || !desk || !allowed || document.hidden || muted()) return;
-  const note = COUNTRIES[[...code].reduce((n, c) => n * 31 + c.charCodeAt(0), 0) % COUNTRIES.length];
-  pluck(desk, note - (faint ? 12 : 0), desk.ctx.currentTime + 0.01, 0.05, 0.6, 0, 1);
-};
+  passed.add(code);
+  if (phrase) return;
+  const { ctx } = desk, from = band?.began ?? 0, beat = BAR / 16;
+  const at = from + Math.ceil((Math.max(ctx.currentTime + 0.25, free) - from) / beat) * beat;
+  phrase = setTimeout(() => {
+    phrase = undefined;
+    const many = Math.min(4, passed.size);
+    passed.clear();
+    if (resting || desk?.ctx !== ctx || muted()) return;
+    const bar = Math.floor(Math.max(0, at - from) / BAR) % TUNE.length, when = Math.max(at, ctx.currentTime);
+    // Without its bass, an octave up, and all within reach of one hand.
+    const notes = [...new Set(TUNE[bar][0].slice(1).map((n) => 60 + (n % 12)))].sort((a, b) => a - b);
+    if (many === 1) {
+      const all = [...notes, ...notes.map((n) => n + 12)].filter((n) => n < 80);
+      // Up through the chord to its top, then down again.
+      const on = () => all.filter((n) => (n - last) * step > 0).sort((a, b) => (a - b) * step)[0];
+      last = on() ?? ((step = -step), on())!;
+      soft(desk, last, when, 0.035);
+    } else notes.slice(0, many).forEach((n, i) => soft(desk!, n, when + i * 0.11, 0.05 / many));
+    free = when + BAR / (many === 1 ? 4 : 2);
+  }, (at - ctx.currentTime - 0.05) * 1000);
+}
 /** A country lifting off the globe, or sliding past: low and soft, because it happens so often. */
 export const lift = (volume = 1) => play((d, at) => air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2));
 /** A country dropping back onto the globe. */

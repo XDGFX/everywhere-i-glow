@@ -32,10 +32,7 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
     const code = globe.country(x, y);
     return code && countryName.has(code) ? code : undefined;
   };
-  globe.onPass = (code) => {
-    const some = lights.filter((l) => l.country === code);
-    if (some.length) sound.pass(code, some.every((l) => l.faint));
-  };
+  globe.onPass = (code) => { if (lights.some((l) => l.country === code)) sound.pass(code); };
   globe.onPress = (x, y) => (showing() ? undefined : at(x, y));
   globe.onTap = (x, y) => {
     if (showing() === "door") return void goBack();
