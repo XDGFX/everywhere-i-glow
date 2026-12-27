@@ -3,7 +3,14 @@
 The web version is at https://everywhereiglow.app, on GitHub Pages. Every push to `main` builds and publishes it through
 `.github/workflows/web.yml`. To publish again without a push, run that workflow by hand. To go back, revert the commit on `main`.
 
-Only `dist/index.html` is published. A failed build leaves the last version up.
+Only `dist/index.html`, `dist/404.html`, `src/404.jpg`, `src/preview.jpg` and `src/favicon.ico` are published. A failed build leaves the last version up.
+
+`preview.jpg` is the picture other sites and chat apps show with a link. They fetch it from the address in the page's `og:image` tag, so
+it can't be bundled into the page; the app itself never loads it. `scripts/readme.ts` says how to make it again. Apps
+keep old previews for a while, so a new picture may need a new file name.
+
+Browsers use the icon bundled in the page. `favicon.ico` is the same drawing for search engines and `404.html`, which Pages shows for
+any address that doesn't exist. `404.jpg` is a screenshot of the empty app with its interface hidden, turned to the Pacific.
 
 ## The address
 

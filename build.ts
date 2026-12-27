@@ -62,4 +62,5 @@ async function page(out: string, example: unknown, tail = "") {
 await page("dist/index.html", null);
 await page("dist/example.html", exampleLights);
 if (process.argv[2]) await page("dist/check.html", null, await Bun.file(process.argv[2]).text());
+await Bun.write("dist/404.html", (await Bun.file("src/404.html").text()).replace("/*FONTS*/", (await Promise.all(["100", "600"].map((w) => face("Josefin Sans", `/josefin-sans/files/josefin-sans-latin-${w}`, w, LATIN)))).join("\n")));
 await Bun.write("dist/android/index.html", Bun.file("dist/index.html"));
