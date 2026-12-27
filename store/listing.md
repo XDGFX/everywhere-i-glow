@@ -19,28 +19,28 @@ A map of everywhere you’ve been. The longer you stay, the further it glows.
 ```text
 Every trip leaves a light on.
 
-Have Been is a little paper globe that lights up wherever you’ve been. Add a town, say how long you stayed, and watch it glow. A weekend is a small warm spot. A place you called home lights up everything around it.
+Have Been is a map of everywhere you’ve been. Add a town, say how long you stayed, and it lights up on your globe. A weekend away makes a small glow, and somewhere you’ve lived makes a big one.
 
 New country? Release the birds!
-Light up somewhere new and the whole country leaps off the globe, with a flock of paper birds and a sticker to keep.
+Every new country gets a little celebration, and a sticker to keep.
 
 Fall for a place and watch it glow
-Slide from “Passed through” to “Lived there” and the light spreads as you go. A layover gets a glow, but it doesn’t count as a country. You know it, and so does the map.
+Stays run from “Passed through” to “Lived there”. The longer you were there, the bigger the light. Airport layovers show up too, but they don’t count as a country.
 
 Come home with a sticker
-There’s one for every country you’ve been to, sorted by continent, with how much of each you’ve lit up.
+There’s one for every country you’ve been to. Collect them by continent and see how much of each country you’ve lit up.
 
 All those road trips add up
-Lift any country off the globe to see your stays there. Keep exploring and the lights start to join up. Fill in the whole country and the sun comes up on it.
+Open a country to see all your stays there. The more you explore, the more of it lights up.
 
 So that’s why you needed a coat
-Find the coldest, wettest, tallest and emptiest countries you’ve been to, and how far north and south you’ve made it.
+See the coldest, wettest, tallest and emptiest countries you’ve been to, and the furthest north and south you’ve made it.
 
 Too little to remember?
-Trips from when you were small glow blue. They don’t count, so you’ll just have to go back.
+Mark trips from when you were small and they’ll glow blue. They don’t count, so you’ll have to go back.
 
 Bring your old trips
-Import your Google Maps Timeline from your Android phone, then choose which places to light up.
+Import your Google Maps Timeline from an Android phone and choose which places to add.
 
 So, where to next?
 ```
