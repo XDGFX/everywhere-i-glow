@@ -2,6 +2,7 @@
 // Run by hand: bun scripts/readme.ts
 // The hero and Australia stand round pictures of the app, so they go to dist/readme. They need horizon.png, the
 // view behind the Play Store's header, and australia.png, from dist/example.html, beside them. Then save them from a browser as docs/readme/*.webp.
+// The link preview is made the same way, and saved at 1200 by 630 as src/preview.jpg.
 import * as fontkit from "fontkit";
 import { STAYS } from "../src/light";
 import { sticker } from "../src/ui/stickers";
@@ -65,6 +66,10 @@ const photo = (name: string, x: number, y: number, w: number, h: number) => `<im
 await save("hero", 1000, 500, "Everywhere I Glow", `
   ${cut("M16 18 512 11 984 19 980 480 480 486 19 478Z", ["#2b2262", "#f3a38f"], photo("horizon", -1, 5, 1002, 489), 18)}
   ${letters("EVERYWHERE I GLOW", { x: 500, y: 172, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
+// The picture shown with a link to the website. Previews crop and shrink it, so the lettering is bigger and heavier.
+await save("preview", 1200, 630, "Everywhere I Glow", `
+  ${photo("horizon", -45, 0, 1290.24, 630)}
+  ${letters("EVERYWHERE I GLOW", { x: 600, y: 238, size: 74, spacing: 0.14, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="2.600"/>')}`, "dist/readme");
 await save("australia", 420, 310, "Australia", `<g transform="rotate(1.200 210 155)">
   ${cut("M18 20 214 14 404 19 401 286 208 290 21 285Z", ["#2b2262", "#f3a38f"], photo("australia", 14, -181, 392, 784))}</g>`, "dist/readme");
 

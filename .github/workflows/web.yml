@@ -23,8 +23,8 @@ jobs:
           bun-version: 1.3.13
       - run: bun install --frozen-lockfile
       - run: bun run build
-      # Only the empty app is published, not the example or the Android copy.
-      - run: mkdir site && cp dist/index.html site/
+      # Only the empty app, its link preview, its icon and the page for wrong addresses are published, not the example or the Android copy.
+      - run: mkdir site && cp dist/index.html dist/404.html src/404.jpg src/preview.jpg src/favicon.ico site/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
