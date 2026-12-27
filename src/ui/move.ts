@@ -11,6 +11,8 @@ import { leaveWelcome } from "./welcome";
 
 const APP = "io.github.xdgfx.everywhereiglow";
 export const PLAY = `https://play.google.com/store/apps/details?id=${APP}`;
+/** Whether the app is on Google Play yet. Until then, nothing on the web mentions it. */
+const ON_PLAY = false;
 /** The longest map a QR code still scans easily with, about 140 places. */
 const LONGEST = 1000;
 
@@ -19,7 +21,7 @@ const { standalone } = navigator as { standalone?: boolean };
 /** Whether this is a browser tab on an iPhone or iPad. */
 export const inAppleTab = () => standalone === false && navigator.maxTouchPoints > 0;
 /** Whether the Android app would be news: any browser that isn't Apple's on a phone or tablet. */
-export const canGetApp = () => !window.Android && !inAppleTab() && !standalone;
+export const canGetApp = () => ON_PLAY && !window.Android && !inAppleTab() && !standalone;
 export const onAndroid = () => /Android/.test(navigator.userAgent);
 
 export const saveCopy = () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup());

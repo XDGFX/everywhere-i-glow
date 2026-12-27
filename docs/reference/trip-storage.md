@@ -43,6 +43,7 @@ there's a place on the map, the web version suggests the Home Screen, and takes 
 | Android browser | Android app | An `everywhereiglow://map/` link to the app by its ID, so no other app can take it |
 | Safari tab | Home Screen | `#map=` in the address while the steps are showing, because the Home Screen keeps the address it was added from |
 
+- The first two are hidden until [the app is on Google Play](android-build.md#google-play).
 - Browsers never send what follows `#` to the site. The page takes it out of the address as soon as it has read it,
   but a browser that syncs its history may already have kept the link.
 - An empty map takes the new one straight away. Otherwise the person chooses which places to add. The Home Screen opens
