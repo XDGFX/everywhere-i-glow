@@ -12,7 +12,9 @@ type Shelf = {
 export type Feel = "tick" | "light" | "sticker" | "land" | "dark";
 /** The Android side is `Bridge` in MainActivity.kt. */
 declare global {
-  interface Window { Android?: Shelf & { export(name: string, text: string): void; silent(): boolean; playing(): boolean; feel(what: Feel): void } }
+  interface Window { Android?: Shelf & { export(name: string, text: string): void; silent(): boolean; playing(): boolean; feel(what: Feel): void;
+    /** A map the browser handed over, once. */
+    arrived(): string | null | undefined } }
 }
 
 const KEYS: Record<Slot, string> = { trips: "have-been.v1", previous: "have-been.v1.previous" };

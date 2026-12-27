@@ -25,6 +25,7 @@ import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /** The page's made-up address. Nothing is ever fetched from it. */
@@ -41,10 +42,16 @@ class MainActivity : Activity() {
     private var exporting: String? = null
     private var importing: ValueCallback<Array<Uri>>? = null
 
+    /** A map from the web version that the page hasn't taken yet. */
+    private val arriving = AtomicReference<String?>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         exporting = savedInstanceState?.getString(EXPORTING)
         files = TripFiles(File(filesDir, "trips"))
+        // Reopening from recent apps repeats the last intent, which has been dealt with.
+        val again = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!again) arriving.set(mapIn(intent))
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
         web.setBackgroundColor(getColor(R.color.page))
@@ -73,6 +80,14 @@ class MainActivity : Activity() {
             web.evaluateJavascript("goBack()") { went -> if (went != "true") moveTaskToBack(true) }
         }
         web.loadUrl(HOME)
+    }
+
+    private fun mapIn(intent: Intent) = intent.data?.takeIf { it.scheme == "everywhereiglow" }?.lastPathSegment
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        arriving.set(mapIn(intent) ?: return)
+        web.evaluateJavascript("dispatchEvent(new Event('arrived'))", null)
     }
 
     /** Which debug build this is, faintly in the top corner. Touches go through it to the page. */
@@ -157,6 +172,9 @@ class MainActivity : Activity() {
                 }
             )
         }
+
+        @JavascriptInterface
+        fun arrived(): String? = arriving.getAndSet(null)
 
         @JavascriptInterface
         fun export(name: String, text: String) = runOnUiThread {

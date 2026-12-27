@@ -2,12 +2,16 @@ import type { Light } from "../light";
 import { isSaved, lights } from "../map";
 import * as sound from "../sound";
 import { door } from "./door";
+import { nudge } from "./move";
 import { FALL } from "./splash";
 import { clear, globe, hint, onBack, onPlus, showing } from "./stage";
 
 /** A place lit on its island, whose light the globe hasn't shown yet. */
 let owed: { light: Light; first: boolean } | null = null;
 export const owe = (light: Light, first: boolean) => { owed = { light, first }; };
+
+/** Whether the hint has been given. */
+let taught = false;
 
 /** Only the globe. */
 export function home() {
@@ -17,6 +21,7 @@ export function home() {
   globe.settle();
   void globe.slide(0);
   globe.onRest = () => {};
+  const nudged = nudge();
   if (!owed || !isSaved(owed.light)) return void (owed = null);
   const { light, first } = owed;
   owed = null;
@@ -25,7 +30,9 @@ export function home() {
     // They may already have opened something else.
     if (!showing()) sound.light(light, 0.4);
   }, FALL);
-  if (lights.length === 1) hint("Tap a country to see it up close, or your count to see your stickers.");
+  if (nudged || taught || lights.length > 2) return;
+  taught = true;
+  hint("Tap a country to see it up close, or your count to see your stickers.");
 }
 
 /** Lights everything up in one turn of the globe, with a bell for each light, up to a point. */
