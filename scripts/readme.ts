@@ -1,7 +1,7 @@
 // Draws the README's stickers into docs/readme. Text becomes outlines, because GitHub won't load a picture's fonts.
 // Run by hand: bun scripts/readme.ts
-// The hero and Australia stand round pictures of the app, so they go to dist/readme. They need globe.png and australia.png beside
-// them, taken from dist/example.html, then saving from a browser as docs/readme/*.webp.
+// The hero and Australia stand round pictures of the app, so they go to dist/readme. They need horizon.png, the
+// view behind the Play Store's header, and australia.png, from dist/example.html, beside them. Then save them from a browser as docs/readme/*.webp.
 import * as fontkit from "fontkit";
 import { STAYS } from "../src/light";
 import { sticker } from "../src/ui/stickers";
@@ -61,11 +61,10 @@ const fir = (x: number, y: number, s: number, fill: string) => `<path d="M0-30 7
 
 /** A picture of the app, `w` wide. */
 const photo = (name: string, x: number, y: number, w: number, h: number) => `<image href="${name}.png" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
-await save("hero", 1000, 540, "Have Been", `
-  ${cut("M22 24 512 14 980 26 972 478 470 488 26 474Z", ["#2b2262", "#f3a38f"], photo("globe", -6, 8, 1392, 487), 18)}
-  ${letters("HAVE", { x: 66, y: 142, size: 100, spacing: 0.14, fill: "#fdf0ea", anchor: "start", weight: "thin" })}
-  ${letters("BEEN", { x: 66, y: 236, size: 100, spacing: 0.14, fill: "#fdf0ea", anchor: "start", weight: "thin" })}
-  ${stick(country("JPN", "Japan"), 238, 402, 130, 3)}${stick(country("AUS", "Australia"), 110, 410, 130, -8)}${stick(country("ITA", "Italy"), 368, 414, 130, 8)}`, "dist/readme");
+// The Play Store's header, in a paper edge.
+await save("hero", 1000, 500, "Have Been", `
+  ${cut("M16 18 512 11 984 19 980 480 480 486 19 478Z", ["#2b2262", "#f3a38f"], photo("horizon", -1, 5, 1002, 489), 18)}
+  ${letters("HAVE BEEN", { x: 500, y: 259, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
 await save("australia", 1000, 480, "Australia", `
   ${cut("M20 22 490 14 980 24 974 436 520 444 24 432Z", ["#2b2262", "#f3a38f"], photo("australia", 10, -194, 1000, 1000), 18)}
   <path d="M50 414 294 410 290 458 54 460Z" fill="#fdf0ea" filter="url(#shadow)"/>${letters("AUSTRALIA, 77% LIT", { x: 172, y: 443, size: 20 })}`, "dist/readme");
