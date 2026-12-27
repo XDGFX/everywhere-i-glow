@@ -66,7 +66,7 @@ let step = 0, sliding: Animation | null = null, leaving = false;
 /** Where the sheet's top edge rests on the page, once it is up. */
 let rest: number | null = null;
 const shift = () => new DOMMatrix(getComputedStyle(panel).transform).m42;
-export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings";
+export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found";
 export const showing = (): Screen | "" => (panel.hidden ? "" : (panel.dataset.kind as Screen));
 export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   toast("");

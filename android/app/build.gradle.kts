@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.xdgfx.havebeen"
         minSdk = 33
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.4.4"
+        versionCode = 9
+        versionName = "0.5.0"
     }
     sourceSets["main"].assets.directories.add("../../dist/android")
     if (signing.exists()) {
