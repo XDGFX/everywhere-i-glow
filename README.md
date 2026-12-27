@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/readme/hero.webp" width="100%" alt="Have Been">
+  <img src="docs/readme/hero.webp" width="100%" alt="Everywhere I Glow">
 </h1>
 
 <p align="center">
@@ -12,7 +12,7 @@
 
 ### Every trip leaves a light on
 
-Have Been is a map of everywhere you've been. The longer you stay, the further it glows.
+Everywhere I Glow is a map of all the places you've been. The longer you stay, the further it glows.
 
 Home in Sydney, holidays everywhere else. It all adds up.
 

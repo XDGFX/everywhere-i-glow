@@ -62,9 +62,9 @@ const fir = (x: number, y: number, s: number, fill: string) => `<path d="M0-30 7
 /** A picture of the app, `w` wide. */
 const photo = (name: string, x: number, y: number, w: number, h: number) => `<image href="${name}.png" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 // The Play Store's header, in a paper edge.
-await save("hero", 1000, 500, "Have Been", `
+await save("hero", 1000, 500, "Everywhere I Glow", `
   ${cut("M16 18 512 11 984 19 980 480 480 486 19 478Z", ["#2b2262", "#f3a38f"], photo("horizon", -1, 5, 1002, 489), 18)}
-  ${letters("HAVE BEEN", { x: 500, y: 172, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
+  ${letters("EVERYWHERE I GLOW", { x: 500, y: 172, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
 await save("australia", 420, 310, "Australia", `<g transform="rotate(1.200 210 155)">
   ${cut("M18 20 214 14 404 19 401 286 208 290 21 285Z", ["#2b2262", "#f3a38f"], photo("australia", 14, -181, 392, 784))}</g>`, "dist/readme");
 

@@ -1,6 +1,6 @@
 # Background location on Android 16
 
-Research for [issue 6](https://github.com/XDGFX/have-been/issues/6), read on 26 December 2026.
+Research for [issue 6](https://github.com/XDGFX/everywhere-i-glow/issues/6), read on 26 December 2026.
 Nothing here was tested on a phone. "Inference" marks our reasoning rather than a documented fact.
 
 ## Answer

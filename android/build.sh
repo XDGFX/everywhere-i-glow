@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds signed APKs into dist/apk, or an unsigned release if this machine has no signing key.
+# Builds signed APKs, and the bundle for Google Play, into dist/apk, or unsigned releases if this machine has no signing key.
 set -eu
 cd "$(dirname "$0")/.."
 keys="$HOME/.config/have-been"
