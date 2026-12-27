@@ -11,7 +11,7 @@ import { h } from "./dom";
 import { home } from "./home";
 import { caps, dot, row } from "./pieces";
 import { FALL, splash } from "./splash";
-import { app, globe, island, isle, names, onBack, onPlus, plus, sheet, showing, title } from "./stage";
+import { app, backButton, globe, island, isle, names, onBack, onPlus, plus, sheet, showing, title } from "./stage";
 
 /** The country on show, or nothing. */
 export let open = "";
@@ -142,7 +142,7 @@ export function about(code: string) {
   title.hidden = false;
   title.replaceChildren(caps(c.name), h("p", {}, c.note));
   if (!c.lights.length) return add(leave);
-  sheet("land", ...c.lights.map((l) => row(dot(l), l.name, [stayName(l), l.when].filter(Boolean).join(", "), () => pick(l, again))));
+  sheet("land", h("header", { className: "find" }, backButton(), h("h1", {}, "Stays")), ...c.lights.map((l) => row(dot(l), l.name, [stayName(l), l.when].filter(Boolean).join(", "), () => pick(l, again))));
   onBack(leave);
   // The same plus stays put, and now adds to this country.
   onPlus(() => add(again));
