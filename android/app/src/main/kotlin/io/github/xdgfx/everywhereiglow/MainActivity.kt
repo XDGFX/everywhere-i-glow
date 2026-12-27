@@ -9,7 +9,6 @@ import android.graphics.Insets
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
@@ -37,6 +36,7 @@ private const val EXPORTING = "exporting"
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var files: TripFiles
+    private lateinit var touch: Touch
 
     /** The backup waiting for the person to choose where it goes. */
     private var exporting: String? = null
@@ -54,6 +54,7 @@ class MainActivity : Activity() {
         if (!again) arriving.set(mapIn(intent))
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
+        touch = Touch(web)
         web.setBackgroundColor(getColor(R.color.page))
         web.settings.javaScriptEnabled = true
         // Only for whether sounds are on, as the map is kept in files.
@@ -158,20 +159,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun playing(): Boolean = getSystemService(AudioManager::class.java).isMusicActive
 
-        /** Taps along with the page, if the phone's touch feedback is on. */
+        /** Taps along with the page, if the phone's touch feedback is on. `strength` is from 0 to 1. */
         @JavascriptInterface
-        fun feel(what: String) = runOnUiThread {
-            web.performHapticFeedback(
-                when (what) {
-                    "tick" -> HapticFeedbackConstants.CLOCK_TICK
-                    "light" -> HapticFeedbackConstants.LONG_PRESS
-                    "sticker" -> HapticFeedbackConstants.CONFIRM
-                    "land" -> HapticFeedbackConstants.CONTEXT_CLICK
-                    "dark" -> HapticFeedbackConstants.REJECT
-                    else -> return@runOnUiThread
-                }
-            )
-        }
+        fun feel(what: String, strength: Double) = runOnUiThread { touch.feel(what, strength.toFloat()) }
 
         @JavascriptInterface
         fun arrived(): String? = arriving.getAndSet(null)

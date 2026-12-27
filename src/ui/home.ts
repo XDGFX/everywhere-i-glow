@@ -35,14 +35,16 @@ export function home() {
   hint("Tap a country to see it up close, or your count to see your stickers.");
 }
 
-/** Lights everything up in one turn of the globe, with a bell for each light, up to a point. */
+/** Lights everything up in one turn of the globe, with a bell and a tap for each light, up to a point. */
 export async function sweep() {
   const some = Math.min(lights.length, 24), map = lights, ms = 5200;
   let on = true;
   sound.whoosh(0.7, 2);
   void globe.sweep(ms).then(() => { on = false; });
-  for (let i = 0; on && lights === map && i < some; i++) {
-    sound.glint();
+  let i = 0;
+  for (; on && lights === map && i < some; i++) {
+    sound.glint(1, (i + 1) / some);
     await new Promise((done) => setTimeout(done, ((ms * 0.9) / some) * (0.6 + 0.8 * Math.random())));
   }
+  if (i === some && lights === map) sound.feel("light");
 }
