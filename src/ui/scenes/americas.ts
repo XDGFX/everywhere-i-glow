@@ -1,0 +1,5 @@
+import type { Scene } from ".";
+
+export const americas: Record<string, Scene> = {
+  CHL: ["#b9c4f7", "#ffc6a0", `<path d="M-60 24-46 4-36 10-32-34-24-38-20 0-12-44-3-48 2-2 10-30 20-32 26 8 40 0 60 22V80H-60Z" fill="#7a68b8"/><path d="M-24-38-20 0-26 20-30 0ZM-3-48 2-2-6 22-6-6ZM20-32 26 8 16 24 16 0Z" fill="#54469a"/><path d="M-60 30-20 22 20 30 60 22V80H-60Z" fill="#fdf0ea"/><path d="M-60 40 0 34 60 42V80H-60Z" fill="#3fa0a4"/><path d="M-60 62-10 56 60 62V80H-60Z" fill="#e0a35c"/><g transform="translate(17 68)"><path d="M-8-13H-3L-5 0H-7ZM4-13H9L7 0H5Z" fill="#7d3f45"/><path d="M-14-14H-8L-10 0H-12.500ZM8-14H14L12 0H9.500Z" fill="#b5654f"/><path d="M-15-22-20-13-14-15Z" fill="#fdf0ea"/><path d="M-16-21-10-26 4-25 8-31 9-41 14-45 19-43 25-39 24-36 16-34 16-20 13-11H-13Z" fill="#c97a58"/><path d="M-16-21-10-26 4-25-4-19-14-15Z" fill="#b5654f"/><path d="M-13-11-2-14 8-17 14-30 16-34 16-20 13-11Z" fill="#fdf0ea"/><path d="M10-42 8-50 13-44ZM14-45 16-51 18-43Z" fill="#8d4a48"/><circle cx="17" cy="-40" r="1.100" fill="#2b2262"/><path d="M25-39 24-36 21.500-38Z" fill="#2b2262"/></g>`],
+};
