@@ -1,28 +1,84 @@
-# Have Been
+<h1 align="center">
+  <img src="docs/readme/hero.svg" width="100%" alt="Have Been. The longer you stay, the further it glows.">
+</h1>
 
-A private map of where you've been, that knows a layover isn't the same as living somewhere.
+<p align="center">
+  <b>A private map of where you've been, that knows a layover isn't the same as living somewhere.</b><br>
+  For Android and the browser. No account, no tracking, no ads.
+</p>
 
-Instead of ticking off whole countries, each stay lights up the area around it. The longer you
-were there, the further the light reaches. Places you were too young to remember glow faintly and
-don't count.
+Most travel maps colour in a whole country because you once changed planes there. Have Been starts
+with a dark paper globe and lights up the places you actually went.
 
-**Status:** early, and runs in a browser and as an Android app. No account and no
-tracking. The app never sends data anywhere: the page is blocked from making network requests.
-Android can include your map in your phone's own online backup, but only when that is end-to-end
-encrypted, and copies it when you move to a new phone.
+## The longer you stay, the further it glows
 
-Trips are added by hand, or from a file: the Timeline.json that Android exports for Google Maps Timeline
-([how it works out stays](docs/reference/timeline-import.md)), or [Have Been's own format](docs/reference/import-file.md),
-which an AI agent can help you make from anything else.
+<img src="docs/readme/stays.svg" width="100%" alt="Six stickers whose light grows with the stay: passed through, a day, a few days, a few weeks, months, lived there">
+
+A weekend is a spark. A year abroad lights up everything around it. Stay near somewhere you've been before
+and the two lights flow together, so your map fills in the way you really travelled.
+
+## Pick up a country and look around
+
+<img src="docs/readme/screens.webp" width="100%" alt="Three screens of the app: the globe with lights in Australia and Japan, Japan lifted out as a paper island with its stays, and the stats page with a sticker for each country">
+
+Spin the globe, lift a country off it, and see how much of it you've lit. The trips shown here are made up.
+
+## Collect the stickers
+
+<img src="docs/readme/countries.svg" width="100%" alt="Travel stickers for New Zealand, Morocco, the United Kingdom, Vietnam, Portugal, Chile, Norway and Antarctica">
+
+Every country you've been to earns a sticker, all the way to Antarctica. Passing through doesn't count.
+
+## And a few more things
+
+<img align="left" width="42%" src="docs/readme/young.svg" alt="A teddy bear in blue light">
+
+### Some trips you can't remember
+
+Places you were too young to remember glow a soft blue. They're part of your story, but they don't count
+towards your countries.
+
+<br clear="all">
+
+<img align="right" width="42%" src="docs/readme/records.svg" alt="A cactus, a snowy mountain with a flag, and a medal">
+
+### Your own world records
+
+The hottest country you've been to, the tallest, the wettest, the emptiest, and the furthest north and south
+you've ever stood.
+
+<br clear="all">
+
+<img align="left" width="42%" src="docs/readme/timeline.svg" alt="A folded map with lights joined by a dotted line">
+
+### Years of trips in one go
+
+Bring in your Google Maps Timeline from Android and Have Been [works out your stays](docs/reference/timeline-import.md),
+then lets you choose which to keep. For anything else, an AI agent can help you
+[make a file to import](docs/reference/import-file.md).
+
+<br clear="all">
+
+<img align="right" width="42%" src="docs/readme/private.svg" alt="A padlock that is also a house, on its own island">
+
+### Nobody else's business
+
+The app never sends your map anywhere: it is blocked from making network requests. The one exception is Android's
+own phone backup, only when that is end-to-end encrypted, and copying to a new phone.
+
+<br clear="all">
 
 ## Try it
+
+Have Been is early, and there's nothing to download yet. To build it yourself with [Bun](https://bun.sh):
 
 ```sh
 bun install
 bun run build
 ```
 
-Open `dist/index.html` for an empty map, or `dist/example.html` for one with made-up trips.
+Open `dist/example.html` to explore made-up trips, or `dist/index.html` to start your own map.
+There's also [an Android app to build](docs/reference/android-build.md).
 
 ## Licence and data
 
