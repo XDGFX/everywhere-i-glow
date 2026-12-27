@@ -141,11 +141,14 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 .facts{display:flex;justify-content:space-between;text-align:center;margin:0 4px 22px}
 .facts b{font-size:42px}
 .facts span{font-size:14px;color:var(--soft)}
-.continents>div{display:grid;grid-template-columns:118px 1fr 62px;gap:12px;align-items:center;min-height:34px;font-size:15px}
-.continents .num{text-align:right;font-size:14px}
-.bar{height:12px;background:var(--lift);clip-path:polygon(0 2px,60% 0,100% 1px,99.5% 100%,40% 91%,0 100%);position:relative}
+.continent{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:baseline;margin-bottom:26px}
+.continent h2{margin:0;font-size:18px;color:inherit}
+.continent .num{font-size:14px}
+.bar{grid-column:1/-1;height:8px;background:var(--lift);clip-path:polygon(0 2px,60% 0,100% 1px,99.5% 100%,40% 91%,0 100%);position:relative}
 .bar::after{content:"";position:absolute;inset:0;background:var(--gold);clip-path:polygon(0 0,calc(var(--n)*100%) 0,calc(var(--n)*100% - 2px*min(1,var(--n)*99)) 100%,0 100%)}
-.stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;margin:28px 0 20px}
+.stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;grid-column:1/-1;margin-top:16px}
+.stickers .share{display:flex;align-items:center;gap:7px;margin:6px 10% 0;font-size:12px;line-height:1}
+.share .bar{flex:1;height:5px}
 .stickers button:active{scale:.96}
 .sticker{display:block;width:100%;overflow:visible;font:600 12px "Josefin Sans",Figtree,sans-serif;filter:drop-shadow(2px 3px 0 #1d154a66)}
 .ends{display:flex;gap:12px}
