@@ -3,7 +3,8 @@ import { h, toast } from "./dom";
 import { donate } from "./donate";
 import { look, undo } from "./found";
 import { home } from "./home";
-import { canGetApp, getApp, inAppleTab, keep, saveCopy } from "./move";
+import { canGetApp, getApp, inAppleTab, keep, onAndroid, playSign, saveCopy } from "./move";
+import { picture } from "./signs";
 import { stats } from "./stats";
 import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
 
@@ -43,8 +44,8 @@ export function settings() {
       line("Save a copy", saveCopy), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
-    inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "acts" }, line("Add to your Home Screen", () => keep(settings)))),
-    canGetApp() && h("section", {}, h("h2", {}, "On your phone"), h("div", { className: "acts" }, line("Get the Android app", () => getApp(settings)))),
+    inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "signs" }, h("button", { className: "sign", "aria-label": "Add to your Home Screen", onclick: () => keep(settings) }, picture("home")))),
+    canGetApp() && h("section", {}, h("h2", {}, "On your phone"), h("div", { className: "signs" }, playSign(), lights.length > 0 && h("button", { className: "sign", "aria-label": `Move your map ${onAndroid() ? "to the app" : "to your phone"}`, onclick: () => getApp(settings, "Move your map") }, picture("move", onAndroid() ? "to the app" : undefined)))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
     h("section", {}, h("h2", {}, "Support Everywhere I Glow"), donate()),
