@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "have-been",
+      "name": "everywhere-i-glow",
       "devDependencies": {
         "@fontsource-variable/figtree": "^6.0.0",
         "@fontsource/josefin-sans": "^6.0.0",

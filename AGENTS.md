@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Have Been maps where someone has been by lighting up the area around each stay. `README.md` says
+Everywhere I Glow maps where someone has been by lighting up the area around each stay. `README.md` says
 what it does; `GLOSSARY.md` holds the terms, so use them in code, copy and issues.
 
 ## Rules

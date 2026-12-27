@@ -10,12 +10,12 @@ import { settings } from "./settings";
 import { backButton, globe, onBack, sheet, showing } from "./stage";
 
 let turn = 0;
-/** Have Been's own files are far smaller than this, in bytes, and Timeline exports are mostly far bigger. */
+/** The app's own files are far smaller than this, in bytes, and Timeline exports are mostly far bigger. */
 const SMALL = 5e6;
 /** Whether an offer starts ticked: anywhere they did more than pass through. */
 const meant = (f: Offer) => f.light.stay > 0;
 
-/** Reads a Timeline export or one of Have Been's own files, and asks which of its places to light. */
+/** Reads a Timeline export or one of the app's own files, and asks which of its places to light. */
 export async function look(file: Blob) {
   const id = ++turn, bar = h("span", { className: "bar", style: "--n:0" }), here = () => id === turn && showing() === "found";
   const say = (text: string) => { if (here()) { settings(); toast(text); } };
@@ -25,7 +25,7 @@ export async function look(file: Blob) {
     const own = file.size < SMALL ? readBackup(await file.text()) : null;
     const history = own ? null : await readTimeline(file, (n) => { bar.style.setProperty("--n", String(n)); return here(); });
     if (!here()) return;
-    if (!own && !history) return say("That can't be read. It has to be a Have Been file, or a complete Timeline export from Android. Ones from an iPhone or Google Takeout are different.");
+    if (!own && !history) return say("That can't be read. It has to be an Everywhere I Glow file, or a complete Timeline export from Android. Ones from an iPhone or Google Takeout are different.");
     const all = own ? settled(own) : staysIn(history!), fresh = offers(all);
     if (!all.length) return say("There are no places in that file.");
     if (!fresh.length) return say("Everywhere in that file is already on your map.");
