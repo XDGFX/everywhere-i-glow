@@ -6,10 +6,10 @@ plugins { id("com.android.application") }
 val signing = File(System.getProperty("user.home"), ".config/have-been/signing.properties")
 
 android {
-    namespace = "io.github.xdgfx.havebeen"
+    namespace = "io.github.xdgfx.everywhereiglow"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.xdgfx.havebeen"
+        applicationId = "io.github.xdgfx.everywhereiglow"
         minSdk = 33
         targetSdk = 36
         versionCode = 11

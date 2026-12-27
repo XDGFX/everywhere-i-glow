@@ -12,7 +12,7 @@ bun run android         # page, then both APKs, into dist/apk/
 adb install -r dist/apk/app-release.apk
 ```
 
-The debug build installs beside the real one as `io.github.xdgfx.havebeen.debug`, with its own
+The debug build installs beside the real one as `io.github.xdgfx.everywhereiglow.debug`, with its own
 trips, and can be inspected from `chrome://inspect`. Its icon has a DEBUG band, and its version is in the top corner. Raise `versionCode` for every release: Android
 refuses to install an older one over a newer one.
 
@@ -27,6 +27,8 @@ Without them, `bun run android` still works but the release APK comes out unsign
 
 ## Things that would lose trips
 
-Trips are files belonging to the app's ID, `io.github.xdgfx.havebeen`. Changing the ID starts an empty
-map, and uninstalling deletes them. The app was called Have Been until December 2026, and the ID, the
-key's folder and the web version's storage names still use it for this reason. [Trip storage](trip-storage.md) covers the files and backups.
+Trips are files belonging to the app's ID, `io.github.xdgfx.everywhereiglow`. Changing the ID starts an empty
+map, and uninstalling deletes them. The app was called Have Been until December 2026, with the ID
+`io.github.xdgfx.havebeen`. To move trips from it, use **Save a copy** there and **Restore** here before
+uninstalling it. The key's folder and the web version's storage names still use the old name.
+[Trip storage](trip-storage.md) covers the files and backups.
