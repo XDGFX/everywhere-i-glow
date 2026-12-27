@@ -39,8 +39,8 @@ function sharedAreas(before: number) {
   return n ? `${places(n)} shared an area with another, which now stands for both.` : "";
 }
 
-/** Opens the saved map. Returns anything the person should know, and whether it is a problem. */
-export function open(): { say: string; trouble: boolean } {
+/** Opens the saved map. Returns anything the person should know, and whether it is a problem. `fresh` is when nothing has ever been saved. */
+export function open(): { say: string; trouble: boolean; fresh?: boolean } {
   if (__EXAMPLE__) {
     lights = settle(__EXAMPLE__, areas());
     return { say: "", trouble: false };
@@ -50,7 +50,7 @@ export function open(): { say: string; trouble: boolean } {
     lights = trips?.length ? settle(trips, areas()) : [];
     if (trouble === "recovered") return { say: "Your map couldn't be opened, so this is how it was before your last change.", trouble: true };
     if (trouble === "lost") return { say: "Your saved map couldn't be read, so this one starts empty. The old one has been kept. If you have a copy, restore it from Settings.", trouble: true };
-    return { say: sharedAreas(trips?.length ?? 0), trouble: false };
+    return { say: sharedAreas(trips?.length ?? 0), trouble: false, fresh: !trips };
   } catch (e) {
     // Saving now could replace a map that is still there.
     canSave = false;

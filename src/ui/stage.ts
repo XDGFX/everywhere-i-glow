@@ -15,13 +15,20 @@ export const shout = h("div", { className: "shout", role: "status" });
 export const body = h("div", { className: "body" });
 export const panel = h("section", { className: "sheet", hidden: true }, body);
 
+const tip = h("p", { className: "hint", role: "status", hidden: true });
+/** Says what to try next, above the plus, until the next screen. */
+export function hint(text: string) {
+  tip.textContent = text;
+  tip.hidden = !text;
+}
+
 /** The two buttons over the globe. Screens say what they do. */
 const does = { plus: () => {}, tally: () => {} };
 export const plus = icon("plus", "Add a place", () => does.plus(), "plus");
 const tally = h("button", { className: "tally", onclick: () => does.tally() });
 export const onPlus = (f: () => void) => { does.plus = f; };
 export const onTally = (f: () => void) => { does.tally = f; };
-app.prepend(globeCanvas, isle, names, title, shout, tally, panel, plus);
+app.prepend(globeCanvas, isle, names, title, shout, tally, tip, panel, plus);
 
 // The keyboard shrinks the page; the globe keeps its size behind it.
 let width = 0;
@@ -66,17 +73,22 @@ let step = 0, sliding: Animation | null = null, leaving = false;
 /** Where the sheet's top edge rests on the page, once it is up. */
 let rest: number | null = null;
 const shift = () => new DOMMatrix(getComputedStyle(panel).transform).m42;
-export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found";
+export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "keep";
 export const showing = (): Screen | "" => (panel.hidden ? "" : (panel.dataset.kind as Screen));
+/** Puts away the two buttons over the globe. */
+export function bare() {
+  plus.classList.add("away");
+  plus.classList.remove("in");
+  tally.classList.add("away");
+}
 export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   toast("");
+  hint("");
   step++;
   leaving = false;
   panel.hidden = false;
   panel.dataset.kind = kind;
-  plus.classList.add("away");
-  plus.classList.remove("in");
-  tally.classList.add("away");
+  bare();
   body.replaceChildren(h("div", {}, ...kids));
   body.scrollTop = 0;
   body.firstElementChild!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });

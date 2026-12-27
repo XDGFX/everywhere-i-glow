@@ -84,6 +84,11 @@ export class Lighting {
     }
     this.update();
   }
+  /** Lets one light out to its full reach from some share of it. `t` runs from 0 to 1. */
+  grow(l: Light, from: number, t: number) {
+    this.pulse = t < 1 ? { id: l.id, reach: from + (1 - from) * ease(t), bead: 1 + 0.5 * Math.sin(Math.PI * t) } : { id: "", reach: 1, bead: 1 };
+    this.update();
+  }
   /** Lights a finished country from nothing, spreading from one light over some radians. `t` runs from 0 to 1. */
   finish(l: Light, wide: number, t: number) {
     this.fresh = t < 1 ? l.country : "";
