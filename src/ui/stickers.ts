@@ -1,5 +1,7 @@
 /** The window a sticker's picture sits in. */
 const ARCH = "M-52 72-52-20A52 52 0 0 1 52-20L52 72Z";
+/** The middle of the paper edge round the window, from bottom left over to bottom right. */
+const EDGE = "M-55 72V-20A55 55 0 0 1 55-20V72";
 /** The sky's top and bottom colours, then the scene. */
 const SCENES: Record<string, [string, string, string]> = {
   JPN: ["#ffd9c0", "#e58a94", `<circle cx="20" cy="-30" r="15" fill="#fdf0ea"/><path d="M-60 40-6-22 8-22 62 40Z" fill="#7a68b8"/><path d="M-16-10-6-22 8-22 18-10 10-4 2-11-6-3Z" fill="#fdf0ea"/><path d="M-60 36H60V80H-60Z" fill="#4b3c86"/><path d="M-32 14Q0 21 32 14L31 22Q0 28-31 22ZM-26 32H26V37H-26ZM-21 22-15 22-16 72-23 72ZM21 22 15 22 16 72 23 72Z" fill="#d6504f"/>`],
@@ -23,14 +25,15 @@ const hills = (outline: string, [far, near]: string[]) => `<circle cx="0" cy="-1
   <path d="${outline}" transform="translate(2.5,-10)" fill="${near}"/><path d="${outline}" transform="translate(0,-13)" fill="#fdf0ea"/>`;
 
 let made = 0;
-/** A travel sticker for a country, as SVG: a little cut-paper scene in an arched window. `outline` fits a square of 60 round the middle. */
-export function sticker(code: string, name: string, outline: string) {
+/** A travel sticker for a country, as SVG: a little cut-paper scene in an arched window. `outline` fits a square of 60 round the middle. The edge is coloured in as far as `share`, 0 to 1. */
+export function sticker(code: string, name: string, outline: string, share: number) {
   const pick = [...code].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % SKIES.length, [top, foot, scene] = SCENES[code] ?? [...SKIES[pick], hills(outline, HILLS[pick])];
   const id = `sticker${made++}`, size = Math.max(6, Math.min(12, 96 / (name.length * 0.82)));
   return `<svg viewBox="-62 -82 124 178" class="sticker" role="img" aria-label="${name}">
     <defs><clipPath id="${id}"><path d="${ARCH}"/></clipPath><linearGradient id="${id}-sky" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${foot}"/></linearGradient></defs>
     <path d="${ARCH}" fill="#fdf0ea" stroke="#fdf0ea" stroke-width="12" stroke-linejoin="round"/>
     <g clip-path="url(#${id})"><path d="M-60-80H60V80H-60Z" fill="url(#${id}-sky)"/>${scene}</g>
+    ${share ? `<path d="${EDGE}" fill="none" stroke="#f0804f" stroke-width="6" pathLength="100" stroke-dasharray="${share * 100} 200"/>` : ""}
     <path d="M-48 74 48 75 47 94-47 93Z" fill="#fdf0ea"/>
     <text y="88" text-anchor="middle" font-size="${size}" fill="#3a2a63" letter-spacing=".08em">${name.toUpperCase()}</text></svg>`;
 }
