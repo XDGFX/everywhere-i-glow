@@ -42,8 +42,6 @@ export async function turn(to: boolean) {
   if (on) await wake();
   else hush();
 }
-/** Whether an Android phone is on silent, because an iPhone mutes the page by itself. */
-export const muted = () => !!window.Android?.silent();
 
 function build<C extends BaseAudioContext>(ctx: C, to: AudioNode): Desk<C> {
   const rate = ctx.sampleRate;
@@ -91,8 +89,7 @@ async function wake() {
   opening = false;
   if (first) void glow();
   if (!b || b !== band) return;
-  if (muted()) stop(b);
-  else if (!b.source) void start(b, first ? 4 : 0);
+  if (!b.source) void start(b, first ? 4 : 0);
 }
 /** Fades the music out, then lets the speaker go. */
 function rest() {
@@ -124,7 +121,7 @@ export function feel(what: Feel, strength = 1) {
 function play(make: (d: Desk<AudioContext>, at: number) => void, felt?: Feel, strength = 1) {
   if (felt) feel(felt, strength);
   // Anything made before sound is allowed would wait, and then play all at once.
-  if (!on || !allowed || document.hidden || muted()) return;
+  if (!on || !allowed || document.hidden) return;
   void wake();
   make(desk!, desk!.ctx.currentTime + 0.01);
 }
@@ -373,7 +370,7 @@ let phrase: ReturnType<typeof setTimeout> | undefined, free = 0, last = 67, step
  */
 export function pass(code: string) {
   // The globe drifts by itself, which shouldn't keep the speaker going.
-  if (resting || !desk || !allowed || document.hidden || muted()) return;
+  if (resting || !desk || !allowed || document.hidden) return;
   passed.add(code);
   if (phrase) return;
   const { ctx } = desk, from = band?.began ?? 0, beat = BAR / 16;
@@ -382,7 +379,7 @@ export function pass(code: string) {
     phrase = undefined;
     const many = Math.min(4, passed.size);
     passed.clear();
-    if (resting || desk?.ctx !== ctx || muted()) return;
+    if (resting || desk?.ctx !== ctx) return;
     const when = Math.max(at, ctx.currentTime);
     if (many === 1) {
       const notes = hand(TUNE[barAt(at)][0]);

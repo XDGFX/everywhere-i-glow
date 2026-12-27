@@ -42,9 +42,7 @@ export function settings() {
   const more = (name: string, ...lines: Node[]) => h("details", { className: "soft" }, h("summary", {}, name), ...lines);
   const sounds = h("input", { type: "checkbox", checked: sound.isOn(), onchange: async () => {
     await sound.turn(sounds.checked);
-    if (!sounds.checked) return;
-    if (sound.muted()) toast("Your phone is on silent, so sounds won't play.");
-    else sound.light({ stay: 2 });
+    if (sounds.checked) sound.light({ stay: 2 });
   } });
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),
     h("section", {}, h("h2", {}, "Backup"), h("div", { className: "acts" },
