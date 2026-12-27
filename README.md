@@ -1,84 +1,72 @@
 <h1 align="center">
-  <img src="docs/readme/hero.svg" width="100%" alt="Have Been. The longer you stay, the further it glows.">
+  <img src="docs/readme/hero.webp" width="100%" alt="Have Been">
 </h1>
 
-<p align="center">
-  <b>A private map of where you've been, that knows a layover isn't the same as living somewhere.</b><br>
-  For Android and the browser. No account, no tracking, no ads.
-</p>
+Have Been is a map of everywhere you've been. Each place you've stayed lights up the ground around it, and the
+longer you were there, the more it lights. It runs on Android and in a browser.
 
-Most travel maps colour in a whole country because you once changed planes there. Have Been starts
-with a dark paper globe and lights up the places you actually went.
+<img src="docs/readme/australia.webp" width="100%" alt="Australia lifted off the globe as a paper island, with a big light around Sydney and small ones at Perth and Cairns">
 
-## The longer you stay, the further it glows
+This made-up traveller lived in Sydney, spent a few weeks in Melbourne, and had a few days each in Perth and Cairns.
+Between them, those lights reach 77% of Australia's towns.
+
+## Adding a place
 
 <img src="docs/readme/stays.svg" width="100%" alt="Six stickers whose light grows with the stay: passed through, a day, a few days, a few weeks, months, lived there">
 
-A weekend is a spark. A year abroad lights up everything around it. Stay near somewhere you've been before
-and the two lights flow together, so your map fills in the way you really travelled.
+Find the town and say how long you've spent there in total. Changing planes only counts as passing through. It leaves
+a small light, but you don't get the country for it.
 
-## Pick up a country and look around
+<img src="docs/readme/screens.webp" width="100%" alt="Three screens of the app: setting how long someone stayed in Tokyo, the stats page with a sticker for each country, and records such as the coldest and biggest country">
 
-<img src="docs/readme/screens.webp" width="100%" alt="Three screens of the app: the globe with lights in Australia and Japan, Japan lifted out as a paper island with its stays, and the stats page with a sticker for each country">
-
-Spin the globe, lift a country off it, and see how much of it you've lit. The trips shown here are made up.
-
-## Collect the stickers
+## Stickers
 
 <img src="docs/readme/countries.svg" width="100%" alt="Travel stickers for New Zealand, Morocco, the United Kingdom, Vietnam, Portugal, Chile, Norway and Antarctica">
 
-Every country you've been to earns a sticker, all the way to Antarctica. Passing through doesn't count.
+You get one for each country you've been to. Some have their own scene, and the rest show the country's outline.
 
-## And a few more things
+## Also in there
 
 <img align="left" width="42%" src="docs/readme/young.svg" alt="A teddy bear in blue light">
 
-### Some trips you can't remember
+### Childhood trips
 
-Places you were too young to remember glow a soft blue. They're part of your story, but they don't count
-towards your countries.
+If you were too young to remember a place, mark it that way. It glows blue and isn't counted.
 
 <br clear="all">
 
 <img align="right" width="42%" src="docs/readme/records.svg" alt="A cactus, a snowy mountain with a flag, and a medal">
 
-### Your own world records
+### Records
 
-The hottest country you've been to, the tallest, the wettest, the emptiest, and the furthest north and south
-you've ever stood.
+See which country you've been to is the hottest, the wettest or the most crowded, and how far north and south you've been.
 
 <br clear="all">
 
 <img align="left" width="42%" src="docs/readme/timeline.svg" alt="A folded map with lights joined by a dotted line">
 
-### Years of trips in one go
+### Google Maps Timeline
 
-Bring in your Google Maps Timeline from Android and Have Been [works out your stays](docs/reference/timeline-import.md),
-then lets you choose which to keep. For anything else, an AI agent can help you
-[make a file to import](docs/reference/import-file.md).
-
-<br clear="all">
-
-<img align="right" width="42%" src="docs/readme/private.svg" alt="A padlock that is also a house, on its own island">
-
-### Nobody else's business
-
-The app never sends your map anywhere: it is blocked from making network requests. The one exception is Android's
-own phone backup, only when that is end-to-end encrypted, and copying to a new phone.
+If your Android phone has been keeping a Timeline, you can import it. Have Been
+[works out how long you stayed](docs/reference/timeline-import.md) in each place, and you tick the ones to add.
+Trips from anywhere else can go in [an import file](docs/reference/import-file.md), which an AI agent can help you make.
 
 <br clear="all">
 
 ## Try it
 
-Have Been is early, and there's nothing to download yet. To build it yourself with [Bun](https://bun.sh):
+There's no download yet, so you'll need [Bun](https://bun.sh) to build it:
 
 ```sh
 bun install
 bun run build
 ```
 
-Open `dist/example.html` to explore made-up trips, or `dist/index.html` to start your own map.
-There's also [an Android app to build](docs/reference/android-build.md).
+Open `dist/example.html` for the made-up trips above, or `dist/index.html` for an empty map. There are separate steps for
+[the Android app](docs/reference/android-build.md).
+
+There's no account, and your map stays on your device. The only copies are Android's own backup, if it's end-to-end
+encrypted, and the one it makes when you move to a new phone.
 
 ## Licence and data
 

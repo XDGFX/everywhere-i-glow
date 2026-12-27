@@ -1,9 +1,8 @@
 // Draws the README's stickers into docs/readme. Text becomes outlines, because GitHub won't load a picture's fonts.
 // Run by hand: bun scripts/readme.ts
-import { geoCircle, geoGraticule10, geoOrthographic, geoPath } from "d3-geo";
+// The hero and Australia stand round pictures of the app, so they go to dist/readme. They need globe.png and australia.png beside
+// them, taken from dist/example.html, then saving from a browser as docs/readme/*.webp.
 import * as fontkit from "fontkit";
-import { feature } from "topojson-client";
-import land from "world-atlas/land-110m.json";
 import { STAYS } from "../src/light";
 import { sticker } from "../src/ui/stickers";
 
@@ -26,8 +25,8 @@ function letters(text: string, { x = 0, y, size, spacing = 0.08, fill = "#3a2a63
 }
 
 const SHADOW = `<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="3" dy="4" stdDeviation="0" flood-color="#1d154a" flood-opacity=".4"/></filter>`;
-const save = (name: string, width: number, height: number, label: string, body: string) =>
-  Bun.write(`docs/readme/${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><defs>${SHADOW}</defs>${body.replace(/\n\s*/g, "")}</svg>\n`);
+const save = (name: string, width: number, height: number, label: string, body: string, folder = "docs/readme") =>
+  Bun.write(`${folder}/${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><defs>${SHADOW}</defs>${body.replace(/\n\s*/g, "")}</svg>\n`);
 
 /** Puts one of the app's country stickers down, `w` wide, with its middle at x,y. */
 function stick(svg: string, x: number, y: number, w: number, turn: number) {
@@ -47,11 +46,11 @@ function cut(window: string, sky: string[], scene: string, edge = 14) {
     <g clip-path="url(#${id})"><path d="${window}" fill="url(#${id}-sky)"/>${scene}</g>`;
 }
 
-/** The same stars every time, with none left of `clear`. */
-function stars(count: number, w: number, h: number, seed = 7, clear = 0) {
+/** The same stars every time. */
+function stars(count: number, w: number, h: number, seed: number) {
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   return Array.from({ length: count }, () => {
-    const x = r1(clear + next() * (w - clear)), y = r1(next() * h), s = r1(1 + next() ** 3 * 5);
+    const x = r1(next() * w), y = r1(next() * h), s = r1(1 + next() ** 3 * 5);
     return `<path d="M${x} ${r1(y - s)} ${r1(x + s * 0.3)} ${r1(y - s * 0.3)} ${r1(x + s)} ${y} ${r1(x + s * 0.3)} ${r1(y + s * 0.3)} ${x} ${r1(y + s)} ${r1(x - s * 0.3)} ${r1(y + s * 0.3)} ${r1(x - s)} ${y} ${r1(x - s * 0.3)} ${r1(y - s * 0.3)}Z" fill="#fdf0ea" opacity="${r1(0.4 + next() * 0.6)}"/>`;
   }).join("");
 }
@@ -60,38 +59,16 @@ const plane = (x: number, y: number, s: number, turn: number) => `<g transform="
 const cloud = (x: number, y: number, s: number, fill: string) => `<path d="M-70 12-58-6-34-8-20-26 8-28 24-12 48-12 60 0 74 12Z" transform="translate(${x} ${y}) scale(${s})" fill="${fill}"/>`;
 const fir = (x: number, y: number, s: number, fill: string) => `<path d="M0-30 7-17H4L11-6H-11L-4-17H-7ZM-2-6H2V0H-2Z" transform="translate(${x} ${y}) scale(${s})" fill="${fill}"/>`;
 
-/** The world in paper, lit by some made-up trips. Each is lon, lat, stay and how far its country stretches light. */
-const TRIPS = [[151.2, -33.9, 5, 2.3], [145, -37.8, 3, 2.3], [115.9, -32, 3, 2.3], [145.8, -16.9, 3, 2.3], [168.7, -45, 3, 1.1], [139.7, 35.7, 3, 1.1], [135.8, 35, 2, 1.1], [141.4, 43.1, 2, 1.1], [115.2, -8.7, 3, 1.7], [100.5, 13.8, 3, 1.2], [105.8, 21, 2, 1.1], [77.2, 28.6, 2, 1.8]];
-function globe(x: number, y: number, r: number) {
-  const project = geoOrthographic().rotate([-122, 1, -8]).translate([x, y]).scale(r).precision(0.6), path = geoPath(project).digits(1);
-  const ground = path(feature(land as any, (land as any).objects.land) as any)!;
-  const pools = (share: number, fill: string) => TRIPS.map(([lon, lat, stay, far]) =>
-    `<path d="${path(geoCircle().center([lon, lat]).radius((STAYS[stay].reach * far * share) / 111).precision(12)())}" fill="${fill}"/>`).join("");
-  return `<defs><path id="ground" d="${ground}"/><clipPath id="land"><use href="#ground"/></clipPath><clipPath id="ball"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>
-      <linearGradient id="sea" x2=".7" y2="1"><stop stop-color="#5a56b8"/><stop offset="1" stop-color="#2b2262"/></linearGradient></defs>
-    ${[1.42, 1.27, 1.13].map((k) => `<circle cx="${x}" cy="${y}" r="${r1(r * k)}" fill="#ffb08f" opacity=".16"/>`).join("")}
-    <circle cx="${x}" cy="${y}" r="${r}" fill="url(#sea)"/>
-    <g clip-path="url(#ball)"><path d="${path(geoGraticule10())}" fill="none" stroke="#8d8ae0" stroke-opacity=".22"/>
-      <use href="#ground" fill="#1d154a" opacity=".6" transform="translate(5 7)"/><use href="#ground" fill="#8d78c9"/>
-      <g clip-path="url(#land)">${pools(1.25, "#c9688f")}${pools(1, "#f0a079")}${pools(0.74, "#ffc48a")}${pools(0.36, "#fff0cf")}</g>
-      <path d="M${x - r} ${y - r}H${x + r}V${y + r}H${x - r}ZM${x - r * 0.18} ${y - r * 1.12}A${r * 1.1} ${r * 1.1} 0 1 0 ${x - r * 0.17} ${y - r * 1.12}Z" fill="#1d154a" fill-rule="evenodd" opacity=".32"/></g>`;
-}
-
-const HERO = "M22 24 512 14 980 26 972 478 470 488 26 474Z";
-await save("hero", 1000, 560, "Have Been. The longer you stay, the further it glows.", `
-  ${cut(HERO, ["#2b2262", "#6b4a9c", "#e58a94", "#ffc6a0"], `${stars(55, 1000, 250, 7, 390)}
-    ${globe(712, 258, 196)}
-    ${cloud(480, 372, 1.1, "#f7b9a4")}${cloud(946, 398, 1.5, "#f7b9a4")}${cloud(900, 118, 0.6, "#a878b8")}
-    <path d="M0 420 120 380 240 412 380 374 540 418 700 402 850 430 1000 396V500H0Z" fill="#9a5a94"/>
-    <path d="M0 452 180 424 360 450 560 432 780 456 1000 434V500H0Z" fill="#5a4796"/>
-    ${fir(560, 452, 1, "#3a2a63")}${fir(584, 456, 1.3, "#2b2262")}${fir(906, 456, 1.4, "#2b2262")}${fir(934, 454, 1, "#3a2a63")}${fir(874, 456, 0.9, "#3a2a63")}
-    <path d="M0 472Q500 440 1000 466V500H0Z" fill="#2b2262"/>
-    <path d="M372 300Q466 322 530 232T664 70" fill="none" stroke="#fdf0ea" stroke-width="2.500" stroke-dasharray="3 9" stroke-linecap="round" opacity=".8"/>${plane(676, 56, 0.95, -46)}`, 18)}
-  ${letters("HAVE", { x: 68, y: 128, size: 92, spacing: 0.14, fill: "#fdf0ea", anchor: "start", weight: "thin" })}
-  ${letters("BEEN", { x: 68, y: 212, size: 92, spacing: 0.14, fill: "#fdf0ea", anchor: "start", weight: "thin" })}
-  ${letters("THE LONGER YOU STAY,", { x: 72, y: 254, size: 17, spacing: 0.1, fill: "#ffe3b4", anchor: "start" })}
-  ${letters("THE FURTHER IT GLOWS", { x: 72, y: 280, size: 17, spacing: 0.1, fill: "#ffe3b4", anchor: "start" })}
-  ${stick(country("JPN", "Japan"), 246, 420, 138, 3)}${stick(country("AUS", "Australia"), 112, 428, 138, -8)}${stick(country("ITA", "Italy"), 384, 432, 138, 8)}`);
+/** A picture of the app, `w` wide. */
+const photo = (name: string, x: number, y: number, w: number, h: number) => `<image href="${name}.png" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+await save("hero", 1000, 540, "Have Been", `
+  ${cut("M22 24 512 14 980 26 972 478 470 488 26 474Z", ["#2b2262", "#f3a38f"], photo("globe", -6, 8, 1392, 487), 18)}
+  ${letters("HAVE", { x: 66, y: 142, size: 100, spacing: 0.14, fill: "#fdf0ea", anchor: "start", weight: "thin" })}
+  ${letters("BEEN", { x: 66, y: 236, size: 100, spacing: 0.14, fill: "#fdf0ea", anchor: "start", weight: "thin" })}
+  ${stick(country("JPN", "Japan"), 238, 402, 130, 3)}${stick(country("AUS", "Australia"), 110, 410, 130, -8)}${stick(country("ITA", "Italy"), 368, 414, 130, 8)}`, "dist/readme");
+await save("australia", 1000, 480, "Australia", `
+  ${cut("M20 22 490 14 980 24 974 436 520 444 24 432Z", ["#2b2262", "#f3a38f"], photo("australia", 10, -194, 1000, 1000), 18)}
+  <path d="M50 414 294 410 290 458 54 460Z" fill="#fdf0ea" filter="url(#shadow)"/>${letters("AUSTRALIA, 77% LIT", { x: 172, y: 443, size: 20 })}`, "dist/readme");
 
 /** What stands in the light of each stay, from passing through to living there. The ground is at 44. */
 const THINGS = [
@@ -137,16 +114,6 @@ await wide("young", "Too young to remember", ["#1d154a", "#5a56a8"], `${stars(40
     <ellipse cy="-22" rx="32" ry="28" fill="#c08064"/><ellipse cy="-13" rx="14" ry="11" fill="#ffe3c8"/><path d="M-5-19H5L0-13Z" fill="#3a2a63"/><path d="M0-13V-9M-5-7Q0-4 5-7" fill="none" stroke="#3a2a63" stroke-width="1.800"/><circle cx="-13" cy="-26" r="3" fill="#3a2a63"/><circle cx="13" cy="-26" r="3" fill="#3a2a63"/>
     <path d="M0 8-16 0-15 17ZM0 8 16 0 15 17Z" fill="#d6504f"/><circle cy="8" r="4" fill="#a83a5a"/></g>
   ${fir(56, 196, 1.3, "#1d154a")}${fir(80, 200, 1.7, "#1d154a")}${fir(352, 198, 1.6, "#1d154a")}${fir(326, 196, 1.1, "#1d154a")}`);
-
-await wide("private", "Stays on your phone", ["#2b2262", "#7b5aa8", "#f09a86"], `${stars(34, 420, 120, 31)}
-  ${hub(210, 128, 96, ["#a85f94", "#f0a079", "#ffd18a"])}
-  <path d="M0 172H420V260H0Z" fill="#3b4a9c"/><path d="M0 184 80 180 40 188ZM420 190 330 186 372 194ZM20 208 104 204 60 212ZM400 212 300 207 350 216Z" fill="#8c9be0"/>
-  <path d="M96 196 128 176 190 168 262 170 302 180 326 196 292 208 130 208Z" fill="#3f6b63"/><path d="M96 196 130 208H292L326 196 300 214H122Z" fill="#c98a4b"/>
-  <path d="M176 100V74A34 34 0 0 1 244 74V100H230V74A20 20 0 0 0 190 74V100Z" fill="#c3b6e0"/><path d="M230 100V74A20 20 0 0 0 214 54.400L218 41A34 34 0 0 1 244 74V100Z" fill="#8d78c9"/>
-  <path d="M156 98 264 96 262 182H158Z" fill="#ffc64f"/><path d="M236 96.500 264 96 262 182H236Z" fill="#e09a45"/>
-  <path d="M202 182V146A14 14 0 1 1 218 146V182Z" fill="#3a2a63"/><path d="M168 112H184V130H168ZM240 112H254V130H240Z" fill="#fff0cf"/><path d="M176 112V130M168 121H184M247 112V130M240 121H254" stroke="#c98a4a" stroke-width="2"/>
-  ${fir(130, 188, 1.4, "#24505a")}${fir(292, 190, 1.5, "#24505a")}${fir(112, 194, 0.9, "#2c4d50")}
-  <path d="M340 176 372 176 364 186H348ZM355 140V174H336ZM358 148 372 174H358Z" fill="#fdf0ea"/>`);
 
 await wide("records", "Hottest, tallest, emptiest", ["#ffd18a", "#f3a38f"], `
   ${hub(92, 78, 62, ["#ffdf9f", "#ffe9b8", "#fff6df"])}${cloud(330, 70, 0.7, "#fdf0ea")}
