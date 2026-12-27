@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
 <title>Have Been</title>
+<link rel="apple-touch-icon" href="data:image/png;base64,/*ICON*/">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 /*FONTS*/
 :root{color-scheme:dark;--tooth:none;--paper:#31265f;--fold:#4b3c86;--lift:#40337a;--ink:#fdf0ea;--soft:#c3b6e0;--dark:#3a2a63;--gold:#ffd18a;--cool:#b9d3ff;
@@ -68,7 +71,7 @@ canvas{display:block;touch-action:none}
 [data-kind=door] .body{height:58vh;max-height:none}
 [data-kind=door] .body,[data-kind=add] .body{padding-top:22px}
 [data-kind=stats] .body{height:74vh;max-height:none;padding-top:20px}
-[data-kind=settings] .body,[data-kind=found] .body{max-height:76vh}
+[data-kind=settings] .body,[data-kind=welcome] .body,[data-kind=keep] .body,[data-kind=found] .body{max-height:76vh}
 header{display:flex;align-items:center;gap:4px;margin:0 0 12px -14px}
 header h1{font-size:22px;line-height:1.2;font-weight:600}
 h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
@@ -142,6 +145,15 @@ summary::after{content:"";width:7px;height:7px;margin:0 6px 4px;border:solid;bor
 [open]>summary::after{margin:4px 6px 0;rotate:225deg}
 details p{margin-bottom:6px;line-height:1.4}
 section+details{border-top:1px solid var(--lift);margin-top:16px}
+
+/* First start */
+[data-kind=welcome] h1{font-size:24px;line-height:1.2;font-weight:600;margin-bottom:8px}
+[data-kind=welcome] .row{line-height:1.3}
+[data-kind=welcome] .row+.soft{margin-top:8px;font-size:14px}
+ol{margin:12px 0 0;padding:0;list-style:none;counter-reset:step}
+li{display:flex;gap:14px;padding:10px 0;border-top:1px solid var(--lift);counter-increment:step}
+li::before{content:counter(step);flex:none;width:16px;font-weight:600;color:var(--gold)}
+.hint{position:absolute;left:0;right:0;bottom:calc(var(--foot) + var(--lifted) + var(--plus) + 14px);width:fit-content;max-width:min(320px,calc(100% - 40px));margin:auto;padding:10px 18px;text-align:center;text-wrap:balance;background:var(--paper);clip-path:polygon(0 3px,60% 0,100% 2px,99% 100%,40% 97%,1% 100%);pointer-events:none;animation:in .6s 1.6s both}
 
 /* Stats */
 .facts{display:flex;justify-content:space-between;text-align:center;margin:0 4px 22px}

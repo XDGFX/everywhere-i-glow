@@ -32,7 +32,7 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   };
   globe.onPress = (x, y) => (showing() ? undefined : at(x, y));
   globe.onTap = (x, y) => {
-    if (showing() === "door") return void goBack();
+    if (showing() === "door" || showing() === "welcome") return void goBack();
     const code = showing() ? undefined : at(x, y);
     if (code) void lift(code, home);
   };

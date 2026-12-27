@@ -29,6 +29,10 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 If the map can't be read, the previous version opens instead. Damaged files are moved aside, never
 deleted or overwritten.
 
+On iPhones and iPads, Safari deletes a site's storage after a week of use without a tap on that site. A site added to
+the Home Screen is exempt, but [starts with its own empty storage](https://webkit.org/tracking-prevention/). So the
+first start offers the Home Screen before any place is added, and Settings has the steps for moving a map there.
+
 ## Backups
 
 - **By hand:** Save a copy and Restore, in Settings, use Android's own file screens, or the browser's on
