@@ -373,12 +373,12 @@ export function pass(code: string) {
   }, (at - ctx.currentTime - 0.05) * 1000);
 }
 /**
- * A country lifting off the globe, or sliding past: a low breath of air, and a note for each place lit there, up to a
- * hand's worth, from the chord the music is on.
+ * A country lifting off the globe, or sliding past: a low breath of air, and more of the chord the music is on the more
+ * of it is lit. `size` is how many notes, up to 5, or 6 to have the bass as well.
  */
-export const lift = (places: number, volume = 1) => play((d, at) => {
+export const lift = (size: number, volume = 1) => play((d, at) => {
   air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2);
-  const low = hand(chordAt(at)), notes = [...low, ...low.map((n) => n + 12)].slice(0, Math.min(places, 5));
+  const chord = chordAt(at), low = hand(chord), upper = [...low, ...low.map((n) => n + 12)].slice(0, Math.min(size, 5)), notes = size > 5 ? [chord[0] + 12, ...upper] : upper;
   notes.forEach((note, i) => pluck(d, note, at + 0.12 + i * 0.09, (0.075 * volume) / Math.sqrt(notes.length), 0.7, 0.12 * i - 0.25, 0.9));
   // Nothing it passed on the way should answer back.
   clearTimeout(phrase);
