@@ -3,14 +3,15 @@ import small from "./data/small.json";
 import { outlines } from "./scripts/outlines";
 import { storeLights } from "./store/trips";
 
-const OBSERVERS = new Set(["VAT", "PSE"]);
+/** Countries besides the UN's members: its two observers, Taiwan and Kosovo. */
+const ALSO = new Set(["VAT", "PSE", "TWN", "UNK"]);
 const continent = (c: any) =>
   c.region === "Antarctic" ? "Antarctica" : c.region !== "Americas" ? c.region : c.subregion === "South America" ? "South America" : "North America";
 const places = countries
-  .map((c: any) => ({ code: c.cca3, name: c.name.common, continent: continent(c), country: c.unMember || OBSERVERS.has(c.cca3), at: c.latlng }))
+  .map((c: any) => ({ code: c.cca3, name: c.name.common, continent: continent(c), country: c.unMember || ALSO.has(c.cca3), at: c.latlng }))
   .sort((a, b) => a.name.localeCompare(b.name, "en-AU"));
 const n = places.filter((p) => p.country).length;
-if (n !== 195) throw new Error(`Expected 195 UN members and observers, got ${n}`);
+if (n !== 197) throw new Error(`Expected 197 countries, got ${n}`);
 const { rough, coast, close, tiny, shelves } = outlines(places);
 
 const alpha3 = new Map(countries.map((c: any) => [c.cca2, c.cca3]));

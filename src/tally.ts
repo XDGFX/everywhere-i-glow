@@ -17,7 +17,7 @@ export const countries = (all: Light[]) => [...new Set(all.map((l) => l.country)
 
 const beenTo = (lights: Light[]) => new Set(lights.filter(makesBeen).map((l) => l.country));
 export const countBeen = (lights: Light[]) => [...beenTo(lights)].filter((c) => official.has(c)).length;
-/** Each continent, how many of the 195 countries it has, and how many are been. Antarctica has none, but can be been itself. */
+/** Each continent, how many of the 197 countries it has, and how many are been. Antarctica has none, but can be been itself. */
 export function continents(lights: Light[]) {
   const been = beenTo(lights);
   return [...new Set(continentOf.values())].filter(Boolean).sort().map((name) => {

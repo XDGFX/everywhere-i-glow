@@ -46,13 +46,14 @@ export function settings() {
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
     h("section", {}, h("h2", {}, "Support Have Been"), donate()),
-    more("Privacy and credits",
+    more("Privacy, borders and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
+      h("p", {}, "The 197 countries are the UN's 193 members, its two observers, Taiwan and Kosovo. Disputed borders mostly follow the UN's view."),
       h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
       h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
       h("p", {}, "Climate: ", link("Climatic Research Unit", "https://crudata.uea.ac.uk/cru/data/hrg/"), ", University of East Anglia, ODbL, and ERA5, Copernicus Climate Change Service, CC BY 4.0, through the World Bank"),
       h("p", {}, "Highest points: ", link("Wikidata", "https://www.wikidata.org"), ", CC0, and the CIA World Factbook"),
-      h("p", {}, "Borders: Natural Earth"),
+      h("p", {}, "Borders: Natural Earth, changed where disputed"),
       h("p", {}, "Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL"),
       h("p", {}, "Type: Figtree and Josefin Sans, OFL")));
   globe.roam();

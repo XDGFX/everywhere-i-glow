@@ -26,15 +26,9 @@ export const partsOf = (f: any): Ring[][] => (f.geometry.type === "Polygon" ? [f
 export const polygon = (rings: Ring[]): any => ({ type: "Polygon", coordinates: rings });
 const together = (...geometries: any[]): any => ({ type: "GeometryCollection", geometries });
 
-/** Outlines by country. A few countries are drawn in two pieces that share a code, such as Somalia and Somaliland. */
+/** Outlines by country. */
 function byCode(topo: any) {
-  const all = new Map<string, any>();
-  for (const f of (feature(topo, topo.objects.countries) as any).features) {
-    if (!f.id || !f.geometry) continue;
-    const had = all.get(f.id);
-    all.set(f.id, had ? { ...had, geometry: { type: "MultiPolygon", coordinates: [...partsOf(had), ...partsOf(f)] } } : f);
-  }
-  return all;
+  return new Map<string, any>((feature(topo, topo.objects.countries) as any).features.filter((f: any) => f.id && f.geometry).map((f: any) => [f.id, f]));
 }
 /** For finding what is near. */
 export const rough = later(() => byCode(made.rough));

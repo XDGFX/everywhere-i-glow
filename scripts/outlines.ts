@@ -6,10 +6,13 @@ import atlas from "world-atlas/countries-50m.json";
 import detailed from "world-atlas/countries-10m.json";
 import { EARTH } from "../src/globe/vector";
 import type { Ring } from "../src/outlines";
+import { CEDED, cede, unpackArcs } from "./cede";
 import { shelves } from "./shelves";
 
 /** Countries smaller than this many km² are drawn as discs too, and so is any place the atlas leaves out. */
 const TINY = 1500;
+/** Countries that keep every piece, however small, so that Gaza is never dropped. */
+const ENTIRE = new Set(["PSE"]);
 /** Tiny countries that stand up out of the land round them, though the atlas may not have them as neighbours. */
 const ENCLAVES = new Set(["VAT", "SMR"]);
 const BY_NAME: Record<string, string> = { Kosovo: "UNK", Somaliland: "SOM", "Indian Ocean Ter.": "IOA" };
@@ -18,11 +21,12 @@ const WITHIN: Record<string, string> = {
   Baikonur: "KAZ", "USNB Guantanamo Bay": "CUB",
   "N. Cyprus": "CYP", "Cyprus U.N. Buffer Zone": "CYP", Dhekelia: "CYP", Akrotiri: "CYP",
 };
-/** Places the atlas draws as part of another, by where their pieces are. The list has them as places of their own. */
+/** Places the atlas draws as part of another, by where their pieces are. The list has them elsewhere. */
 const APART: Record<string, (lon: number, lat: number) => string | undefined> = {
   FRA: (lon, lat) => (lon < -50 ? (lat > 15.3 ? "GLP" : lat > 10 ? "MTQ" : "GUF") : lon > 50 ? "REU" : lon > 40 ? "MYT" : undefined),
   NLD: (lon) => (lon < -50 ? "BES" : undefined),
   NOR: (lon, lat) => (lat < 0 ? "BVT" : lat > 74 || lon < 0 ? "SJM" : undefined),
+  RUS: (lon, lat) => (lon > 32 && lon < 37 && lat > 44 && lat < 46.5 ? "UKR" : undefined),
   IOA: (lon) => (lon > 100 ? "CXR" : "CCK"),
 };
 const byNumber = new Map(countries.map((c) => [c.ccn3, c.cca3]));
@@ -33,29 +37,32 @@ type Tiny = [code: string, lon: number, lat: number, inland: 0 | 1];
 /** Every outline the page needs, from Natural Earth. src/outlines.ts reads them. */
 export function outlines(places: Place[]) {
   const topo = label(structuredClone(atlas)), weighted = presimplify(topo);
-  delete topo.objects.land;
   const rough = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
   const { coast, close, tiny } = cut(places);
   return { rough, coast, close, tiny, shelves: shelves([...rings(coast), ...islands(tiny)], [75, 190, 360]) };
 }
 
-/** Gives every shape its three-letter code. */
+/** Gives every shape its three-letter code, with borders as the UN sees them. Each code has one shape. */
 function label(topo: any) {
+  delete topo.objects.land;
+  unpackArcs(topo);
   const shapes = topo.objects.countries.geometries;
   for (const g of shapes) {
     g.id = WITHIN[g.properties.name] ?? BY_NAME[g.properties.name] ?? byNumber.get(g.id) ?? "";
     if (!g.id) console.log("not selectable on the map:", g.properties.name);
     delete g.properties;
   }
-  for (const code of new Set(Object.values(WITHIN))) {
-    const [whole, ...cutOut] = shapes.filter((g: any) => g.id === code);
-    Object.assign(whole, mergeArcs(topo, [whole, ...cutOut]));
-    for (const g of cutOut) shapes.splice(shapes.indexOf(g), 1);
-  }
   for (const [from, whose] of Object.entries(APART)) {
     const at = shapes.findIndex((g: any) => g.id === from), g = shapes[at], polygons = g.type === "Polygon" ? [g.arcs] : g.arcs;
     const split = Map.groupBy(polygons, (arcs) => whose(...(geoCentroid(feature(topo, { type: "Polygon", arcs } as any) as any))) ?? from);
     shapes.splice(at, 1, ...[...split].map(([id, arcs]) => ({ type: "MultiPolygon", id, arcs })));
+  }
+  for (const [from, to, line] of CEDED) cede(topo, from, to, line);
+  for (const [code, all] of Map.groupBy<string, any>(shapes, (g: any) => g.id)) {
+    if (!code || all.length < 2) continue;
+    const [whole, ...rest] = all;
+    Object.assign(whole, mergeArcs(topo, all));
+    for (const g of rest) shapes.splice(shapes.indexOf(g), 1);
   }
   return topo;
 }
@@ -67,14 +74,14 @@ function label(topo: any) {
 function cut(places: Place[]) {
   let topo: any = presimplify(label(structuredClone(detailed)));
   const ring = (arcs: any): number[][] => (feature(topo, { type: "Polygon", arcs: [arcs] } as any) as any).geometry.coordinates[0];
-  const main = new Map<string, { shape: any; km2: number; flat: number; arcs: string }>();
+  const kept = new Set<string>(), main = new Map<string, { shape: any; km2: number; flat: number; arcs: string }>();
   for (const g of topo.objects.countries.geometries) for (const [outer] of g.type === "Polygon" ? [g.arcs] : g.arcs) {
     const points = ring(outer), shape: any = { type: "Polygon", coordinates: [points.map(([lon, lat]) => [lon, lat])] }, a = geoArea(shape);
     const km2 = Math.min(a, 4 * Math.PI - a) * EARTH ** 2;
+    if (ENTIRE.has(g.id)) kept.add(outer.join());
     if (g.id && km2 > (main.get(g.id)?.km2 ?? 0)) main.set(g.id, { shape, km2, flat: planarRingArea(points as any), arcs: outer.join() });
   }
-  const kept = new Set([...main.values()].map((m) => m.arcs));
-  delete topo.objects.land;
+  for (const m of main.values()) kept.add(m.arcs);
   topo = filter(topo, (arcs: any, hole: boolean) => (!hole && kept.has(arcs.join())) || planarRingArea(ring(arcs) as any) >= 0.5);
 
   /** How small a corner is worth keeping on each arc: smaller for smaller countries. */
