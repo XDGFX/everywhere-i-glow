@@ -43,7 +43,7 @@ export function settings() {
   const sounds = h("input", { type: "checkbox", checked: sound.isOn(), onchange: async () => {
     await sound.turn(sounds.checked);
     if (!sounds.checked) return;
-    if (sound.muted()) toast("Your phone is on silent or vibrate, so sounds won't play.");
+    if (sound.muted()) toast("Your phone is on silent, so sounds won't play.");
     else sound.light({ stay: 2 });
   } });
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),

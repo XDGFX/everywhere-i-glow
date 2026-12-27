@@ -8,9 +8,11 @@ type Shelf = {
   /** Moves a map that can't be read out of the way, without deleting it. */
   setAside(slot: Slot): void;
 };
+/** What can be felt through the phone. */
+export type Feel = "tick" | "light" | "sticker" | "land" | "dark";
 /** The Android side is `Bridge` in MainActivity.kt. */
 declare global {
-  interface Window { Android?: Shelf & { export(name: string, text: string): void; silent(): boolean; playing(): boolean } }
+  interface Window { Android?: Shelf & { export(name: string, text: string): void; silent(): boolean; playing(): boolean; feel(what: Feel): void } }
 }
 
 const KEYS: Record<Slot, string> = { trips: "have-been.v1", previous: "have-been.v1.previous" };

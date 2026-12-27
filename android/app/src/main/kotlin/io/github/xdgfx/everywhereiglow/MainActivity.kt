@@ -9,6 +9,7 @@ import android.graphics.Insets
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
@@ -132,13 +133,28 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setAside(slot: String) = files.setAside(slot)
 
-        /** Whether the phone is on silent or vibrate, which would otherwise only quieten calls and notifications. */
+        /** Whether the phone is on silent, which by itself only quietens calls and notifications. */
         @JavascriptInterface
-        fun silent(): Boolean = getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL
+        fun silent(): Boolean = getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
 
         /** Whether anything is already playing, such as their own music. */
         @JavascriptInterface
         fun playing(): Boolean = getSystemService(AudioManager::class.java).isMusicActive
+
+        /** Taps along with the page, if the phone's touch feedback is on. */
+        @JavascriptInterface
+        fun feel(what: String) = runOnUiThread {
+            web.performHapticFeedback(
+                when (what) {
+                    "tick" -> HapticFeedbackConstants.CLOCK_TICK
+                    "light" -> HapticFeedbackConstants.LONG_PRESS
+                    "sticker" -> HapticFeedbackConstants.CONFIRM
+                    "land" -> HapticFeedbackConstants.CONTEXT_CLICK
+                    "dark" -> HapticFeedbackConstants.REJECT
+                    else -> return@runOnUiThread
+                }
+            )
+        }
 
         @JavascriptInterface
         fun export(name: String, text: String) = runOnUiThread {

@@ -1,4 +1,5 @@
 import type { Light } from "./light";
+import type { Feel } from "./trips";
 
 // Every sound is made as it plays, so there are no recordings to bundle.
 
@@ -30,7 +31,7 @@ export async function turn(to: boolean) {
   if (on) await wake();
   else hush();
 }
-/** Whether an Android phone is on silent or vibrate, because an iPhone mutes the page by itself. */
+/** Whether an Android phone is on silent, because an iPhone mutes the page by itself. */
 export const muted = () => !!window.Android?.silent();
 
 function build(): Desk {
@@ -89,8 +90,9 @@ function hush() {
 for (const e of ["pointerdown", "pointerup", "keydown", "click"]) addEventListener(e, () => void wake(), { capture: true });
 document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); });
 
-/** Plays something, unless sound is off. `make` gets when to start. */
-function play(make: (d: Desk, at: number) => void) {
+/** Plays something from when `make` is told, unless sound is off. The phone taps along with `feel` even then, because it has a setting of its own. */
+function play(make: (d: Desk, at: number) => void, feel?: Feel) {
+  if (feel && !document.hidden) window.Android?.feel(feel);
   // Anything made before sound is allowed would wait, and then play all at once.
   if (!on || !allowed || document.hidden || muted()) return;
   void wake();
@@ -226,7 +228,7 @@ function bar(b: Band, [low, ...chord]: number[], at: number) {
 
 // What happens on the map
 /** The dial settling on a stay: higher for longer. */
-export const tick = (stay: number, faint = false) => play((d, at) => pluck(d, SCALE[stay] - (faint ? 12 : 0), at, 0.22, 0.09));
+export const tick = (stay: number, faint = false) => play((d, at) => pluck(d, SCALE[stay] - (faint ? 12 : 0), at, 0.22, 0.09), "tick");
 /** A place lighting up. The longer the stay, the further the bells climb. Somewhere not remembered is low and slow. */
 export const light = ({ stay, faint }: Pick<Light, "stay" | "faint">, volume = 1) => play((d, at) => {
   if (faint) {
@@ -235,7 +237,7 @@ export const light = ({ stay, faint }: Pick<Light, "stay" | "faint">, volume = 1
   }
   bell(d, SCALE[0] - 12, at, 0.16 * volume, 0.8, 0, 0.7);
   for (let i = 0; i <= stay; i++) bell(d, SCALE[i], at + i * 0.075, (0.26 - 0.02 * i) * volume, 1.1, 0.5 * Math.sin(i * 2.4));
-});
+}, volume < 1 ? undefined : "light");
 /** One of many lights coming on. */
 export const glint = (volume = 1) => play((d, at) =>
   bell(d, SCALE[Math.floor(Math.random() * SCALE.length)], at, 0.13 * volume, 0.8, Math.random() - 0.5));
@@ -243,20 +245,20 @@ export const glint = (volume = 1) => play((d, at) =>
 export const sticker = () => play((d, at) => {
   boom(d, at, 0.12, 0.06);
   [5, 7, 8].forEach((n, i) => bell(d, SCALE[n], at + 0.05 + i * 0.09, 0.13, 0.9, i * 0.3 - 0.3));
-});
+}, "sticker");
 /** Something about to burst. */
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5));
 /** Something moving past. */
 export const whoosh = (volume = 1, length = 0.6) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
 /** A country dropping back onto the globe. */
-export const land = () => play((d, at) => boom(d, at, 0.3, 0.09));
+export const land = () => play((d, at) => boom(d, at, 0.3, 0.09), "land");
 /** A light going out. */
 export const dark = () => play((d, at) => {
   const o = wave(d, "sine", 520, at, 0.8);
   o.frequency.setValueAtTime(520, at);
   o.frequency.exponentialRampToValueAtTime(65, at + 0.5);
   o.connect(struck(d, at, 0.004, 0.12)).connect(out(d, 0.25, 0, 0.4));
-});
+}, "dark");
 let under: GainNode | null = null;
 /** A part of a finale, which takes over from the one before. The music makes way until the last. */
 export const finale = (part: keyof typeof CHORDS, length: number) => play((d, at) => {
