@@ -85,7 +85,8 @@ Code is [GPL-3.0](LICENSE). Bundled data keeps its own licence:
   (Harris et al., 2020), ODbL 1.0, by country from the World Bank's [Climate Change Knowledge Portal](https://climateknowledgeportal.worldbank.org),
   with gaps filled from ERA5 there, Copernicus Climate Change Service, CC BY 4.0; populations from GeoNames, CC BY 4.0; highest points from [Wikidata](https://www.wikidata.org), CC0, corrected from the CIA World Factbook, public domain;
   areas from mledoze/countries, ODbL. Put together in `data/records.tsv` by `scripts/records.ts`
-- Borders: [Natural Earth](https://www.naturalearthdata.com), public domain, simplified at build time
+- Borders: [Natural Earth](https://www.naturalearthdata.com), public domain, simplified at build time and changed where the UN sees them differently
+  ([how disputed places are drawn](docs/reference/borders.md))
 - Where time zones are: the [IANA database](https://www.iana.org/time-zones), public domain
 - Outlines of small places: [geoBoundaries](https://www.geoboundaries.org), CC BY 4.0, some from OpenStreetMap contributors (ODbL 1.0),
   cut down to `data/small.json` by `scripts/small.ts`

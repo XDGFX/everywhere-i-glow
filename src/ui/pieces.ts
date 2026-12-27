@@ -25,9 +25,9 @@ export const enterPicks = (field: HTMLInputElement, list: HTMLElement) => {
   field.onkeydown = (e) => { if (e.key === "Enter") list.querySelector("button")?.click(); };
 };
 
-/** A country's outline as a path in a square, without its far-flung scraps. The square starts `back` before the origin. */
+/** A country's outline as a path in a square, without its far-flung scraps, which Gaza is only just too big to be. The square starts `back` before the origin. */
 function outline(shape: any, size: number, back = 0) {
-  const main: any = { type: "MultiPolygon", coordinates: inView(partsOf(shape), 0.06) }, [lon, lat] = geoCentroid(main), near = 2 - back, far = size - 2 - back;
+  const main: any = { type: "MultiPolygon", coordinates: inView(partsOf(shape), 0.05) }, [lon, lat] = geoCentroid(main), near = 2 - back, far = size - 2 - back;
   return geoPath(geoAzimuthalEqualArea().rotate([-lon, -lat]).fitExtent([[near, near], [far, far]], main))(main) ?? "";
 }
 export const small = (code: string) => drawing(outline(sketch(code), 34), "0 0 34 34", "shape");
