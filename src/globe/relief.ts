@@ -74,7 +74,7 @@ export class Relief {
           to += top * Math.max(0, Math.exp(-(gone ** RISE.curve)) * 1.07 - 0.07);
         }
       }
-      const was = this.ups[id], next = was + (to - was) * quick, now = Math.abs(to - next) < 0.003 ? to : next;
+      const was = this.ups[id], next = was + (to - was) * quick, now = Math.fround(Math.abs(to - next) < 0.003 ? to : next);
       if (now !== was) busy = true;
       this.ups[id] = now;
       this.peak = Math.max(this.peak, now);

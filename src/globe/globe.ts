@@ -159,6 +159,8 @@ export class Globe {
 
   // Movement
   private moving = false;
+  /** Whether anything but the glitter is moving. */
+  get busy() { return this.moving; }
   private frame = 0;
   private clock = 0;
   private stirred = 0;

@@ -4,6 +4,7 @@ import * as sound from "../sound";
 import { lift, swiping } from "./country";
 import { door } from "./door";
 import { home } from "./home";
+import { idle } from "./idle";
 import { app, globe, goBack, onPlus, onTally, showing } from "./stage";
 import { stats } from "./stats";
 import { leaveWelcome } from "./welcome";
@@ -48,6 +49,7 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   await globe.load(progress);
   wake.classList.add("made");
   for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, touch, { once: true, capture: true });
+  idle();
   wake.classList.add("up");
   setTimeout(() => wake.remove(), 1000);
   sound.open();
