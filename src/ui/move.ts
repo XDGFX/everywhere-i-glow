@@ -38,7 +38,7 @@ export function keep(from: () => void) {
     h("p", {}, "Safari can delete your map if you don't use it for a week. On your Home Screen, it's kept."),
     h("ol", {}, step("Tap Share. If you can't see it, tap the three dots first."),
       step("Choose Add to Home Screen, and leave Open as Web App on."),
-      step(some ? "Open Everywhere I Glow from there. Your map comes with it." : "Open Everywhere I Glow from there, and start your map.")),
+      step(some ? "Open Everywhere I Glow from there. Your map should already be in it." : "Open Everywhere I Glow from there, and start your map.")),
     some && h("p", { className: "soft after" }, "If it ever opens empty, restore a saved copy from Settings."),
     some && h("div", { className: "acts" }, h("button", { className: "line", onclick: saveCopy }, "Save a copy")));
   if (some) {
@@ -61,14 +61,14 @@ function code(text: string) {
 
 /** Getting the Android app and taking the map there, on this phone or from a computer by QR code. */
 export function getApp(from: () => void) {
-  const some = lights.length > 0, packed = some ? pack(lights) : "", them = lights.length === 1 ? "your place" : `your ${places(lights.length)}`;
+  const some = lights.length > 0, packed = some ? pack(lights) : "";
   const link = (cls: string, name: string, href: string) => h("a", { className: cls, href, rel: "noreferrer" }, name);
   const top = [h("header", {}, backButton(), h("h1", {}, "Get the Android app")), h("p", {}, "It works offline, and your phone can back up your map.")];
   had = lights.length;
   passed();
   if (onAndroid()) {
     sheet("app", ...top,
-      some && h("ol", {}, h("li", {}, h("span", {}, "Install it from Google Play.")), h("li", {}, h("span", {}, `Come back here, and bring ${them} across.`))),
+      some && h("ol", {}, h("li", {}, h("span", {}, "Install it from Google Play.")), h("li", {}, h("span", {}, "Come back here and tap Bring my map."))),
       h("div", { className: "acts" }, link("go", "Google Play", PLAY),
         // Handed from the browser straight to the app, so it never leaves the phone.
         some && link("line", "Bring my map", `intent://map/${packed}#Intent;scheme=everywhereiglow;package=${APP};end`)));
@@ -76,7 +76,7 @@ export function getApp(from: () => void) {
     // A page opened from a file has no address a phone could reach.
     const carries = some && packed.length <= LONGEST && /^https?:$/.test(location.protocol);
     sheet("app", ...top, code(carries ? `${location.origin}${bareAddress()}#map=${packed}` : PLAY),
-      h("p", { className: "scan" }, carries ? `Scan it with your phone, and ${them} will come too.` : some ? "Scan it with your phone. To bring your map, save a copy here and restore it there." : "Scan it with your phone."),
+      h("p", { className: "scan" }, carries ? "Scan with your phone to open your map there." : some ? "Scan with your phone. To move your map, save a copy here and restore it there." : "Scan with your phone."),
       some && !carries && h("div", { className: "acts" }, h("button", { className: "line", onclick: saveCopy }, "Save a copy")));
   }
   settle();
@@ -97,7 +97,7 @@ export function nudge() {
   // Safari's is urgent. The app can wait until they've found their way around.
   if (!grew || isPassed() || !(apple || (canGetApp() && lights.length > 1))) return false;
   if (apple) hint("Safari can delete your map if you're away for a week.", { name: "Keep it on your Home Screen", go: () => keep(home), close: passed });
-  else hint("Your map can come with you.", { name: "Get the Android app", go: () => getApp(home), close: passed });
+  else hint("Keep your map on your phone.", { name: "Get the Android app", go: () => getApp(home), close: passed });
   return true;
 }
 
@@ -127,7 +127,7 @@ export function land(fresh: boolean): (() => void) | undefined {
     if (inAppleTab()) keep(home);
     else if (canGetApp() && onAndroid()) getApp(home);
     else home();
-    if (!trouble) toast(`${places(lights.length)} came across.`, { name: "Undo", go: undo });
+    if (!trouble) toast(`Added ${places(lights.length)}.`, { name: "Undo", go: undo });
   };
 }
 /** Leaves whatever is on show, for something that can turn up at any time. */
