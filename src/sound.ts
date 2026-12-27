@@ -14,6 +14,10 @@ const TUNE: [chord: number[], tune: number[]][] = [
   [[45, 55, 59, 60, 64], [76, 71]], [[41, 57, 60, 64], [72, 69]], [[40, 55, 60, 67], [67, 72]], [[40, 55, 59, 62], [71, 67]],
   [[38, 57, 60, 64, 65], [77, 76]], [[45, 57, 60, 64], [72, 69]], [[41, 57, 60, 64, 67], [67, 69]], [[43, 57, 60, 62], [74, 71]],
 ], BAR = 8;
+/** Chords for countries, as the notes of an octave from C, with the root first. */
+const KIN = { am: [9, 0, 4, 7], c: [0, 4, 7, 11], dm: [2, 5, 9, 0], em: [4, 7, 11, 2], f: [5, 9, 0, 4], g: [7, 11, 2, 4] };
+/** Which of them sit well over each bar of the music. */
+const OVER: (keyof typeof KIN)[][] = [["am", "c", "em"], ["f", "am", "dm", "c"], ["c", "em", "am", "g"], ["em", "g", "c"], ["dm", "f", "am", "c"], ["am", "f", "c", "em"], ["f", "dm", "c", "am"], ["g", "dm", "em"]];
 /** How long after the last touch or sound the music fades out, and how long that takes, in milliseconds. */
 const IDLE = 120000, FADE = 3000;
 
@@ -339,8 +343,23 @@ export const sticker = () => play((d, at) => {
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5));
 /** Something moving past. */
 export const whoosh = (volume: number, length: number) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
-/** The chord the music is on at some time, or would be if it were playing. */
-const chordAt = (time: number) => TUNE[Math.floor(Math.max(0, time - (band?.began ?? 0)) / BAR) % TUNE.length][0];
+/** Which bar the music is on at some time, or would be if it were playing. */
+const barAt = (time: number) => Math.floor(Math.max(0, time - (band?.began ?? 0)) / BAR) % TUNE.length;
+let kin: keyof typeof KIN = "am", turns = 0, foot = 64, way = 1;
+/**
+ * A chord that goes with the music but isn't the last one again, so a few in a row make a progression. Its lowest note
+ * wanders up and down too. A sixth note is its root, underneath.
+ */
+function harmony(time: number, size: number) {
+  const some = OVER[barAt(time)].filter((k) => k !== kin);
+  kin = some[turns++ % some.length];
+  const [root] = KIN[kin], all = Array.from({ length: 32 }, (_, i) => 57 + i).filter((n) => KIN[kin].includes(n % 12));
+  const near = () => all.filter((n) => n < 70 && (n - foot) * way > 0).sort((a, b) => (a - b) * way)[0];
+  foot = near() ?? ((way = -way), near()!);
+  // Notes right next to each other would grate.
+  const notes = all.filter((n) => n >= foot).reduce<number[]>((up, n) => (n - (up.at(-1) ?? 0) > 1 ? [...up, n] : up), []).slice(0, Math.min(size, 5));
+  return size > 5 ? [root < 8 ? root + 48 : root + 36, ...notes] : notes;
+}
 /** Countries that have passed since the last note, waiting for the next. */
 const passed = new Set<string>();
 let phrase: ReturnType<typeof setTimeout> | undefined, free = 0, last = 67, step = 1;
@@ -361,30 +380,40 @@ export function pass(code: string) {
     passed.clear();
     if (resting || desk?.ctx !== ctx || muted()) return;
     const when = Math.max(at, ctx.currentTime);
-    const notes = hand(chordAt(at));
     if (many === 1) {
+      const notes = hand(TUNE[barAt(at)][0]);
       const all = [...notes, ...notes.map((n) => n + 12)].filter((n) => n < 80);
       // Up through the chord to its top, then down again.
       const on = () => all.filter((n) => (n - last) * step > 0).sort((a, b) => (a - b) * step)[0];
       last = on() ?? ((step = -step), on())!;
       soft(desk, last, when, 0.035);
-    } else notes.slice(0, many).forEach((n, i) => soft(desk!, n, when + i * 0.11, 0.05 / many));
+    } else harmony(at, many).forEach((n, i) => soft(desk!, n, when + i * 0.11, 0.05 / many));
     free = when + BAR / (many === 1 ? 4 : 2);
   }, (at - ctx.currentTime - 0.05) * 1000);
 }
+/** A whole country's chord, a few seconds long: rolled slowly from the bottom, warmth swelling under it, and bells drifting off the top. */
+function unfold(d: Desk, notes: number[], at: number, volume: number) {
+  pad(d, notes.slice(0, 4), at, 0.09 * volume, 1.8, { rise: 1.4, fall: 4, bright: 650 });
+  notes.forEach((note, i) => pluck(d, note, at + 0.17 * i + 0.012 * i * i, (i ? 0.034 : 0.05) * volume, 1.5, 0.13 * i - 0.35, 1.3));
+  // Up through the top of the chord, then back to rest in the middle of it.
+  [3, 4, 5, 4, 2].forEach((n, i) => {
+    const note = notes[n] + 12 > 91 ? notes[n] : notes[n] + 12;
+    bell(d, note, at + 1.5 + i * 0.42 + 0.03 * i * i, (0.02 - 0.0025 * i) * volume, 1.8, 0.5 * Math.sin(i * 2.4), 1.8);
+  });
+}
 /**
- * A country lifting off the globe, or sliding past: a low breath of air, and more of the chord the music is on the more
- * of it is lit. `size` is how many notes, up to 5, or 6 to have the bass as well.
+ * A country lifting off the globe, or sliding past: a low breath of air, and more of a chord the more of it is lit. `size` is how many notes, up to 5, or 6 for all of it.
  */
 export const lift = (size: number, volume = 1) => play((d, at) => {
   air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2);
-  const chord = chordAt(at), low = hand(chord), upper = [...low, ...low.map((n) => n + 12)].slice(0, Math.min(size, 5)), notes = size > 5 ? [chord[0] + 12, ...upper] : upper;
-  notes.forEach((note, i) => pluck(d, note, at + 0.12 + i * 0.09, (0.075 * volume) / Math.sqrt(notes.length), 0.7, 0.12 * i - 0.25, 0.9));
+  const notes = size ? harmony(at, size) : [], full = size > 5;
+  if (full) unfold(d, notes, at + 0.12, volume);
+  else notes.forEach((note, i) => pluck(d, note, at + 0.12 + i * 0.09, (0.075 * volume) / Math.sqrt(notes.length), 0.7, 0.12 * i - 0.25, 0.9));
   // Nothing it passed on the way should answer back.
   clearTimeout(phrase);
   phrase = undefined;
   passed.clear();
-  free = at + BAR / 4;
+  free = at + BAR / (full ? 2 : 4);
 });
 /** A country dropping back onto the globe. */
 export const land = () => play((d, at) => boom(d, at, 0.3, 0.09), "land");
