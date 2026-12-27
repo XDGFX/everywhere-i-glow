@@ -19,13 +19,19 @@ const regions = new Map((await lines(`${folder}/admin1CodesASCII.txt`)).map((l) 
 const codes = new Set(countries.map((c: any) => c.cca2)).add("XK");
 const round = (s: string) => +(+s).toFixed(2);
 
+/** Towns GeoNames puts in the country that holds them, where the UN sees them as another's: name, country, then the country and region to use. */
+const moved = new Map((await lines("data/moved.tsv")).map((l) => {
+  const [name, cc, to, region] = l.split("\t");
+  return [`${name},${cc}`, { cc: to, region }];
+}));
+
 const towns: Town[] = (await lines(`${folder}/cities500.txt`)).flatMap((l) => {
   const f = l.split("\t"), kind = f[7], cc = f[8], population = +f[14];
   if (!codes.has(cc) || / city centre$/i.test(f[1])) return [];
   // How many names a town has across languages says more about fame than its population does.
   const names = f[3] ? f[3].split(",").length : 0;
   const fame = Math.log10(Math.max(population, 300)) + 2 * Math.log10(1 + names) + (kind === "PPLC" ? 2 : kind === "PPLA" ? 0.4 : 0);
-  return [{ name: cc === "JP" ? f[1].replace(/-shi$/, "") : f[1], cc, region: regions.get(`${cc}.${f[10]}`) ?? "", lat: round(f[4]), lon: round(f[5]), fame, district: kind === "PPLX" }];
+  return [{ name: cc === "JP" ? f[1].replace(/-shi$/, "") : f[1], cc, region: regions.get(`${cc}.${f[10]}`) ?? "", lat: round(f[4]), lon: round(f[5]), fame, district: kind === "PPLX", ...moved.get(`${f[1]},${cc}`) }];
 });
 for (const l of await lines("data/antarctica.tsv")) {
   const [name, cc, lat, lon] = l.split("\t");

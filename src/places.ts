@@ -6,7 +6,7 @@ export type Town = { name: string; key: string; country: string; region: string;
 
 export const countryName = new Map(__PLACES__.map((p) => [p.code, p.name]));
 export const continentOf = new Map(__PLACES__.map((p) => [p.code, p.continent]));
-/** The 195 countries. Everywhere else can be lit, but isn't counted as one. */
+/** The 197 countries. Everywhere else can be lit, but isn't counted as one. */
 export const official = new Set(__PLACES__.filter((p) => p.country).map((p) => p.code));
 
 let lines: string[] = [], all: Town[] = [], some: Town[] | undefined;
