@@ -13,7 +13,7 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * Black, then the sun comes round from behind the Earth, over roughly where they are.
- * Until someone touches it, the globe drifts closer.
+ * Until someone touches it, the globe drifts closer, or turns on a wide screen.
  */
 export async function rise(progress: (share: number) => void, wake: HTMLElement) {
   const { lon, lat } = here() ?? [...lights].sort((a, b) => b.stay - a.stay)[0] ?? SOMEWHERE;
@@ -46,7 +46,9 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   setTimeout(() => wake.remove(), 1000);
   globe.sunrise(SUNRISE, () => touched);
   if (touched) return;
-  globe.drift({ lon, lat, zoom: 3.2 }, 48000);
+  // On a wide screen it would soon cover the count if it came closer.
+  if (app.clientWidth > app.clientHeight) globe.roam();
+  else globe.drift({ lon, lat, zoom: 3.2 }, 48000);
   await wait(1500);
   if (touched) return;
   app.classList.replace("asleep", "dawn");
