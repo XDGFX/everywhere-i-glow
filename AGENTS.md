@@ -21,6 +21,9 @@ bun run android # APKs; set-up and signing are in docs/reference/android-build.m
 
 There are no tests or other gates yet.
 
+Before asking Cal to approve any change to the app, install its debug build on his phone so he can try it:
+`bun run android`, then `adb install -r dist/apk/app-debug.apk`. If no phone is connected, say so.
+
 ## Tracker
 
 GitHub Issues: see `docs/agents/issue-tracker.md`.
