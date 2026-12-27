@@ -50,7 +50,7 @@ about the app, such as how many people installed it and whether it crashed, but 
 ## Changes and questions
 
 If this policy changes, the new version will be here with a new date, and
-[every earlier version](https://github.com/XDGFX/have-been/commits/main/PRIVACY.md) stays public.
+[every earlier version](https://github.com/XDGFX/everywhere-i-glow/commits/main/PRIVACY.md) stays public.
 
 For questions about privacy, email the address on the app's Google Play page, or
-[open an issue on GitHub](https://github.com/XDGFX/have-been/issues). Issues are public, so please don't put your trips in one.
+[open an issue on GitHub](https://github.com/XDGFX/everywhere-i-glow/issues). Issues are public, so please don't put your trips in one.

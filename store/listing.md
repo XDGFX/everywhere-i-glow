@@ -57,7 +57,7 @@ Hello, world! This is the very first version of Everywhere I Glow. Add the place
 |---|---|
 | Category | Travel & Local |
 | Price, adverts, in-app purchases | Free, none, none |
-| Privacy policy | https://github.com/XDGFX/have-been/blob/main/PRIVACY.md |
+| Privacy policy | https://github.com/XDGFX/everywhere-i-glow/blob/main/PRIVACY.md |
 | App access | Everything is available without signing in |
 | Data safety: does the app collect or share any of the required user data types? | No |
 
