@@ -49,7 +49,7 @@ export function settings() {
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
     h("section", {}, h("h2", {}, "Support Everywhere I Glow"), donate()),
     more("Privacy, borders and credits",
-      h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
+      h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup. ", link("Privacy policy", "https://github.com/XDGFX/everywhere-i-glow/blob/main/PRIVACY.md")),
       h("p", {}, "The 197 countries are the UN's 193 members, its two observers, Taiwan and Kosovo. Disputed borders mostly follow the UN's view."),
       h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
       h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
