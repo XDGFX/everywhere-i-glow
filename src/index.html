@@ -65,19 +65,20 @@ canvas{display:block;touch-action:none}
 .sheet{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:auto;padding-top:9px;background:var(--tooth) var(--fold);clip-path:polygon(0 15px,38% 3px,71% 11px,100% 0,100% calc(100% + 900px),0 calc(100% + 900px))}
 /* More paper below the edge of the screen, so none of the sky shows while the sheet changes height. */
 .sheet::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:900px;background:var(--tooth) var(--paper)}
-.body{touch-action:pan-y;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;padding:26px 20px calc(var(--foot) + 8px);background:var(--tooth) var(--paper);clip-path:polygon(0 4px,29% 13px,64% 2px,100% 12px,100% 100%,0 100%)}
+.body{touch-action:pan-y;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;--lid:26px;padding:var(--lid) 20px calc(var(--foot) + 8px);background:var(--tooth) var(--paper);clip-path:polygon(0 4px,29% 13px,64% 2px,100% 12px,100% 100%,0 100%)}
 [data-kind=land] .body,[data-kind=add] .body,[data-kind=pick] .body{max-height:calc(var(--h)*.41)}
 [data-kind=land] .body{padding-bottom:calc(var(--foot) + var(--lifted) + var(--plus) + 16px)}
 [data-kind=door] .body{height:58vh;max-height:none}
-[data-kind=door] .body,[data-kind=add] .body{padding-top:22px}
-[data-kind=stats] .body{height:74vh;max-height:none;padding-top:20px}
+[data-kind=door] .body,[data-kind=add] .body{--lid:22px}
+[data-kind=stats] .body{height:74vh;max-height:none;--lid:20px}
 [data-kind=settings] .body,[data-kind=keep] .body,[data-kind=found] .body{max-height:76vh}
 header{display:flex;align-items:center;gap:4px;margin:0 0 12px -14px}
 header h1{font-size:22px;line-height:1.2;font-weight:600}
 h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 
 /* Lists and fields */
-.find{position:sticky;top:-26px;z-index:2;display:flex;align-items:center;margin-left:-14px;padding:4px 0;background:var(--tooth) var(--paper)}
+/* Pinned where it rests. It carries the paper above it, so the list never shows between it and the sheet's cut edge. */
+.find,header{position:sticky;top:calc(-1*var(--lid));z-index:2;display:flex;align-items:center;margin-top:calc(-1*var(--lid));margin-left:-14px;padding:calc(var(--lid) + 4px) 0 4px;background:var(--tooth) var(--paper)}
 [data-kind=stats] .find{justify-content:space-between;margin-right:-14px}
 .field{flex:1;min-width:0;width:100%;height:52px;padding:0 16px;border:0;border-radius:0;background:var(--lift);font-size:17px;user-select:text;-webkit-user-select:text;clip-path:polygon(0 3px,60% 0,100% 2px,99.4% 100%,40% 97%,.6% 100%)}
 .field::placeholder{color:var(--soft);opacity:1}
