@@ -9,8 +9,11 @@ const KEY = "have-been.sound";
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88, 91];
 /** The chords under each part of a finale. */
 const CHORDS = { night: [41, 53, 57, 60, 64], spread: [43, 55, 59, 62], news: [48, 55, 60, 64] };
-/** The chords the music goes round, one to a bar, and how long a bar is in seconds. */
-const TUNE = [[48, 55, 60, 64], [43, 55, 59, 62], [45, 57, 60, 64], [41, 53, 57, 60, 64], [48, 55, 60, 64], [40, 55, 59, 64], [41, 53, 57, 60, 64], [43, 55, 60, 62]], BAR = 3.6;
+/** The music, a bar at a time: a chord, mostly wistful ones, and the two notes of the tune over it. Then how long a bar is, in seconds. */
+const TUNE: [chord: number[], tune: number[]][] = [
+  [[45, 55, 59, 60, 64], [76, 71]], [[41, 57, 60, 64], [72, 69]], [[40, 55, 60, 67], [67, 72]], [[40, 55, 59, 62], [71, 67]],
+  [[38, 57, 60, 64, 65], [77, 76]], [[45, 57, 60, 64], [72, 69]], [[41, 57, 60, 64, 67], [67, 69]], [[43, 57, 60, 62], [74, 71]],
+], BAR = 8;
 /** How long after the last touch or sound the music fades out, and how long that takes, in milliseconds. */
 const IDLE = 120000, FADE = 3000;
 
@@ -184,11 +187,14 @@ function pluck(d: Desk, note: number, at: number, volume: number, fade: number, 
   soft.frequency.setTargetAtTime(f, at, fade / 2);
   wave(d, "triangle", f, at, fade * 7).connect(soft).connect(struck(d, at, 0.004, fade)).connect(out(d, volume, pan, room));
 }
-function pad(d: Desk, chord: number[], at: number, volume: number, length: number) {
-  const g = d.ctx.createGain(), soft = d.ctx.createBiquadFilter(), end = at + length + 1.5;
-  soft.frequency.value = 1500;
+type Tone = { rise?: number; fall?: number; bright?: number };
+/** A held chord. `rise` and `fall` are how long it takes to come and go, and `bright` is where its edge is taken off, in Hz. */
+function pad(d: Desk, chord: number[], at: number, volume: number, length: number, { rise = 0.7, fall = 1.5, bright = 1500 }: Tone = {}) {
+  const g = d.ctx.createGain(), soft = d.ctx.createBiquadFilter(), end = at + length + fall;
+  soft.frequency.value = bright;
+  soft.Q.value = 0;
   g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(1 / chord.length, at + 0.7);
+  g.gain.linearRampToValueAtTime(1 / chord.length, at + rise);
   g.gain.setValueAtTime(1 / chord.length, at + length);
   g.gain.linearRampToValueAtTime(0, end);
   for (const note of chord) for (const cents of [-7, 6]) {
@@ -213,35 +219,34 @@ let baked: { tune: Promise<AudioBuffer>; glow: Promise<AudioBuffer> } | null = n
 function ready() {
   if (baked) return baked;
   // One at a time, because the glow is wanted first.
-  const glow = bake(8, sunrise);
+  const glow = bake(13, sunrise);
   return (baked = { glow, tune: glow.then(tune) });
 }
 
-/** Twice round the chords, never quite the same way. What is still ringing at the end is carried round to the start. */
+/** Once round the chords. What is still ringing at the end is carried round to the start. */
 async function tune() {
-  const bars = [...TUNE, ...TUNE], length = bars.length * BAR, all = await bake(length + 8, (d) => bars.forEach((chord, i) => bar(d, chord, i * BAR)));
+  const length = TUNE.length * BAR, all = await bake(length + 12, (d) => TUNE.forEach(([chord, notes], i) => bar(d, chord, notes, i * BAR)));
   for (const side of [0, 1]) {
     const x = all.getChannelData(side), end = Math.round(length * all.sampleRate);
     for (let i = end; i < x.length; i++) x[i - end] += x[i];
   }
   return all;
 }
-function bar(d: Desk, [low, ...chord]: number[], at: number) {
-  pad(d, [low + 12, ...chord], at, 0.07, BAR);
-  pluck(d, low, at, 0.09, 1.1, 0, 0.1);
-  [0, 1, 2, 3, 2, 1, 2, 3].forEach((s, i) => {
-    if (i && Math.random() < 0.4) return;
-    pluck(d, chord[s % chord.length] + (s ? 12 : 0), at + (i * BAR) / 8 + Math.random() * 0.02, 0.03 + 0.025 * Math.random(), 0.7, 0.08 * s - 0.25, 0.7);
-  });
-  if (Math.random() < 0.35) bell(d, SCALE[Math.floor(Math.random() * 6)], at + (BAR / 8) * (3 + Math.floor(Math.random() * 4)), 0.03, 1.4, Math.random() - 0.5, 1.4);
+/** A chord that drifts into the next, spread slowly from the bottom up, with the tune far off above it. */
+function bar(d: Desk, chord: number[], notes: number[], at: number) {
+  pad(d, chord, at, 0.055, BAR, { rise: 3, fall: 4, bright: 480 });
+  chord.forEach((note, i) => distant(d, note + 12, at + 0.6 + i * 0.45, 0.006));
+  notes.forEach((note, i) => distant(d, note, at + BAR * (0.4 + 0.35 * i), 0.011));
 }
-/** A chord that opens out as the sun comes round, with bells catching the light. */
+/** A soft note with no edge to it, mostly heard through the room. */
+function distant(d: Desk, note: number, at: number, volume: number) {
+  wave(d, "sine", hz(note), at, 10).connect(struck(d, at, 0.15, 1.6)).connect(out(d, volume, Math.random() - 0.5, 1.6));
+}
+/** One warm chord, slowly opening out as the sun comes round. */
 function sunrise(d: Desk) {
-  air(d, 300, 1800, 0, 0.1, 3.2, (t) => Math.sin(Math.PI * t) ** 2);
-  pad(d, [48, 55], 0, 0.16, 3.4);
-  pad(d, [60, 64, 67], 0.7, 0.16, 2.9);
-  pad(d, [71, 74, 76], 1.5, 0.1, 2.2);
-  [0, 2, 3, 5, 7].forEach((n, i) => bell(d, SCALE[n], 1.5 + i * 0.22, 0.07 + 0.01 * i, 1.3, 0.25 * i - 0.5, 1.5));
+  pad(d, [41, 57, 60], 0, 0.07, 4.5, { rise: 3.5, fall: 5, bright: 420 });
+  pad(d, [64, 67, 69], 1.5, 0.05, 3.5, { rise: 3, fall: 5, bright: 700 });
+  distant(d, 76, 3.4, 0.014);
 }
 
 function level(b: Band, to: number, at: number, over: number) {
@@ -253,10 +258,10 @@ async function start(b: Band, wait: number) {
   s.buffer = await ready().tune;
   if (b.source !== s) return;
   s.loop = true;
-  s.loopEnd = TUNE.length * 2 * BAR;
+  s.loopEnd = TUNE.length * BAR;
   s.connect(b.gain);
   s.start(b.ctx.currentTime + wait);
-  level(b, 1, b.ctx.currentTime + wait, 1.5);
+  level(b, 1, b.ctx.currentTime + wait, 2.5);
 }
 function stop(b: Band) {
   const { source, ctx } = b;
@@ -278,9 +283,7 @@ async function glow() {
   play(({ ctx, dry }, at) => {
     const s = ctx.createBufferSource();
     s.buffer = buffer;
-    const soft = ctx.createGain();
-    soft.gain.value = 0.65;
-    s.connect(soft).connect(dry);
+    s.connect(dry);
     s.start(at);
   });
 }
@@ -308,7 +311,9 @@ export const sticker = () => play((d, at) => {
 /** Something about to burst. */
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5));
 /** Something moving past. */
-export const whoosh = (volume = 1, length = 0.6) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
+export const whoosh = (volume: number, length: number) => play((d, at) => air(d, 500, 1500, at, 0.26 * volume, length, (t) => Math.sin(Math.PI * t) ** 2));
+/** A country lifting off the globe, or sliding past: low and soft, because it happens so often. */
+export const lift = (volume = 1) => play((d, at) => air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2));
 /** A country dropping back onto the globe. */
 export const land = () => play((d, at) => boom(d, at, 0.3, 0.09), "land");
 /** A light going out. */

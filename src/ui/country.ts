@@ -77,7 +77,7 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   about(code);
   if (light) pick(light, () => about(code));
   void globe.slide(AWAY, 800);
-  if (!globe.ball.calm) sound.whoosh();
+  if (!globe.ball.calm) sound.lift();
   await tween(680, (t) => {
     seat(start, 1 - (1 - t) ** 3.2);
     isle.style.opacity = String(Math.min(1, t * 9));
@@ -261,7 +261,7 @@ export function swiping() {
       return;
     }
     const edge = Math.sign(far) * isle.clientWidth * 1.1;
-    sound.whoosh(0.6, 0.45);
+    sound.lift(0.7);
     leaving = glide(190, (t) => { slip = x0 + (edge - x0) * t * t; });
     const gone = await leaving;
     leaving = null;
