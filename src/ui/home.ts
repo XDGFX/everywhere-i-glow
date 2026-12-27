@@ -1,8 +1,8 @@
 import type { Light } from "../light";
-import { isSaved } from "../map";
+import { isSaved, lights } from "../map";
 import { door } from "./door";
 import { FALL } from "./splash";
-import { clear, globe, onBack, onPlus } from "./stage";
+import { clear, globe, hint, onBack, onPlus } from "./stage";
 
 /** A place lit on its island, whose light the globe hasn't shown yet. */
 let owed: { light: Light; first: boolean } | null = null;
@@ -20,4 +20,5 @@ export function home() {
   const { light, first } = owed;
   owed = null;
   setTimeout(() => void globe.bloom(light, first), FALL);
+  if (lights.length === 1) hint("Tap a country to see it up close, or your count to see your stickers.");
 }
