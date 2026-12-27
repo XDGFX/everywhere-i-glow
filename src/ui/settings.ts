@@ -44,6 +44,8 @@ export function settings() {
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
+    h("section", {}, h("h2", {}, "Support Have Been"), h("div", { className: "acts" },
+      h("a", { className: "line", href: "https://github.com/sponsors/XDGFX", target: "_blank", rel: "noreferrer" }, "Donate on GitHub"))),
     more("Privacy and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
       h("p", {}, "Towns: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),

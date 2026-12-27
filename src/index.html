@@ -133,13 +133,14 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 .go{flex:1;background:var(--gold);color:var(--dark)}
 .quiet,.line{background:var(--lift)}
 .line{flex:1;font-weight:500;padding:0 8px}
+a.line{display:grid;place-items:center;text-decoration:none}
 details{font-size:14px}
 summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";width:7px;height:7px;margin:0 6px 4px;border:solid;border-width:0 1.5px 1.5px 0;rotate:45deg}
 [open]>summary::after{margin:4px 6px 0;rotate:225deg}
 details p{margin-bottom:6px;line-height:1.4}
-section+details{border-top:1px solid var(--lift);margin-top:4px}
+section+details{border-top:1px solid var(--lift);margin-top:16px}
 
 /* Stats */
 .facts{display:flex;justify-content:space-between;text-align:center;margin:0 4px 22px}
