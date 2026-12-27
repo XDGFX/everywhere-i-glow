@@ -1,11 +1,12 @@
-import { backup, canUndo, lights, places, readBackup, restore, trouble } from "../map";
-import { exportBackup } from "../trips";
+import { canUndo, lights, places, readBackup, restore, trouble } from "../map";
+import * as sound from "../sound";
 import { h, toast } from "./dom";
 import { donate } from "./donate";
 import { look, undo } from "./found";
-import { home } from "./home";
+import { home, sweep } from "./home";
+import { canGetApp, getApp, inAppleTab, keep, onAndroid, PLAY, saveCopy } from "./move";
+import { picture } from "./signs";
 import { stats } from "./stats";
-import { inAppleTab, keep } from "./welcome";
 import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
 
 // Kept in the page, because Android answers a file input long after the button was pressed.
@@ -31,7 +32,7 @@ async function chosen() {
   if (lights.length && !confirm(`Replace the ${places(lights.length)} on your map with the ${next.length} in this copy?`)) return;
   const say = restore(next);
   home();
-  void globe.sweep();
+  void sweep();
   if (!trouble) toast(say, { name: "Undo", go: undo });
 }
 
@@ -39,14 +40,22 @@ export function settings() {
   const line = (name: string, onclick: () => void) => h("button", { className: "line", onclick }, name);
   const link = (name: string, href: string) => h("a", { href, target: "_blank", rel: "noreferrer" }, name);
   const more = (name: string, ...lines: Node[]) => h("details", { className: "soft" }, h("summary", {}, name), ...lines);
+  const sounds = h("input", { type: "checkbox", checked: sound.isOn(), onchange: async () => {
+    await sound.turn(sounds.checked);
+    if (!sounds.checked) return;
+    if (sound.muted()) toast("Your phone is on silent, so sounds won't play.");
+    else sound.light({ stay: 2 });
+  } });
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),
     h("section", {}, h("h2", {}, "Backup"), h("div", { className: "acts" },
-      line("Save a copy", () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
+      line("Save a copy", saveCopy), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
-    inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "acts" }, line("Add to your Home Screen", () => keep(settings)))),
+    inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "signs" }, h("button", { className: "sign", "aria-label": "Add to your Home Screen", onclick: () => keep(settings) }, picture("home", "Add to Home Screen")))),
+    canGetApp() && h("section", {}, h("h2", {}, "On your phone"), h("div", { className: "signs" }, h("a", { className: "sign", href: PLAY, target: "_blank", rel: "noreferrer", "aria-label": "Get it on Google Play" }, picture("play", "Google Play")), lights.length > 0 && h("button", { className: "sign", "aria-label": `Move your map ${onAndroid() ? "to the app" : "to your phone"}`, onclick: () => getApp(settings, "Move your map") }, picture("move", "Move your map")))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
+    h("section", {}, h("h2", {}, "Sound"), h("label", { className: "switch warm" }, h("span", {}, "Music and sounds"), sounds)),
     h("section", {}, h("h2", {}, "Support Everywhere I Glow"), donate()),
     more("Privacy, borders and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup. ", link("Privacy policy", "https://github.com/XDGFX/everywhere-i-glow/blob/main/PRIVACY.md")),

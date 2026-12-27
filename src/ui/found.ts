@@ -4,10 +4,10 @@ import { canUndo, gather, lights, offers, places, plural, readBackup, settled, t
 import { countryName } from "../places";
 import { readTimeline, staysIn } from "../timeline";
 import { h, toast } from "./dom";
-import { home } from "./home";
+import { home, sweep } from "./home";
 import { dot } from "./pieces";
 import { settings } from "./settings";
-import { backButton, globe, onBack, sheet, showing } from "./stage";
+import { above, backButton, globe, onBack, sheet, showing } from "./stage";
 
 let turn = 0;
 /** The app's own files are far smaller than this, in bytes, and Timeline exports are mostly far bigger. */
@@ -29,14 +29,28 @@ export async function look(file: Blob) {
     const all = own ? settled(own) : staysIn(history!), fresh = offers(all);
     if (!all.length) return say("There are no places in that file.");
     if (!fresh.length) return say("Everywhere in that file is already on your map.");
-    choose(fresh, all.length - fresh.length);
+    choose(fresh, all.length - fresh.length, settings);
   } catch (e) {
     console.error("Could not read the import", e);
     say("That file couldn't be read. Nothing changed.");
   }
 }
 
-function choose(fresh: Offer[], had: number) {
+/** Asks which places to light from a map that arrived by itself. */
+export function bring(some: Light[]) {
+  turn++;
+  const all = settled(some), fresh = offers(all);
+  if (!fresh.length) {
+    home();
+    return toast("Everywhere on that map is already on yours.");
+  }
+  choose(fresh, all.length - fresh.length, home);
+  globe.roam();
+  void globe.slide(above());
+  globe.onRest = () => {};
+}
+
+function choose(fresh: Offer[], had: number, from: () => void) {
   const chosen = new Set(fresh.filter(meant)), groups = Map.groupBy(fresh, (f) => f.light.country);
   const go = h("button", { className: "go", onclick: () => light([...chosen].map((f) => f.light)) });
   const count = () => {
@@ -83,13 +97,13 @@ function choose(fresh: Offer[], had: number) {
   sheet("found", h("header", {}, backButton(), h("h1", {}, "Places to add")),
     h("p", { className: "soft" }, `${places(fresh.length)} in ${plural(groups.size, "country", "countries")}.${had ? ` Another ${had} ${had === 1 ? "is" : "are"} already on your map.` : ""}${fresh.every(meant) ? "" : " Places you only passed through aren't ticked."}`),
     h("div", {}, ...order.map(group)), h("div", { className: "acts last" }, go));
-  onBack(settings);
+  onBack(from);
 }
 
 function light(some: Light[]) {
   gather(some);
   home();
-  void globe.sweep();
+  void sweep();
   if (!trouble) toast(`Lit up ${places(some.length)}.`, canUndo() ? { name: "Undo", go: undo } : undefined);
 }
 export function undo() {

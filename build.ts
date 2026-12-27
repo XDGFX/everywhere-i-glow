@@ -1,7 +1,6 @@
 import countries from "world-countries";
 import small from "./data/small.json";
 import { outlines } from "./scripts/outlines";
-import { storeLights } from "./store/trips";
 
 /** Countries besides the UN's members: its two observers, Taiwan and Kosovo. */
 const ALSO = new Set(["VAT", "PSE", "TWN", "UNK"]);
@@ -62,6 +61,7 @@ async function page(out: string, example: unknown, tail = "", entry = "src/main.
 }
 await page("dist/index.html", null);
 await page("dist/example.html", exampleLights);
-if (process.argv[2] === "store") await page("dist/store.html", storeLights, "", "store/app.ts");
+if (process.argv[2] === "store") await page("dist/store.html", (await import("./store/trips")).storeLights, "", "store/app.ts");
 else if (process.argv[2]) await page("dist/check.html", null, await Bun.file(process.argv[2]).text());
+await Bun.write("dist/404.html", (await Bun.file("src/404.html").text()).replace("/*FONTS*/", (await Promise.all(["100", "600"].map((w) => face("Josefin Sans", `/josefin-sans/files/josefin-sans-latin-${w}`, w, LATIN)))).join("\n")));
 await Bun.write("dist/android/index.html", Bun.file("dist/index.html"));

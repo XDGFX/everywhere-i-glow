@@ -3,6 +3,7 @@ import type { Light } from "../light";
 import { lights } from "../map";
 import { official } from "../places";
 import { completes, isWhole, whole } from "../share";
+import * as sound from "../sound";
 import { continents, countBeen, country, percent, stayName } from "../tally";
 import { flock } from "./birds";
 import { about, arrive, drop, fitted, label, open } from "./country";
@@ -25,6 +26,17 @@ const soft = (v: number) => {
 /** Past its end and back, like a spring. */
 const spring = (x: number) => 1 + 2.6 * (x - 1) ** 3 + 1.6 * (x - 1) ** 2;
 const quick = (x: number) => 1 - (1 - x) ** 2;
+
+/** A sound and when it is due, in seconds. One that isn't `kept` is left out if a skip jumps over it. */
+type Cue = { at: number; go: () => void; kept?: boolean };
+function cues(all: Cue[]) {
+  return (s: number) => {
+    while (all.length && s >= all[0].at) {
+      const { at, go, kept } = all.shift()!;
+      if (kept || s - at < 0.3) go();
+    }
+  };
+}
 
 function news(l: Light, first: boolean) {
   if (first && official.has(l.country)) return `Your ${nth(countBeen(lights))} country`;
@@ -63,7 +75,14 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
     if (hurry) onBack(skip);
   });
 
+  const hear = cues([
+    { at: 0, go: () => sound.gather(GATHER) },
+    { at: GATHER, go: () => sound.light(l), kept: true },
+    { at: GATHER, go: () => sound.whoosh(1, 1.6) },
+    ...(prize ? [{ at: GATHER + 1.1, go: sound.sticker }] : []),
+  ]);
   const draw = (s: number) => {
+    hear(s);
     const g = clamp(s / GATHER), gather = g * g * (3 - 2 * g), b = Math.max(0, s - GATHER), left = length - s, strength = soft((left - 0.25) / 0.6);
     const hop = (at: number, over: number) => Math.sin(Math.PI * clamp((b - at) / over)) ** 2, burst = b ? spring(clamp(b / 0.95)) : 0;
     island.yaw = (2 * Math.PI + 0.18) * soft(clamp(b / 2.3) ** 0.72) - 0.18 * gather;
@@ -145,7 +164,16 @@ async function finale(l: Light, say: string) {
   const prize = shout.lastElementChild as HTMLElement;
   shout.before(night);
 
+  const hear = cues([
+    { at: 0, go: () => sound.finale("night", 2.8) },
+    { at: T.black, go: () => sound.whoosh(0.7, 2.6) },
+    { at: T.spread - 0.4, go: () => sound.finale("spread", 2.6) },
+    ...Array.from({ length: 16 }, (_, i): Cue => ({ at: T.spread + (T.spreadBy - T.spread) * (i / 16) ** 0.8, go: () => sound.glint(0.5 + i / 24) })),
+    { at: T.news, go: () => { sound.finale("news", 3); sound.light(l); }, kept: true },
+    { at: T.news + 1, go: sound.sticker },
+  ].sort((a, b) => a.at - b.at));
   const draw = (s: number) => {
+    hear(s);
     const since = (at: number, over: number) => clamp((s - at) / over), left = T.end - s;
     night.style.opacity = String(away ? 1 - since(T.black, 0.5) : soft(s / T.black));
     if (s < T.black) return;

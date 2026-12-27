@@ -52,6 +52,9 @@ export class Globe {
   onEdge: (y: number) => void = () => {};
   /** Called when the globe comes to rest. */
   onRest: () => void = () => {};
+  /** A country has come to the middle while the globe turns. */
+  onPass: (code: string) => void = () => {};
+  private under?: { code?: string; at: number };
 
   private p: Painter;
   private terrain: Terrain;
@@ -156,6 +159,8 @@ export class Globe {
 
   // Movement
   private moving = false;
+  /** Whether anything but the glitter is moving. */
+  get busy() { return this.moving; }
   private frame = 0;
   private clock = 0;
   private stirred = 0;
@@ -325,7 +330,7 @@ export class Globe {
     this.wake();
   }
   /** Lights everything up in one turn of the globe. */
-  async sweep(ms = 5200) {
+  async sweep(ms: number) {
     this.stop();
     const { ball } = this, { lat, lon } = ball.pose(), zoom = ball.zoom, from = (lon + 75) * RAD;
     this.sweeping = [from, 0];
@@ -360,10 +365,18 @@ export class Globe {
     const turning = this.ball.step(dt), rising = this.ready && this.relief.rise(Math.min(dt, 0.05), this.view, this.ball.calm);
     if (turning || rising || this.acts.size) this.stirred = now;
     this.moving = now - this.stirred < 140;
+    this.pass(now);
     this.paint();
     if (this.moving) this.frame = requestAnimationFrame(this.tick);
     else this.onRest();
   };
+  /** Looks for a new country in the middle, a few times a second. */
+  private pass(now: number) {
+    if (this.up < -0.5 || this.sweeping[1] < 1 || (this.under && now - this.under.at < 150)) return;
+    const { lon, lat } = this.ball.pose(), code = this.country(lon, lat), was = this.under;
+    this.under = { code, at: now };
+    if (code && was && code !== was.code) this.onPass(code);
+  }
   redraw() {
     if (this.moving) return;
     cancelAnimationFrame(this.frame);

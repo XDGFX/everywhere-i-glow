@@ -6,8 +6,10 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Insets
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
@@ -23,6 +25,7 @@ import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /** The page's made-up address. Nothing is ever fetched from it. */
@@ -39,14 +42,24 @@ class MainActivity : Activity() {
     private var exporting: String? = null
     private var importing: ValueCallback<Array<Uri>>? = null
 
+    /** A map from the web version that the page hasn't taken yet. */
+    private val arriving = AtomicReference<String?>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         exporting = savedInstanceState?.getString(EXPORTING)
         files = TripFiles(File(filesDir, "trips"))
+        // Reopening from recent apps repeats the last intent, which has been dealt with.
+        val again = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!again) arriving.set(mapIn(intent))
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
         web.setBackgroundColor(getColor(R.color.page))
         web.settings.javaScriptEnabled = true
+        // Only for whether sounds are on, as the map is kept in files.
+        web.settings.domStorageEnabled = true
+        // So the opening can be heard.
+        web.settings.mediaPlaybackRequiresUserGesture = false
         web.addJavascriptInterface(Bridge(), "Android")
         web.webChromeClient = Chrome()
         web.webViewClient = Page()
@@ -67,6 +80,14 @@ class MainActivity : Activity() {
             web.evaluateJavascript("goBack()") { went -> if (went != "true") moveTaskToBack(true) }
         }
         web.loadUrl(HOME)
+    }
+
+    private fun mapIn(intent: Intent) = intent.data?.takeIf { it.scheme == "everywhereiglow" }?.lastPathSegment
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        arriving.set(mapIn(intent) ?: return)
+        web.evaluateJavascript("dispatchEvent(new Event('arrived'))", null)
     }
 
     /** Which debug build this is, faintly in the top corner. Touches go through it to the page. */
@@ -128,6 +149,32 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setAside(slot: String) = files.setAside(slot)
+
+        /** Whether the phone is on silent, which by itself only quietens calls and notifications. */
+        @JavascriptInterface
+        fun silent(): Boolean = getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
+
+        /** Whether anything is already playing, such as their own music. */
+        @JavascriptInterface
+        fun playing(): Boolean = getSystemService(AudioManager::class.java).isMusicActive
+
+        /** Taps along with the page, if the phone's touch feedback is on. */
+        @JavascriptInterface
+        fun feel(what: String) = runOnUiThread {
+            web.performHapticFeedback(
+                when (what) {
+                    "tick" -> HapticFeedbackConstants.CLOCK_TICK
+                    "light" -> HapticFeedbackConstants.LONG_PRESS
+                    "sticker" -> HapticFeedbackConstants.CONFIRM
+                    "land" -> HapticFeedbackConstants.CONTEXT_CLICK
+                    "dark" -> HapticFeedbackConstants.REJECT
+                    else -> return@runOnUiThread
+                }
+            )
+        }
+
+        @JavascriptInterface
+        fun arrived(): String? = arriving.getAndSet(null)
 
         @JavascriptInterface
         fun export(name: String, text: String) = runOnUiThread {
