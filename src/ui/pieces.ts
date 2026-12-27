@@ -31,10 +31,9 @@ function outline(shape: any, size: number, back = 0) {
   return geoPath(geoAzimuthalEqualArea().rotate([-lon, -lat]).fitExtent([[near, near], [far, far]], main))(main) ?? "";
 }
 export const small = (code: string) => drawing(outline(sketch(code), 34), "0 0 34 34", "shape");
-/** A country's sticker. Given a share, its edge is coloured in that far. */
-export function badge(code: string, share = 0) {
+export function badge(code: string) {
   const b = document.createElement("template");
-  b.innerHTML = sticker(code, countryName.get(code)!, outline(closest(code), 60, 30), share);
+  b.innerHTML = sticker(code, countryName.get(code)!, outline(closest(code), 60, 30));
   return b.content.firstElementChild!;
 }
 
