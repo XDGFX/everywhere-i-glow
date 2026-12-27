@@ -1,34 +1,37 @@
-import { makesBeen } from "../light";
 import { lights } from "../map";
 import { continentOf, official } from "../places";
+import { records, type Entry } from "../records";
 import { worldShare } from "../share";
 import { continents, countBeen, countries, percent, type Country } from "../tally";
 import { lift } from "./country";
 import { h, icon } from "./dom";
 import { home } from "./home";
-import { badge } from "./pieces";
+import { badge, small } from "./pieces";
 import { settings } from "./settings";
 import { above, backButton, body, globe, onBack, sheet } from "./stage";
 
 const short = (share: number) => percent(share).replace("under ", "<");
 const bar = (share: number) => h("span", { className: "bar", style: `--n:${share}` });
 
+/** Opens a country, and comes back to the same spot on this page. */
+function visit(code: string) {
+  const at = body.scrollTop;
+  void lift(code, () => stats(at));
+}
 /** A country's sticker and how much of it is lit. */
 function entry(c: Country, i: number) {
-  const open = () => {
-    const at = body.scrollTop;
-    void lift(c.code, () => stats(at));
-  };
-  return h("button", { style: `rotate:${[-3, 2, -1, 3, -2, 1][i % 6]}deg`, onclick: open }, badge(c.code),
+  return h("button", { style: `rotate:${[-3, 2, -1, 3, -2, 1][i % 6]}deg`, onclick: () => visit(c.code) }, badge(c.code),
     h("span", { className: "share num soft" }, bar(c.share), short(c.share)));
 }
 
-/** How much of the world, then each continent with a sticker for every country been. Starts scrolled down to `at`. */
+const record = (r: Entry) => h("button", { onclick: () => visit(r.country) }, small(r.country),
+  h("span", {}, h("span", { className: "soft" }, r.what), h("b", {}, r.name), h("span", { className: "soft num" }, r.note)));
+
+/** How much of the world, then each continent with a sticker for every country been, then the records. Starts scrolled down to `at`. */
 export function stats(at = 0) {
-  const all = countries(lights), seen = lights.filter(makesBeen).sort((a, b) => b.lat - a.lat),
+  const all = countries(lights), best = records(lights),
     parts = continents(lights).sort((a, b) => b.been - a.been || +b.lit - +a.lit);
   const fact = (n: string, what: string) => h("div", {}, h("b", {}, n), h("span", {}, what));
-  const end = (what: string, name: string) => h("p", {}, h("span", { className: "soft" }, what), name);
   sheet("stats", h("div", { className: "find" }, backButton("Close"), icon("tune", "Settings", settings)),
     h("div", { className: "facts" }, fact(String(countBeen(lights)), `of ${official.size} countries`), fact(String(parts.filter((c) => c.lit).length), `of ${parts.length} continents`), fact(short(worldShare(all.map((c) => c.code), lights)), "of towns lit")),
     ...parts.map((p) => {
@@ -36,7 +39,7 @@ export function stats(at = 0) {
       return h("section", { className: `continent${p.lit ? "" : " soft"}` }, h("h2", {}, p.name), h("span", { className: "num soft" }, note), bar(share),
         p.lit && h("div", { className: "stickers" }, ...all.filter((c) => c.been && continentOf.get(c.code) === p.name).map(entry)));
     }),
-    seen.length > 1 && h("div", { className: "ends" }, end("Furthest north", seen[0].name), end("Furthest south", seen.at(-1)!.name)));
+    best.length > 0 && h("section", {}, h("h2", { className: "among" }, "Records from where you've been"), h("div", { className: "records" }, ...best.map(record))));
   body.scrollTop = at;
   globe.roam();
   void globe.slide(above());

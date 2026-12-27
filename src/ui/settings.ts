@@ -46,8 +46,10 @@ export function settings() {
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
     more("Privacy and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
-      h("p", {}, "Towns: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
+      h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
       h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
+      h("p", {}, "Climate: ", link("Climatic Research Unit", "https://crudata.uea.ac.uk/cru/data/hrg/"), ", University of East Anglia, ODbL, and ERA5, through the World Bank"),
+      h("p", {}, "Highest points: ", link("Wikidata", "https://www.wikidata.org"), ", CC0"),
       h("p", {}, "Borders: Natural Earth"),
       h("p", {}, "Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL"),
       h("p", {}, "Type: Figtree and Josefin Sans, OFL")));

@@ -155,9 +155,14 @@ section+details{border-top:1px solid var(--lift);margin-top:4px}
 .share .bar{flex:1;height:5px}
 .stickers button:active{scale:.96}
 .sticker{display:block;width:100%;overflow:visible;font:600 12px "Josefin Sans",Figtree,sans-serif;filter:drop-shadow(2px 3px 0 #1d154a66)}
-.ends{display:flex;gap:12px}
-.ends p{flex:1}
-.ends span{display:block;font-size:13px}
+.among{margin:0 0 8px;font-size:18px;color:inherit}
+.records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.records button{display:flex;gap:10px;align-items:center;min-height:76px;padding:8px 0;border-top:1px solid var(--lift)}
+.records button:active{opacity:.7}
+.records button>span{min-width:0}
+.records span span,.records b{display:block;line-height:1.3;overflow-wrap:break-word}
+.records span span{font-size:13px}
+.records b{font-weight:600}
 
 /* Round an island */
 .title,.shout{position:absolute;left:0;right:0;text-align:center;pointer-events:none}
