@@ -1,0 +1,185 @@
+import { nearest } from "./areas";
+import { km } from "./distance";
+import { closest } from "./outlines";
+import { towns, type Town } from "./places";
+import { geoContains } from "d3-geo";
+
+const HOUR = 36e5, DAY = 24 * HOUR;
+/** Somewhere someone stopped. `shift` turns its times into local ones. */
+type Stop = { from: number; to: number; shift: number; lat: number; lon: number };
+export type History = {
+  stops: Stop[];
+  /** The middle of each flight. */
+  flights: number[];
+  /** Everywhere the phone was seen: time, latitude and longitude, one after another. */
+  seen: number[];
+};
+
+const spot = (s: unknown) => {
+  const m = typeof s === "string" && s.match(/(-?[\d.]+)°?,\s*(-?[\d.]+)/);
+  return m ? { lat: +m[1], lon: +m[2] } : null;
+};
+/** How far a time written like 2024-05-01T09:00:00+10:00 is from UTC. */
+function written(time: string) {
+  const m = time.match(/([+-])(\d\d):?(\d\d)$/);
+  return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0;
+}
+function note(text: string, into: History) {
+  // Most of the file is neither, and isn't worth reading properly.
+  if (!/"(visit|timelinePath)"|FLYING/.test(text)) return;
+  const { startTime, endTime, startTimeTimezoneUtcOffsetMinutes: shift, visit, activity, timelinePath } = JSON.parse(text), from = Date.parse(startTime), to = Date.parse(endTime);
+  if (visit) {
+    const at = spot(visit.topCandidate?.placeLocation?.latLng);
+    if (at && !visit.hierarchyLevel && to > from) into.stops.push({ from, to, shift: (shift ?? written(startTime)) * 6e4, ...at });
+  } else if (activity?.topCandidate?.type === "FLYING") into.flights.push((from + to) / 2);
+  for (const p of timelinePath ?? []) {
+    const at = spot(p.point);
+    if (at) into.seen.push(Date.parse(p.time), at.lat, at.lon);
+  }
+}
+
+/**
+ * Reads the Timeline.json that Android exports, a piece at a time because it can be bigger than the page could hold.
+ * Null if it isn't one. `along` hears how much is read, 0 to 1, and stops it by returning false.
+ */
+export async function readTimeline(file: Blob, along: (share: number) => boolean): Promise<History | null> {
+  const all: History = { stops: [], flights: [], seen: [] }, reader = file.stream().getReader(), decode = new TextDecoder();
+  let text = "", at = 0, start = -1, depth = 0, inside = false, quoted = false, read = 0, paused = performance.now();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return null;
+      read += value.length;
+      text += decode.decode(value, { stream: true });
+      if (!inside) {
+        const list = /"semanticSegments"\s*:\s*\[/.exec(text);
+        if (list) {
+          inside = true;
+          at = list.index + list[0].length;
+        } else text = text.slice(-200);
+      }
+      if (inside) {
+        for (; at < text.length; at++) {
+          const c = text.charCodeAt(at);
+          if (quoted) {
+            if (c === 92) at++;
+            else if (c === 34) quoted = false;
+          } else if (c === 34) quoted = true;
+          else if (c === 123 || c === 91) {
+            if (!depth++) start = at;
+          } else if (c === 125 || c === 93) {
+            if (!depth) return all;
+            if (--depth) continue;
+            note(text.slice(start, at + 1), all);
+            start = -1;
+          }
+        }
+        const cut = start < 0 ? Math.min(at, text.length) : start;
+        text = text.slice(cut);
+        at -= cut;
+        if (start > 0) start = 0;
+      }
+      if (performance.now() - paused > 40) {
+        if (!along(read / file.size)) return null;
+        await new Promise((go) => setTimeout(go));
+        paused = performance.now();
+      }
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+}
+
+const cell = (lat: number, lon: number) => `${Math.floor(lat)},${Math.floor(((lon % 360) + 540) % 360)}`;
+/** Finds the area a spot is in, or nothing if it is far from any town. */
+function finder() {
+  const grid = new Map<string, Town[]>(), known = new Map<string, Town | undefined>();
+  for (const t of towns()) {
+    const key = cell(t.lat, t.lon), had = grid.get(key);
+    if (had) had.push(t);
+    else grid.set(key, [t]);
+  }
+  const around = (lat: number, lon: number, r: number) => {
+    const all: Town[] = [];
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) all.push(...(grid.get(cell(lat + i, lon + j)) ?? []));
+    return all;
+  };
+  const find = (lat: number, lon: number) => {
+    for (const r of [1, 3]) {
+      const by = around(lat, lon, r).map((t) => ({ t, d: km(lat, lon, t.lat, t.lon) })), first = by.reduce((a, b) => (b.d < a.d ? b : a), { t: undefined as Town | undefined, d: 200 });
+      if (!first.t) continue;
+      // Near a border the nearest town can be across it.
+      const codes = new Set(by.filter((x) => x.d < first.d + 25).map((x) => x.t.country));
+      const country = (codes.size > 1 && [...codes].find((c) => geoContains(closest(c), [lon, lat]))) || first.t.country;
+      const area = nearest({ country, lat, lon }, by.map((x) => x.t).filter((t) => t.area));
+      if (area) return area;
+    }
+  };
+  return (lat: number, lon: number) => {
+    const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+    if (!known.has(key)) known.set(key, find(lat, lon));
+    return known.get(key);
+  };
+}
+
+export type Found = { town: Town; stay: number };
+/** The longest stay in each area. The rules are in docs/reference/timeline-import.md. */
+export function staysIn({ stops: every, flights, seen }: History): Found[] {
+  const areaAt = finder(), stops = every.flatMap((s) => {
+    const town = areaAt(s.lat, s.lon);
+    return town ? [{ ...s, town, left: s.from }] : [];
+  }).sort((a, b) => a.from - b.from);
+  /** Whether each stop was reached by air. */
+  const flown = stops.map((s, i) => {
+    const last = stops[i - 1];
+    if (!last) return false;
+    const far = km(last.lat, last.lon, s.lat, s.lon);
+    if (far < 100) return false;
+    // Too far to have come in the time, so Timeline missed the flight and counted it as part of this stop.
+    if (far > 300 && ((s.from - last.to) / HOUR) * 900 < far - 100) {
+      let first = last.to + (far / 800) * HOUR;
+      for (let k = 0; k < seen.length; k += 3)
+        if (seen[k] > s.from && seen[k] < s.to && km(seen[k + 1], seen[k + 2], s.lat, s.lon) < 30) { first = seen[k]; break; }
+      s.from = Math.max(s.from, Math.min(s.to, first));
+      return true;
+    }
+    return flights.some((f) => f > last.to - HOUR && f < s.from + HOUR);
+  });
+
+  const areas = new Map<Town, { nights: Set<number>; hours: Map<number, number>; most: number }>();
+  stops.forEach((s, i) => {
+    let a = areas.get(s.town);
+    if (!a) areas.set(s.town, (a = { nights: new Set(), hours: new Map(), most: 0 }));
+    a.most = Math.max(a.most, (s.to - s.from) / HOUR);
+    // The only stop between two flights is an airport.
+    if (flown[i] && flown[i + 1] && s.to - s.from < DAY) return;
+    const from = s.from + s.shift, to = s.to + s.shift;
+    for (let d = Math.floor(from / DAY); d * DAY < to; d++) {
+      a.hours.set(d, (a.hours.get(d) ?? 0) + (Math.min(to, (d + 1) * DAY) - Math.max(from, d * DAY)) / HOUR);
+      const four = d * DAY + 4 * HOUR;
+      if (from <= four && to >= four) a.nights.add(d);
+    }
+  });
+  return [...areas].flatMap(([town, { nights, hours, most }]) => {
+    const stay = lengthOf([...nights].sort((a, b) => a - b), Math.max(0, ...hours.values()));
+    return stay || most >= 1 ? [{ town, stay }] : [];
+  });
+}
+/** Which of `STAYS` some nights come to, or the most hours there in one day if there are none. */
+function lengthOf(nights: number[], hours: number) {
+  const within = (days: number) => {
+    let most = 0, i = 0;
+    nights.forEach((n, k) => {
+      while (n - nights[i] >= days) i++;
+      most = Math.max(most, k - i + 1);
+    });
+    return most;
+  };
+  let row = 0, longest = 0;
+  nights.forEach((n, k) => { longest = Math.max(longest, (row = k && n - nights[k - 1] <= 3 ? row + 1 : 1)); });
+  if (within(365) >= 150) return 5;
+  if (within(120) >= 45) return 4;
+  if (longest >= 10) return 3;
+  if (longest >= 2) return 2;
+  return longest || hours >= 4 ? 1 : 0;
+}

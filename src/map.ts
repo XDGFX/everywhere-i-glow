@@ -13,8 +13,8 @@ export const places = (n: number) => plural(n, "place", "places");
 export let lights: Light[] = [];
 /** A light being chosen, shown in place of its saved self. */
 export let draft: Light | null = null;
-/** The map a restore replaced, until the next change. */
-let replaced: Light[] | null = null;
+/** The map a restore or an import replaced, until the next change. */
+let replaced: { map: Light[]; by: "restore" | "import" } | null = null;
 let canSave = !__EXAMPLE__;
 const listeners: (() => void)[] = [];
 
@@ -72,10 +72,11 @@ function change(next: Light[]) {
   for (const f of listeners) f();
 }
 
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 /** The town's own light if it has one, otherwise a new one for its area, with no stay chosen yet. */
 export function lightFor(town: Town): Light {
   const { lat, lon } = nearest(town, areas())!;
-  return { ...(saved(town) ?? { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: town.name, country: town.country, lat, lon, stay: -1 }) };
+  return { ...(saved(town) ?? { id: newId(), name: town.name, country: town.country, lat, lon, stay: -1 }) };
 }
 /** The light a town already has under its own name. */
 export function saved(town: Spot & { name: string }) {
@@ -108,8 +109,21 @@ export function readBackup(text: string): Light[] | null {
 export function restore(next: Light[]): string {
   const before = lights;
   change(settle(next, areas()));
-  if (!trouble) replaced = before;
+  if (!trouble) replaced = { map: before, by: "restore" };
   return `Your map now has the ${places(lights.length)} from this backup. ${sharedAreas(next.length)}`.trim();
 }
-export const canUndo = () => replaced !== null;
-export const undoRestore = () => { if (replaced) change(replaced); };
+/** What undoing would take back, or nothing. */
+export const canUndo = () => replaced?.by;
+export const undo = () => { if (replaced) change(replaced.map); };
+
+/** Lights for stays that aren't on the map yet, or were longer than it says, and what each would replace. */
+export const news = (found: { town: Town; stay: number }[]) => found.flatMap(({ town: { name, country, lat, lon }, stay }) => {
+  const light: Light = { id: newId(), name, country, lat, lon, stay }, was = lights.find((l) => sameArea(l, light));
+  return was && was.stay >= stay ? [] : [{ light, was }];
+});
+/** Adds many lights at once. */
+export function gather(some: Light[]) {
+  const before = lights;
+  change(some.reduce((all, l) => add(all, l).lights, lights));
+  if (!trouble) replaced = { map: before, by: "import" };
+}
