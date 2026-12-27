@@ -4,6 +4,8 @@ import type { Light } from "../light";
 import { draft, lightFor, lights } from "../map";
 import { drawn } from "../outlines";
 import { towns } from "../places";
+import { isWhole } from "../share";
+import * as sound from "../sound";
 import { countries, country, stayName } from "../tally";
 import { add, pick } from "./choose";
 import { hurry } from "./celebrate";
@@ -59,6 +61,12 @@ function tween(ms: number, f: (t: number) => void) {
   });
 }
 
+/** How many notes a country is worth. It climbs fastest early on, because most countries only ever have a little lit. */
+function notes(code: string) {
+  const { lights: some, share } = country(code, lights);
+  if (!some.length) return 0;
+  return isWhole(share) ? 6 : 1 + Math.floor(4 * Math.sqrt(share));
+}
 /** Lifts one country off the globe. It leaves from where it lies while the globe sinks away behind it. */
 export async function lift(code: string, back: () => void = home, light?: Light) {
   if (!drawn.includes(code)) return;
@@ -76,6 +84,7 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   about(code);
   if (light) pick(light, () => about(code));
   void globe.slide(AWAY, 800);
+  sound.lift(notes(code));
   await tween(680, (t) => {
     seat(start, 1 - (1 - t) ** 3.2);
     isle.style.opacity = String(Math.min(1, t * 9));
@@ -119,6 +128,7 @@ function leave() {
     if (t >= 1 && !landed) {
       landed = true;
       globe.thud(code);
+      sound.land();
       splash(code, island.middle, () => !!open);
     }
     requestAnimationFrame(go);
@@ -258,6 +268,7 @@ export function swiping() {
       return;
     }
     const edge = Math.sign(far) * isle.clientWidth * 1.1;
+    sound.lift(notes(to), 0.7);
     leaving = glide(190, (t) => { slip = x0 + (edge - x0) * t * t; });
     const gone = await leaving;
     leaving = null;

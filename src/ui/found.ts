@@ -4,7 +4,7 @@ import { canUndo, gather, lights, offers, places, plural, readBackup, settled, t
 import { countryName } from "../places";
 import { readTimeline, staysIn } from "../timeline";
 import { h, toast } from "./dom";
-import { home } from "./home";
+import { home, sweep } from "./home";
 import { dot } from "./pieces";
 import { settings } from "./settings";
 import { above, backButton, globe, onBack, sheet, showing } from "./stage";
@@ -103,7 +103,7 @@ function choose(fresh: Offer[], had: number, from: () => void) {
 function light(some: Light[]) {
   gather(some);
   home();
-  void globe.sweep();
+  void sweep();
   if (!trouble) toast(`Lit up ${places(some.length)}.`, canUndo() ? { name: "Undo", go: undo } : undefined);
 }
 export function undo() {

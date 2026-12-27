@@ -3,6 +3,7 @@ import { STAYS, makesBeen, type Light } from "../light";
 import { draft, isSaved, lightFor, lights, put, remove, replace, saved, setDraft } from "../map";
 import { findTowns, towns, type Town } from "../places";
 import { isWhole, whole } from "../share";
+import * as sound from "../sound";
 import { country } from "../tally";
 import { celebrate } from "./celebrate";
 import { about, label, open } from "./country";
@@ -59,6 +60,7 @@ export function pick(light: Light, from: () => void) {
     island.redraw();
   };
   const move = (to: number) => {
+    if (to !== goal) sound.tick(to, l.faint);
     goal = to;
     const id = ++run, was = at, start = performance.now();
     const go = (now: number) => {
@@ -91,6 +93,7 @@ export function pick(light: Light, from: () => void) {
   const faint = h("input", { type: "checkbox", checked: !!l.faint, onchange: () => {
     if (faint.checked) l.faint = true;
     else delete l.faint;
+    sound.tick(goal, l.faint);
     paint();
   } });
   const when = h("input", { className: "field small", value: l.when ?? "", placeholder: "When", autocomplete: "off", "aria-label": "When" });
@@ -124,6 +127,7 @@ export function pick(light: Light, from: () => void) {
   const forget = () => {
     if (draft !== l) return;
     remove(l);
+    sound.dark();
     back();
     toast(`${l.name} is dark again.`);
   };
