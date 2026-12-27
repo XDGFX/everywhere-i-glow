@@ -100,9 +100,8 @@ function choose(fresh: Offer[], had: number, from: () => void) {
   onBack(from);
 }
 
-/** Lights many places at once, and offers to take them back. */
-export function light(some: Light[], by: "import" | "addition" = "import") {
-  gather(some, by);
+function light(some: Light[]) {
+  gather(some);
   home();
   void sweep();
   if (!trouble) toast(`Lit up ${places(some.length)}.`, canUndo() ? { name: "Undo", go: undo } : undefined);

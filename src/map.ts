@@ -14,7 +14,7 @@ export let lights: Light[] = [];
 /** A light being chosen, shown in place of its saved self. */
 export let draft: Light | null = null;
 /** The map a restore or an import replaced, until the next change. */
-let replaced: { map: Light[]; by: "restore" | "import" | "addition" } | null = null;
+let replaced: { map: Light[]; by: "restore" | "import" } | null = null;
 let canSave = !__EXAMPLE__;
 const listeners: (() => void)[] = [];
 
@@ -130,8 +130,8 @@ export const offers = (found: Light[]) => found.flatMap((l): Offer[] => {
   return [{ was, light: { ...kept, stay: Math.max(l.stay, was.stay), ...(when && { when }), ...(faint && !makesBeen(l) && { faint }) } }];
 });
 /** Adds many lights at once. */
-export function gather(some: Light[], by: "import" | "addition") {
+export function gather(some: Light[]) {
   const before = lights;
   change(some.reduce((all, l) => add(all, l).lights, lights));
-  if (!trouble) replaced = { map: before, by };
+  if (!trouble) replaced = { map: before, by: "import" };
 }

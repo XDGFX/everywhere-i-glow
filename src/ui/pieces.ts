@@ -22,9 +22,14 @@ export function searchField(placeholder: string, label: string, oninput: (text: 
   const field = h("input", { className: "field", type: "search", placeholder, autocomplete: "off", "aria-label": label, oninput: () => oninput(field.value.trim()) });
   return field;
 }
-/** Enter chooses the first thing found. */
-export const enterPicks = (field: HTMLInputElement, list: HTMLElement) => {
-  field.onkeydown = (e) => { if (e.key === "Enter") list.querySelector("button")?.click(); };
+/** Enter chooses the first thing found, or ticks it. */
+export const enterPicks = (field: HTMLInputElement, list: HTMLElement, then = () => {}) => {
+  field.onkeydown = (e) => {
+    const first = list.querySelector<HTMLElement>("button, input");
+    if (e.key !== "Enter" || !field.value || !first) return;
+    if (!(first instanceof HTMLInputElement && first.checked)) first.click();
+    then();
+  };
 };
 
 /** A country's outline as a path in a square, without its far-flung scraps, which Gaza is only just too big to be. The square starts `back` before the origin. */
