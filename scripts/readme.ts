@@ -31,7 +31,7 @@ const save = (name: string, width: number, height: number, label: string, body: 
 /** Puts one of the app's country stickers down, `w` wide, with its middle at x,y. */
 function stick(svg: string, x: number, y: number, w: number, turn: number) {
   const h = (w * 178) / 124;
-  const drawn = svg.replace(/<text y="(\S+)" text-anchor="middle" font-size="(\S+)"[^>]*>([^<]*)<\/text>/, (_, y, size, text) => letters(text, { y: +y, size: +size }))
+  const drawn = svg.replace(/<text y="(\S+)" text-anchor="middle" font-size="(\S+)"[^>]*>([^<]*)<\/text>/g, (_, y, size, text) => letters(text, { y: +y, size: +size }))
     .replace('class="sticker" role="img"', `x="${-w / 2}" y="${r1(-h / 2)}" width="${w}" height="${r1(h)}" overflow="visible"`).replace(/ aria-label="[^"]*"/, "");
   return `<g transform="translate(${x} ${y}) rotate(${turn})" filter="url(#shadow)">${drawn}</g>`;
 }
@@ -65,9 +65,16 @@ const photo = (name: string, x: number, y: number, w: number, h: number) => `<im
 await save("hero", 1000, 500, "Have Been", `
   ${cut("M16 18 512 11 984 19 980 480 480 486 19 478Z", ["#2b2262", "#f3a38f"], photo("horizon", -1, 5, 1002, 489), 18)}
   ${letters("HAVE BEEN", { x: 500, y: 172, size: 51, spacing: 0.16, fill: "#fdf0ea", weight: "thin" }).replace("/>", ' stroke="#fdf0ea" stroke-width="1.200"/>')}`, "dist/readme");
-await save("australia", 1000, 480, "Australia", `
-  ${cut("M20 22 490 14 980 24 974 436 520 444 24 432Z", ["#2b2262", "#f3a38f"], photo("australia", 10, -194, 1000, 1000), 18)}
-  <path d="M50 414 294 410 290 458 54 460Z" fill="#fdf0ea" filter="url(#shadow)"/>${letters("AUSTRALIA, 77% LIT", { x: 172, y: 443, size: 20 })}`, "dist/readme");
+await save("australia", 420, 310, "Australia", `<g transform="rotate(1.200 210 155)">
+  ${cut("M18 20 214 14 404 19 401 286 208 290 21 285Z", ["#2b2262", "#f3a38f"], photo("australia", 24, -164, 372, 744))}</g>`, "dist/readme");
+
+/** A button: a small picture beside two lines of lettering. */
+const button = (name: string, small: string, big: string, window: string, sky: string[], scene: string) => save(name, 330, 100, `${small} ${big}`, `
+  ${cut(window, sky, scene, 10)}
+  ${letters(small.toUpperCase(), { x: 112, y: 42, size: 12.500, fill: "#ffe3b4", anchor: "start" })}${letters(big, { x: 111, y: 72, size: 28, spacing: 0.01, fill: "#fdf0ea", anchor: "start" })}`);
+const world = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="27" fill="#ffb08f" opacity=".35"/><circle cx="${x}" cy="${y}" r="21" fill="#5a56b8"/><path d="M-15-9-6-17 4-14 1-5-6-2-4 6-9 9-16 0ZM5-1 13-6 19 0 14 11 6 8Z" transform="translate(${x} ${y})" fill="#a58fd6"/><circle cx="${x - 5}" cy="${y - 9}" r="4" fill="#ffc48a"/><circle cx="${x + 12}" cy="${y + 3}" r="5.500" fill="#ffc48a"/><circle cx="${x + 12}" cy="${y + 3}" r="2.500" fill="#fff0cf"/>`;
+await button("play", "Get it on", "Google Play", "M11 13 166 9 319 12 317 85 160 88 13 86Z", ["#3a2a63", "#6b4a9c"], `<g transform="rotate(-7 62 50)"><path d="M42 17 83 16 84 84 41 85Z" fill="#fdf0ea"/><path d="M46 22 79 21 80 79 45 80Z" fill="#c9688f"/>${`<g transform="translate(62.500 48) scale(.58)">${world(0, 0)}</g>`}<path d="M56 71H69V74H56Z" fill="#fdf0ea"/></g>`);
+await button("web", "Try it on", "the web", "M12 11 170 13 318 10 319 87 164 85 11 88Z", ["#8d3f5e", "#c9688f"], `<path d="M28 24 98 22 99 78 27 79Z" fill="#fdf0ea"/><path d="M32 36 94 35 95 74 31 75Z" fill="#3a2a63"/><circle cx="36" cy="30" r="2.500" fill="#d6504f"/><circle cx="44" cy="30" r="2.500" fill="#ffc64f"/><circle cx="52" cy="30" r="2.500" fill="#3f8f8a"/><clipPath id="screen"><path d="M32 36 94 35 95 74 31 75Z"/></clipPath><g clip-path="url(#screen)">${world(63, 62)}</g>`);
 
 /** What stands in the light of each stay, from passing through to living there. The ground is at 44. */
 const THINGS = [
@@ -90,9 +97,10 @@ const stays = STAYS.map(({ name }, i) => {
 });
 await save("stays", 1000, 256, `Six stickers whose light grows with the stay: ${STAYS.map((s) => s.name.toLowerCase()).join(", ")}`, stays.join(""));
 
-const ROW: [string, string][] = [["NZL", "New Zealand"], ["MAR", "Morocco"], ["GBR", "United Kingdom"], ["VNM", "Vietnam"], ["PRT", "Portugal"], ["CHL", "Chile"], ["NOR", "Norway"], ["ATA", "Antarctica"]];
-await save("countries", 1000, 210, `Travel stickers for ${ROW.map(([, n]) => n).join(", ")}`,
-  ROW.map(([code, name], i) => stick(country(code, name), 70 + i * 122.800, i % 2 ? 100 : 108, 116, [-5, 3, -2, 5, -4, 2, -3, 5][i])).join(""));
+const ROWS: [string, string][] = [["TUR", "Türkiye"], ["ISL", "Iceland"], ["BGD", "Bangladesh"], ["GRC", "Greece"], ["PHL", "Philippines"], ["NLD", "Netherlands"], ["KHM", "Cambodia"], ["NZL", "New Zealand"],
+  ["FRA", "France"], ["IDN", "Indonesia"], ["POL", "Poland"], ["BHR", "Bahrain"], ["AND", "Andorra"], ["THA", "Thailand"], ["UKR", "Ukraine"], ["ATA", "Antarctica"]];
+await save("countries", 1000, 390, `Travel stickers for ${ROWS.map(([, n]) => n).join(", ")}`,
+  ROWS.map(([code, name], i) => stick(country(code, name), 70 + (i % 8) * 122.800, (i % 2 ? 98 : 108) + (i > 7 ? 184 : 0), 114, [-5, 3, -2, 5, -4, 2, -3, 5][(i * 3 + (i > 7 ? 2 : 0)) % 8])).join(""));
 
 /** A wide sticker for something the app does. */
 function wide(name: string, title: string, sky: string[], scene: string) {

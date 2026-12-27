@@ -2,71 +2,76 @@
   <img src="docs/readme/hero.webp" width="100%" alt="Have Been">
 </h1>
 
-Have Been is a map of everywhere you've been. Each place you've stayed lights up the ground around it, and the
-longer you were there, the more it lights. It runs on Android and in a browser.
+<p align="center">
+  <a href="#try-it"><img src="docs/readme/play.svg" width="230" alt="Get it on Google Play"></a>&nbsp;
+  <a href="#try-it"><img src="docs/readme/web.svg" width="230" alt="Try it on the web"></a><br>
+  <sub>Both coming soon</sub>
+</p>
 
-<img src="docs/readme/australia.webp" width="100%" alt="Australia lifted off the globe as a paper island, with a big light around Sydney and small ones at Perth and Cairns">
+<img align="right" width="42%" src="docs/readme/australia.webp" alt="Australia lifted off the globe as a paper island, with lights at Sydney, Melbourne, Perth and Cairns">
 
-This made-up traveller lived in Sydney, spent a few weeks in Melbourne, and had a few days each in Perth and Cairns.
-Between them, those lights reach 77% of Australia's towns.
+### Every trip leaves a light on
 
-## Adding a place
+Have Been is a map of everywhere you've been. The longer you stay, the further it glows.
+
+Home in Sydney, holidays everywhere else. It all adds up.
+
+<br clear="all">
+
+## How long did you stay?
 
 <img src="docs/readme/stays.svg" width="100%" alt="Six stickers whose light grows with the stay: passed through, a day, a few days, a few weeks, months, lived there">
 
-Find the town and say how long you've spent there in total. Changing planes only counts as passing through. It leaves
-a small light, but you don't get the country for it.
+Pick a town and how long you were there. A layover gets a glow, but it doesn't count as a country.
 
 <img src="docs/readme/screens.webp" width="100%" alt="Three screens of the app: setting how long someone stayed in Tokyo, the stats page with a sticker for each country, and records such as the coldest and biggest country">
 
-## Stickers
+## Come home with a sticker
 
-<img src="docs/readme/countries.svg" width="100%" alt="Travel stickers for New Zealand, Morocco, the United Kingdom, Vietnam, Portugal, Chile, Norway and Antarctica">
+<img src="docs/readme/countries.svg" width="100%" alt="Sixteen travel stickers, including hot-air balloons for Türkiye, a puffin for Iceland, a tiger for Bangladesh and penguins for Antarctica">
 
-You get one for each country you've been to. Some have their own scene, and the rest show the country's outline.
+There's one for every country you've been to.
 
-## Also in there
+## And there's more
 
 <img align="left" width="42%" src="docs/readme/young.svg" alt="A teddy bear in blue light">
 
-### Childhood trips
+### Too little to remember?
 
-If you were too young to remember a place, mark it that way. It glows blue and isn't counted.
+Those places glow blue. They don't count, so you'll have to go back.
 
 <br clear="all">
 
 <img align="right" width="42%" src="docs/readme/records.svg" alt="A cactus, a snowy mountain with a flag, and a medal">
 
-### Records
+### So that's why you needed a coat
 
-See which country you've been to is the hottest, the wettest or the most crowded, and how far north and south you've been.
+Find the hottest, wettest and most crowded countries you've been to, and how far north and south you've made it.
 
 <br clear="all">
 
 <img align="left" width="42%" src="docs/readme/timeline.svg" alt="A folded map with lights joined by a dotted line">
 
-### Google Maps Timeline
+### Bring your old trips
 
-If your Android phone has been keeping a Timeline, you can import it. Have Been
-[works out how long you stayed](docs/reference/timeline-import.md) in each place, and you tick the ones to add.
-Trips from anywhere else can go in [an import file](docs/reference/import-file.md), which an AI agent can help you make.
+[Import your Google Maps Timeline](docs/reference/timeline-import.md), then choose which places to light up.
+Trips from elsewhere can go in [a file](docs/reference/import-file.md).
 
 <br clear="all">
 
 ## Try it
 
-There's no download yet, so you'll need [Bun](https://bun.sh) to build it:
+The Play Store and web versions are on their way. Until then, you can build it with [Bun](https://bun.sh):
 
 ```sh
 bun install
 bun run build
 ```
 
-Open `dist/example.html` for the made-up trips above, or `dist/index.html` for an empty map. There are separate steps for
+Open `dist/index.html` for an empty map, or `dist/example.html` for one with made-up trips. There are separate steps for
 [the Android app](docs/reference/android-build.md).
 
-There's no account, and your map stays on your device. The only copies are Android's own backup, if it's end-to-end
-encrypted, and the one it makes when you move to a new phone.
+Your map stays on your device, apart from Android's own encrypted backup and copying it to a new phone.
 
 ## Licence and data
 
