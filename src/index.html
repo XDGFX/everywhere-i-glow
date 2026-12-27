@@ -78,7 +78,7 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 
 /* Lists and fields */
 /* Pinned where it rests. It carries the paper above it, so the list never shows between it and the sheet's cut edge. */
-.find{position:sticky;top:calc(-1*var(--lid));z-index:2;display:flex;align-items:center;margin-top:calc(-1*var(--lid));margin-left:-14px;padding:calc(var(--lid) + 4px) 0 4px;background:var(--tooth) var(--paper)}
+.find,header{position:sticky;top:calc(-1*var(--lid));z-index:2;display:flex;align-items:center;margin-top:calc(-1*var(--lid));margin-left:-14px;padding:calc(var(--lid) + 4px) 0 4px;background:var(--tooth) var(--paper)}
 [data-kind=stats] .find{justify-content:space-between;margin-right:-14px}
 .field{flex:1;min-width:0;width:100%;height:52px;padding:0 16px;border:0;border-radius:0;background:var(--lift);font-size:17px;user-select:text;-webkit-user-select:text;clip-path:polygon(0 3px,60% 0,100% 2px,99.4% 100%,40% 97%,.6% 100%)}
 .field::placeholder{color:var(--soft);opacity:1}
