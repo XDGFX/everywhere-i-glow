@@ -68,7 +68,7 @@ canvas{display:block;touch-action:none}
 [data-kind=door] .body{height:58vh;max-height:none}
 [data-kind=door] .body,[data-kind=add] .body{padding-top:22px}
 [data-kind=stats] .body{height:74vh;max-height:none;padding-top:20px}
-[data-kind=settings] .body{max-height:76vh}
+[data-kind=settings] .body,[data-kind=found] .body{max-height:76vh}
 header{display:flex;align-items:center;gap:4px;margin:0 0 12px -14px}
 header h1{font-size:22px;line-height:1.2;font-weight:600}
 h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
@@ -111,9 +111,24 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 .dial input::-moz-range-thumb{border:0;border-radius:0;width:60px;height:60px;background:radial-gradient(circle,var(--core) calc(var(--r)*.58),var(--mid) calc(var(--r)*.6) var(--r),transparent calc(var(--r) + 1px))}
 .dial i{position:absolute;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--ink);opacity:.55;pointer-events:none}
 .switch{display:flex;align-items:center;justify-content:space-between;min-height:52px}
-.switch input{appearance:none;width:26px;height:26px;margin:0;background:var(--lift);clip-path:polygon(4% 0,96% 5%,100% 96%,0 100%)}
+.switch input,.group input{appearance:none;width:26px;height:26px;margin:0;background:var(--lift);clip-path:polygon(4% 0,96% 5%,100% 96%,0 100%)}
+.group input{flex:none}
+.group input:is(:checked,:indeterminate){background:var(--gold) linear-gradient(var(--paper),var(--paper)) center/12px 12px no-repeat}
+.group input:indeterminate{background-size:14px 4px}
 .switch input:checked{background:var(--cool) linear-gradient(var(--paper),var(--paper)) center/12px 12px no-repeat}
 .switch input:focus-visible{background-color:var(--gold)}
+/* What an import found, by country. */
+.group{border-top:1px solid var(--lift)}
+.group:first-child{margin-top:12px;border:0}
+.top{display:flex;align-items:center;gap:14px}
+.within{padding-left:12px}
+.within .row{font-size:16px;border-top:1px solid var(--lift)}
+.within .row .soft{line-height:1.25}
+.within small{display:block;font-size:12px}
+.last{position:sticky;bottom:calc(-1*var(--foot) - 8px);margin-top:0;padding:12px 0 calc(var(--foot) + 8px);margin-bottom:calc(-1*var(--foot) - 8px);background:var(--tooth) var(--paper)}
+.go:disabled{opacity:.5}
+[data-kind=found] .bar{display:block;margin:18px 0 12px}
+.hint{margin-top:8px;font-size:13px}
 .acts{display:flex;gap:12px;margin-top:14px}
 .go,.quiet,.line{min-height:52px;padding:0 20px;text-align:center;font-weight:600;clip-path:polygon(0 4px,52% 0,100% 3px,99% 100%,47% 95%,1% 99%)}
 .go{flex:1;background:var(--gold);color:var(--dark)}
@@ -126,11 +141,14 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 .facts{display:flex;justify-content:space-between;text-align:center;margin:0 4px 22px}
 .facts b{font-size:42px}
 .facts span{font-size:14px;color:var(--soft)}
-.continents>div{display:grid;grid-template-columns:118px 1fr 62px;gap:12px;align-items:center;min-height:34px;font-size:15px}
-.continents .num{text-align:right;font-size:14px}
-.bar{height:12px;background:var(--lift);clip-path:polygon(0 2px,60% 0,100% 1px,99.5% 100%,40% 91%,0 100%);position:relative}
+.continent{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:baseline;margin-bottom:26px}
+.continent h2{margin:0;font-size:18px;color:inherit}
+.continent .num{font-size:14px}
+.bar{grid-column:1/-1;height:8px;background:var(--lift);clip-path:polygon(0 2px,60% 0,100% 1px,99.5% 100%,40% 91%,0 100%);position:relative}
 .bar::after{content:"";position:absolute;inset:0;background:var(--gold);clip-path:polygon(0 0,calc(var(--n)*100%) 0,calc(var(--n)*100% - 2px*min(1,var(--n)*99)) 100%,0 100%)}
-.stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;margin:28px 0 20px}
+.stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;grid-column:1/-1;margin-top:16px}
+.stickers .share{display:flex;align-items:center;gap:7px;margin:6px 10% 0;font-size:12px;line-height:1}
+.share .bar{flex:1;height:5px}
 .stickers button:active{scale:.96}
 .sticker{display:block;width:100%;overflow:visible;font:600 12px "Josefin Sans",Figtree,sans-serif;filter:drop-shadow(2px 3px 0 #1d154a66)}
 .ends{display:flex;gap:12px}

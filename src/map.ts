@@ -1,20 +1,21 @@
 import { add, nearest, sameArea, settle, type Spot } from "./areas";
-import { STAYS, type Light } from "./light";
+import { STAYS, makesBeen, type Light } from "./light";
 import { areas, countryName, type Town } from "./places";
+import type { Found } from "./timeline";
 import { openTrips, saveTrips } from "./trips";
 
 declare const __EXAMPLE__: Light[] | null;
 
 const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const places = (n: number) => plural(n, "place", "places");
 
 /** Every light on the map. */
 export let lights: Light[] = [];
 /** A light being chosen, shown in place of its saved self. */
 export let draft: Light | null = null;
-/** The map a restore replaced, until the next change. */
-let replaced: Light[] | null = null;
+/** The map a restore or an import replaced, until the next change. */
+let replaced: { map: Light[]; by: "restore" | "import" } | null = null;
 let canSave = !__EXAMPLE__;
 const listeners: (() => void)[] = [];
 
@@ -72,10 +73,11 @@ function change(next: Light[]) {
   for (const f of listeners) f();
 }
 
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 /** The town's own light if it has one, otherwise a new one for its area, with no stay chosen yet. */
 export function lightFor(town: Town): Light {
   const { lat, lon } = nearest(town, areas())!;
-  return { ...(saved(town) ?? { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: town.name, country: town.country, lat, lon, stay: -1 }) };
+  return { ...(saved(town) ?? { id: newId(), name: town.name, country: town.country, lat, lon, stay: -1 }) };
 }
 /** The light a town already has under its own name. */
 export function saved(town: Spot & { name: string }) {
@@ -108,8 +110,27 @@ export function readBackup(text: string): Light[] | null {
 export function restore(next: Light[]): string {
   const before = lights;
   change(settle(next, areas()));
-  if (!trouble) replaced = before;
+  if (!trouble) replaced = { map: before, by: "restore" };
   return `Your map now has the ${places(lights.length)} from this backup. ${sharedAreas(next.length)}`.trim();
 }
-export const canUndo = () => replaced !== null;
-export const undoRestore = () => { if (replaced) change(replaced); };
+/** What undoing would take back, or nothing. */
+export const canUndo = () => replaced?.by;
+export const undo = () => { if (replaced) change(replaced.map); };
+
+/** A light an import would add, and the one it would take over from. */
+export type Offer = { light: Light; was?: Light };
+/** Offers for the stays that would change the map: new places, longer stays, and ones that weren't remembered. */
+export const offers = (found: Found[]) => found.flatMap(({ town: { name, country, lat, lon }, stay }): Offer[] => {
+  const light: Light = { id: newId(), name, country, lat, lon, stay }, was = lights.find((l) => sameArea(l, light));
+  if (!was) return [{ light }];
+  if (stay <= was.stay && !(was.faint && makesBeen(light))) return [];
+  // It keeps its own name and when it was.
+  const { faint, ...kept } = was;
+  return [{ was, light: { ...kept, stay: Math.max(stay, was.stay), ...(faint && !makesBeen(light) && { faint }) } }];
+});
+/** Adds many lights at once. */
+export function gather(some: Light[]) {
+  const before = lights;
+  change(some.reduce((all, l) => add(all, l).lights, lights));
+  if (!trouble) replaced = { map: before, by: "import" };
+}

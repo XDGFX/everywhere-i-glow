@@ -294,6 +294,11 @@ export class Globe {
   bloom(l: Light, first: boolean) {
     return this.over(first ? 1700 : 1200, (t) => this.lighting.bloom(l, first, t));
   }
+  /** A country drops into place: knocked down, then back up to where it stands. */
+  thud(code: string) {
+    this.relief.thud(code);
+    this.wake();
+  }
   /** Lights everything up in one turn of the globe. */
   async sweep(ms = 5200) {
     this.stop();

@@ -55,6 +55,9 @@ export class Relief {
 
   heightOf(code: string) { return this.ups[this.terrain.number(code)]; }
 
+  /** Knocks a country down. It rises again by itself. */
+  thud(code: string) { this.ups[this.terrain.number(code)] *= 0.3; }
+
   /** Moves every country towards the height it should be. Returns whether any is still moving. */
   rise(dt: number, { axes, zoom }: View, calm: boolean) {
     const middle = axes[2], near = clamp((zoom - 1.25) / 0.75), top = RISE.top * near * near * (3 - 2 * near), reach = RISE.reach / zoom;
