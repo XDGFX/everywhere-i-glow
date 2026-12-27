@@ -1,6 +1,6 @@
-import { makesBeen, type Light } from "../light";
+import type { Light } from "../light";
 import { stayName } from "../tally";
-import { canUndo, gather, lights, offers, places, plural, trouble, type Offer, undo as undoMap } from "../map";
+import { canUndo, gather, lights, offers, places, plural, readBackup, settled, trouble, type Offer, undo as undoMap } from "../map";
 import { countryName } from "../places";
 import { readTimeline, staysIn } from "../timeline";
 import { h, toast } from "./dom";
@@ -10,29 +10,34 @@ import { settings } from "./settings";
 import { backButton, globe, onBack, sheet, showing } from "./stage";
 
 let turn = 0;
+/** Have Been's own files are far smaller than this, in bytes, and Timeline exports are mostly far bigger. */
+const SMALL = 5e6;
+/** Whether an offer starts ticked: anywhere they did more than pass through. */
+const meant = (f: Offer) => f.light.stay > 0;
 
-/** Reads a Timeline export and asks which of its places to light. */
+/** Reads a Timeline export or one of Have Been's own files, and asks which of its places to light. */
 export async function look(file: Blob) {
   const id = ++turn, bar = h("span", { className: "bar", style: "--n:0" }), here = () => id === turn && showing() === "found";
   const say = (text: string) => { if (here()) { settings(); toast(text); } };
-  sheet("found", h("header", {}, backButton(), h("h1", {}, "Reading your Timeline")), bar);
+  sheet("found", h("header", {}, backButton(), h("h1", {}, "Reading your places")), bar);
   onBack(settings);
   try {
-    const history = await readTimeline(file, (n) => { bar.style.setProperty("--n", String(n)); return here(); });
+    const own = file.size < SMALL ? readBackup(await file.text()) : null;
+    const history = own ? null : await readTimeline(file, (n) => { bar.style.setProperty("--n", String(n)); return here(); });
     if (!here()) return;
-    if (!history) return say("That can't be read. It has to be a complete Timeline export from Android, not from an iPhone or Google Takeout.");
-    const found = staysIn(history), fresh = offers(found);
-    if (!found.length) return say("There are no places in that Timeline.");
-    if (!fresh.length) return say("Everywhere in that Timeline is already on your map.");
-    choose(fresh, found.length - fresh.length);
+    if (!own && !history) return say("That can't be read. It has to be a Have Been file, or a complete Timeline export from Android. Ones from an iPhone or Google Takeout are different.");
+    const all = own ? settled(own) : staysIn(history!), fresh = offers(all);
+    if (!all.length) return say("There are no places in that file.");
+    if (!fresh.length) return say("Everywhere in that file is already on your map.");
+    choose(fresh, all.length - fresh.length);
   } catch (e) {
-    console.error("Could not read the Timeline", e);
-    say("That Timeline couldn't be read. Nothing changed.");
+    console.error("Could not read the import", e);
+    say("That file couldn't be read. Nothing changed.");
   }
 }
 
 function choose(fresh: Offer[], had: number) {
-  const chosen = new Set(fresh.filter((f) => makesBeen(f.light))), groups = Map.groupBy(fresh, (f) => f.light.country);
+  const chosen = new Set(fresh.filter(meant)), groups = Map.groupBy(fresh, (f) => f.light.country);
   const go = h("button", { className: "go", onclick: () => light([...chosen].map((f) => f.light)) });
   const count = () => {
     go.textContent = chosen.size ? `Light up ${places(chosen.size)}` : "Nothing chosen";
@@ -48,8 +53,8 @@ function choose(fresh: Offer[], had: number) {
     const tally = h("span", { className: "soft num" });
     const all = tick(name, (on) => {
       // Ticking a country leaves out where they only passed through, unless that is all there is.
-      const been = some.filter((f) => makesBeen(f.light));
-      for (const f of some) set(f, on && (!been.length || makesBeen(f.light)));
+      const longer = some.some(meant);
+      for (const f of some) set(f, on && (!longer || meant(f)));
       level();
     });
     const level = () => {
@@ -75,8 +80,8 @@ function choose(fresh: Offer[], had: number) {
   const order = [...groups].sort((a, b) => Math.max(...b[1].map((f) => f.light.stay)) - Math.max(...a[1].map((f) => f.light.stay)) || b[1].length - a[1].length);
   for (const [, some] of order) some.sort((a, b) => b.light.stay - a.light.stay || a.light.name.localeCompare(b.light.name));
   count();
-  sheet("found", h("header", {}, backButton(), h("h1", {}, "From your Timeline")),
-    h("p", { className: "soft" }, `${places(fresh.length)} in ${plural(groups.size, "country", "countries")}.${had ? ` Another ${had} ${had === 1 ? "is" : "are"} already on your map.` : ""} Places you only passed through aren't ticked.`),
+  sheet("found", h("header", {}, backButton(), h("h1", {}, "Places to add")),
+    h("p", { className: "soft" }, `${places(fresh.length)} in ${plural(groups.size, "country", "countries")}.${had ? ` Another ${had} ${had === 1 ? "is" : "are"} already on your map.` : ""}${fresh.every(meant) ? "" : " Places you only passed through aren't ticked."}`),
     h("div", {}, ...order.map(group)), h("div", { className: "acts last" }, go));
   onBack(settings);
 }
@@ -85,7 +90,7 @@ function light(some: Light[]) {
   gather(some);
   home();
   void globe.sweep();
-  if (!trouble) toast(`Lit up ${places(some.length)} from your Timeline.`, canUndo() ? { name: "Undo", go: undo } : undefined);
+  if (!trouble) toast(`Lit up ${places(some.length)}.`, canUndo() ? { name: "Undo", go: undo } : undefined);
 }
 export function undo() {
   undoMap();

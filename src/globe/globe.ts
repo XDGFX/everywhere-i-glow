@@ -8,6 +8,7 @@ import { Painter, type Tex } from "./painter";
 import { Relief, type View } from "./relief";
 import { SHADERS } from "./shaders";
 import { Terrain } from "./terrain";
+import { tilt } from "./tilt";
 import { handle } from "./touch";
 import { EARTH, RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vector";
 
@@ -214,10 +215,10 @@ export class Globe {
       if (t === 1) this.lazy = false;
     });
   }
-  /** Turns like the Earth does, for as long as where we are looking doesn't matter. */
+  /** Turns like the Earth does, for as long as where we are looking doesn't matter, tilting towards countries been to as they come round. */
   roam() {
     if (this.ball.calm) return;
-    const { ball } = this, { lon, lat } = ball.pose(), zoom = ball.zoom, was = this.aim();
+    const { ball } = this, { lon, lat } = ball.pose(), zoom = ball.zoom, was = this.aim(), along = tilt(this.lights());
     this.stop();
     this.left = was;
     const id = this.flight;
@@ -233,7 +234,7 @@ export class Globe {
       on += ((now - last) / 1000) * 4 * Math.min(1, t / 2);
       last = now;
       this.lazy = t > 3;
-      ball.look(on, lat + (14 - lat) * e, zoom ** (1 - e));
+      ball.look(on, lat + (along(on) - lat) * e, zoom ** (1 - e));
       return true;
     });
     this.wake();

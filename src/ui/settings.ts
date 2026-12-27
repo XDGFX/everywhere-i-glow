@@ -1,6 +1,7 @@
 import { backup, canUndo, lights, places, readBackup, restore, trouble } from "../map";
 import { exportBackup } from "../trips";
 import { h, toast } from "./dom";
+import { donate } from "./donate";
 import { look, undo } from "./found";
 import { home } from "./home";
 import { stats } from "./stats";
@@ -8,14 +9,14 @@ import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
 
 // Kept in the page, because Android answers a file input long after the button was pressed.
 const file = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => void chosen() });
-const timeline = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => {
-  const picked = timeline.files?.[0];
-  timeline.value = "";
+const adding = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => {
+  const picked = adding.files?.[0];
+  adding.value = "";
   if (!picked) return;
   if (showing() !== "settings") return toast("Nothing was imported, because you left Settings.");
   void look(picked);
 } });
-app.append(file, timeline);
+app.append(file, adding);
 addEventListener("exported", (e) => toast((e as CustomEvent<boolean>).detail ? `Saved ${places(lights.length)}.` : "The copy couldn't be saved. Try another folder."));
 
 async function chosen() {
@@ -36,15 +37,24 @@ async function chosen() {
 export function settings() {
   const line = (name: string, onclick: () => void) => h("button", { className: "line", onclick }, name);
   const link = (name: string, href: string) => h("a", { href, target: "_blank", rel: "noreferrer" }, name);
+  const more = (name: string, ...lines: Node[]) => h("details", { className: "soft" }, h("summary", {}, name), ...lines);
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),
     h("section", {}, h("h2", {}, "Backup"), h("div", { className: "acts" },
       line("Save a copy", () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
-    h("section", {}, h("h2", {}, "Google Timeline"), h("div", { className: "acts" }, line("Import from Google Timeline", () => timeline.click())),
-      h("p", { className: "soft hint" }, "To get the file, open your phone's Settings, then Location, Location services, Timeline, and Export Timeline data. It is only read here, never sent anywhere.")),
-    h("section", { className: "credits soft" }, h("p", {}, "Have Been never sends your map anywhere. On Android, your phone's encrypted backup can include it."),
-      h("p", {}, "Towns and areas: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0. Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL. Borders: Natural Earth. Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL. Type: Figtree and Josefin Sans, OFL.")));
+    h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
+      more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
+    h("section", {}, h("h2", {}, "Support Have Been"), donate()),
+    more("Privacy and credits",
+      h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
+      h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
+      h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
+      h("p", {}, "Climate: ", link("Climatic Research Unit", "https://crudata.uea.ac.uk/cru/data/hrg/"), ", University of East Anglia, ODbL, and ERA5, Copernicus Climate Change Service, CC BY 4.0, through the World Bank"),
+      h("p", {}, "Highest points: ", link("Wikidata", "https://www.wikidata.org"), ", CC0, and the CIA World Factbook"),
+      h("p", {}, "Borders: Natural Earth"),
+      h("p", {}, "Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL"),
+      h("p", {}, "Type: Figtree and Josefin Sans, OFL")));
   globe.roam();
   void globe.slide(above());
   globe.onRest = () => {};
