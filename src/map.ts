@@ -1,7 +1,6 @@
 import { add, nearest, sameArea, settle, type Spot } from "./areas";
 import { STAYS, makesBeen, type Light } from "./light";
 import { areas, countryName, type Town } from "./places";
-import type { Found } from "./timeline";
 import { openTrips, saveTrips } from "./trips";
 
 declare const __EXAMPLE__: Light[] | null;
@@ -28,7 +27,7 @@ function parse(text: string): Light[] {
   const raw = JSON.parse(text);
   const ok = raw?.version === 1 && Array.isArray(raw.lights) && raw.lights.every((l: any) =>
     typeof l?.id === "string" && typeof l.name === "string" && countryName.has(l.country) &&
-    Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay]);
+    [l.lat, l.lon, l.stay].every(Number.isFinite) && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && STAYS[l.stay]);
   if (!ok) throw new Error("Not a map");
   return raw.lights;
 }
@@ -106,6 +105,8 @@ export function put(l: Light): { now: Light | null; say: string } {
 export function readBackup(text: string): Light[] | null {
   try { return parse(text); } catch { return null; }
 }
+/** Puts lights from a file on their areas. */
+export const settled = (some: Light[]) => settle(some, areas());
 /** Replaces the whole map. */
 export function restore(next: Light[]): string {
   const before = lights;
@@ -119,14 +120,14 @@ export const undo = () => { if (replaced) change(replaced.map); };
 
 /** A light an import would add, and the one it would take over from. */
 export type Offer = { light: Light; was?: Light };
-/** Offers for the stays that would change the map: new places, longer stays, and ones that weren't remembered. */
-export const offers = (found: Found[]) => found.flatMap(({ town: { name, country, lat, lon }, stay }): Offer[] => {
-  const light: Light = { id: newId(), name, country, lat, lon, stay }, was = lights.find((l) => sameArea(l, light));
-  if (!was) return [{ light }];
-  if (stay <= was.stay && !(was.faint && makesBeen(light))) return [];
+/** Offers for the lights that would change the map: new places, longer stays, and ones that weren't remembered. Each has to be on its area. */
+export const offers = (found: Light[]) => found.flatMap((l): Offer[] => {
+  const was = lights.find((x) => sameArea(x, l)), when = was?.when ?? l.when;
+  if (!was) return [{ light: { ...l, id: newId() } }];
+  if (l.stay <= was.stay && !(was.faint && makesBeen(l))) return [];
   // It keeps its own name and when it was.
   const { faint, ...kept } = was;
-  return [{ was, light: { ...kept, stay: Math.max(stay, was.stay), ...(faint && !makesBeen(light) && { faint }) } }];
+  return [{ was, light: { ...kept, stay: Math.max(l.stay, was.stay), ...(when && { when }), ...(faint && !makesBeen(l) && { faint }) } }];
 });
 /** Adds many lights at once. */
 export function gather(some: Light[]) {

@@ -3,7 +3,7 @@
 Settings reads the `Timeline.json` that Android exports (Settings, Location, Location services, Timeline,
 Export Timeline data). `src/timeline.ts` reads it a piece at a time on the device, and `src/ui/found.ts`
 asks which places to light. iPhone exports and older Google Takeout files are laid out differently and
-aren't read.
+aren't read. [Another way in](import-file.md) covers those.
 
 ## What a stay comes to
 
@@ -24,6 +24,8 @@ A night is being there at 4am local time.
 - Timeline can miss a flight and count it as part of the next stop. Where a stop starts too soon after
   one far away, it is counted from when the phone was first seen there,
   or from how long the flight would have taken.
+- Timeline can guess a place far from where the phone was. If the phone was seen during a stop, but never within
+  20 km of it, the stop is moved to where it was first seen.
 - A stop right on a border can still land in the wrong country, which is one reason to ask first.
 
 ## What changes on the map
