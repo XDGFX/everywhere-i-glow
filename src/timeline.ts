@@ -1,5 +1,6 @@
 import { nearest } from "./areas";
 import { km } from "./distance";
+import type { Light } from "./light";
 import { closest } from "./outlines";
 import { towns, type Town } from "./places";
 import { geoContains } from "d3-geo";
@@ -122,12 +123,24 @@ function finder() {
   };
 }
 
-export type Found = { town: Town; stay: number };
-/** The longest stay in each area. The rules are in docs/reference/timeline-import.md. */
-export function staysIn({ stops: every, flights, seen }: History): Found[] {
-  const areaAt = finder(), stops = every.flatMap((s) => {
-    const town = areaAt(s.lat, s.lon);
-    return town ? [{ ...s, town, left: s.from }] : [];
+/** Where a stop really was. Timeline can guess a place far from anywhere the phone was during it. */
+function placed(s: Stop, seen: number[]): Stop {
+  let low = 0, high = seen.length / 3;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (seen[mid * 3] < s.from) low = mid + 1;
+    else high = mid;
+  }
+  const first = low * 3;
+  for (let k = first; k < seen.length && seen[k] <= s.to; k += 3) if (km(seen[k + 1], seen[k + 2], s.lat, s.lon) < 20) return s;
+  return seen[first] <= s.to ? { ...s, lat: seen[first + 1], lon: seen[first + 2] } : s;
+}
+
+/** A light for the longest stay in each area. The rules are in docs/reference/timeline-import.md. */
+export function staysIn({ stops: every, flights, seen }: History): Light[] {
+  const areaAt = finder(), stops = every.flatMap((stop) => {
+    const s = placed(stop, seen), town = areaAt(s.lat, s.lon);
+    return town ? [{ ...s, town }] : [];
   }).sort((a, b) => a.from - b.from);
   const far = stops.map((s, i) => (i ? km(stops[i - 1].lat, stops[i - 1].lon, s.lat, s.lon) : 0));
   /** Which stops were reached by air. */
@@ -169,9 +182,9 @@ export function staysIn({ stops: every, flights, seen }: History): Found[] {
       if (from <= four && to >= four) a.nights.add(d);
     }
   });
-  return [...areas].flatMap(([town, { nights, hours, most }]) => {
+  return [...areas].flatMap(([{ name, country, lat, lon }, { nights, hours, most }], i) => {
     const stay = lengthOf([...nights].sort((a, b) => a - b), Math.max(0, ...hours.values()));
-    return stay || most >= 1 ? [{ town, stay }] : [];
+    return stay || most >= 1 ? [{ id: String(i), name, country, lat, lon, stay }] : [];
   });
 }
 /** Which of `STAYS` some nights come to, or the most hours there in one day if there are none. */

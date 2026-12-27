@@ -11,8 +11,9 @@ tracking. The app never sends data anywhere: the page is blocked from making net
 Android can include your map in your phone's own online backup, but only when that is end-to-end
 encrypted, and copies it when you move to a new phone.
 
-Trips are added by hand, or from the Timeline.json that Android exports for Google Maps Timeline. See
-[how an import works out stays](docs/reference/timeline-import.md).
+Trips are added by hand, or from a file: the Timeline.json that Android exports for Google Maps Timeline
+([how it works out stays](docs/reference/timeline-import.md)), or [Have Been's own format](docs/reference/import-file.md),
+which an AI agent can help you make from anything else.
 
 ## Try it
 

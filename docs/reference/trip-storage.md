@@ -32,7 +32,8 @@ deleted or overwritten.
 ## Backups
 
 - **By hand:** Save a copy and Restore, in Settings, use Android's own file screens, or the browser's on
-  the web. Restoring replaces the whole map, and can be undone until the next change or restart. So can an import.
+  the web. Restoring replaces the whole map, and can be undone until the next change or restart. So can an
+  [import](import-file.md), which adds to the map instead.
 - **Moving to a new phone:** Android's phone-to-phone copy includes the map. Android has no setting
   to require encryption for that.
 - **Google's:** Android backs up `files/trips/` about once a night and keeps only the latest copy.

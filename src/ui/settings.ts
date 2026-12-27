@@ -8,14 +8,14 @@ import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
 
 // Kept in the page, because Android answers a file input long after the button was pressed.
 const file = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => void chosen() });
-const timeline = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => {
-  const picked = timeline.files?.[0];
-  timeline.value = "";
+const adding = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: () => {
+  const picked = adding.files?.[0];
+  adding.value = "";
   if (!picked) return;
   if (showing() !== "settings") return toast("Nothing was imported, because you left Settings.");
   void look(picked);
 } });
-app.append(file, timeline);
+app.append(file, adding);
 addEventListener("exported", (e) => toast((e as CustomEvent<boolean>).detail ? `Saved ${places(lights.length)}.` : "The copy couldn't be saved. Try another folder."));
 
 async function chosen() {
@@ -41,8 +41,8 @@ export function settings() {
       line("Save a copy", () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
-    h("section", {}, h("h2", {}, "Google Timeline"), h("div", { className: "acts" }, line("Import from Google Timeline", () => timeline.click())),
-      h("p", { className: "soft hint" }, "To get the file, open your phone's Settings, then Location, Location services, Timeline, and Export Timeline data. It is only read here, never sent anywhere.")),
+    h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
+      h("p", { className: "soft hint" }, "Reads a Google Timeline export or a Have Been file, and asks before adding anything. To export Timeline on Android, open Settings, then Location, Location services, Timeline, and Export Timeline data. The file never leaves your device.")),
     h("section", { className: "credits soft" }, h("p", {}, "Have Been never sends your map anywhere. On Android, your phone's encrypted backup can include it."),
       h("p", {}, "Towns and areas: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0. Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL. Borders: Natural Earth. Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL. Type: Figtree and Josefin Sans, OFL.")));
   globe.roam();
