@@ -94,6 +94,8 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   });
   if (open === code) label();
 }
+/** From the country on show to choosing a stay in another, which leads back to the same place. */
+export const cross = (light: Light) => lift(light.country, from, light);
 /** Straight to its own place, for lighting somewhere before the island has arrived. */
 export function arrive() {
   seat(SIDE, 1);

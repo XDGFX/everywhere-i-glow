@@ -12,6 +12,8 @@ export const row = (left: Node | null, name: string, note: string, onclick: () =
 /** A light as a dot: the longer the stay, the bigger. */
 export const dot = (l: Light) => h("span", { className: `dot${l.faint ? " cool" : ""}${l.stay === 0 ? " pass" : ""}`, style: `--d:${8 + l.stay * 5}px` }, h("i"));
 export const nothing = () => h("p", { className: "soft none" }, "Nothing by that name. Try the nearest bigger town.");
+/** The region and country a town is in. */
+export const whereabouts = (t: Town) => [t.region, countryName.get(t.country)].filter(Boolean).join(", ");
 export function townRow(t: Town, note: string, go: () => void) {
   const l = saved(t);
   return row(l ? dot(l) : null, t.name, l ? stayName(l) : note, go);

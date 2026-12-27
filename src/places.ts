@@ -64,17 +64,35 @@ export function getReady() {
 /** Without accents or capitals. Most names have no accents, and checking first is much quicker over every town. */
 export const fold = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : s.normalize("NFD").replace(/\p{M}/gu, "")).toLowerCase();
 
+const folded = new Map<string, string>();
+/** The same as `fold`, for the few thousand names that regions have between them. */
+function foldRegion(region: string) {
+  let key = folded.get(region);
+  if (key === undefined) folded.set(region, (key = fold(region)));
+  return key;
+}
+/** How many towns to show from a region that was searched for. */
+const FROM_REGION = 5;
+/** How many of them to make room for before the region is typed in full. */
+const HINTED = 2;
+
 /**
  * Towns starting with some text, optionally followed by a comma and a region or country. One typed in full always shows,
- * however many better-known ones start the same way.
+ * however many better-known ones start the same way. A region such as Kerala finds its best-known towns.
  */
 export function findTowns(text: string, limit: number, within?: string): Town[] {
   const [name, where] = fold(text.trim()).split(",").map((s) => s.trim());
   if (name.length < (within ? 1 : 2)) return [];
   const found = towns().filter((t) => (!within || t.country === within) && t.key.startsWith(name) &&
     (!where || [t.region, countryName.get(t.country)!].some((w) => fold(w).startsWith(where))));
-  const exact = found.filter((t) => t.key === name);
-  return [...exact, ...found.filter((t) => t.key !== name).slice(0, Math.max(0, limit - exact.length))];
+  const regional = name.length < 3 ? [] : towns().filter((t) => (!within || t.country === within) && foldRegion(t.region).startsWith(name) &&
+    (!where || fold(countryName.get(t.country)!).startsWith(where)));
+  const inside = new Set(regional.filter((t) => foldRegion(t.region) === name).slice(0, FROM_REGION));
+  // Both kinds are best known first already, so Bali in Indonesia comes before the villages called Bali.
+  const exact = inside.size ? towns().filter((t) => inside.has(t) || (t.key === name && found.includes(t))) : found.filter((t) => t.key === name);
+  const hinted = inside.size ? [] : regional.filter((t) => !t.key.startsWith(name)).slice(0, HINTED);
+  const rest = found.filter((t) => !exact.includes(t)).slice(0, Math.max(0, limit - exact.length - hinted.length));
+  return [...exact, ...rest, ...hinted];
 }
 /** Countries with a word starting with some text. */
 export function findCountries(text: string): string[] {

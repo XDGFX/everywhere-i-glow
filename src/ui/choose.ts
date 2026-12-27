@@ -6,10 +6,12 @@ import { isWhole, whole } from "../share";
 import * as sound from "../sound";
 import { country } from "../tally";
 import { celebrate } from "./celebrate";
-import { about, label, open } from "./country";
+import { about, cross, label, open } from "./country";
 import { h, toast } from "./dom";
-import { enterPicks, nothing, searchField, townRow } from "./pieces";
+import { enterPicks, nothing, searchField, townRow, whereabouts } from "./pieces";
 import { backButton, island, isle, onBack, sheet } from "./stage";
+
+const orNothing = (rows: HTMLElement[]) => (rows.length ? rows : [nothing()]);
 
 /** Choosing a town in the country on show, by name or by tapping the island. */
 export function add(from: () => void) {
@@ -17,12 +19,17 @@ export function add(from: () => void) {
     add(from);
     label();
   };
-  const show = (all: Town[]) => list.replaceChildren(...all.map((t) => townRow(t, t.region, () => {
+  // Somewhere like Hong Kong may be looked for in the country next to it.
+  const elsewhere = (text: string) => findTowns(text, 7).map((t) => townRow(t, whereabouts(t), () => {
+    field.blur();
+    void cross(lightFor(t));
+  }));
+  const show = (all: Town[], text = "") => list.replaceChildren(...all.map((t) => townRow(t, t.region, () => {
     field.blur();
     pick(lightFor(t), again);
-  })), ...(all.length ? [] : [nothing()]));
+  })), ...(all.length ? [] : orNothing(elsewhere(text))));
   const known = towns().filter((t) => t.country === code).slice(0, 60).filter((t) => !saved(t)).slice(0, 20);
-  const field = searchField("Search, or tap the map", "Search for a town", (text) => show(text ? findTowns(text, 7, code) : known));
+  const field = searchField("Search, or tap the map", "Search for a town", (text) => (text ? show(findTowns(text, 7, code), text) : show(known)));
   enterPicks(field, list);
   sheet("add", h("div", { className: "find" }, backButton(), field), list);
   show(known);
