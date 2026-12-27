@@ -2,7 +2,8 @@
 import { app, look } from "./camera";
 import { draw, picture } from "./frame";
 
-const W = 1024, H = 500;
+/** The name sits in the middle of this much of the top, the empty sky above the globe. */
+const W = 1024, H = 500, SKY = 320;
 export async function header(out: string) {
   const p = await app(W, H, 2);
   await p.addStyleTag({ content: "#app>:not(canvas){display:none!important}" });
@@ -10,5 +11,5 @@ export async function header(out: string) {
   const sky = picture(await p.screenshot());
   await p.close();
   await draw(`${out}/header.jpg`, W, H, `<img src="${sky}" style="position:absolute;inset:0;width:${W}px">
-    <div style="position:absolute;inset:0;display:grid;place-items:center;font:100 52px/1 Josefin;letter-spacing:.16em;text-indent:.16em;-webkit-text-stroke:1.2px #fdf0ea">HAVE BEEN</div>`);
+    <div style="position:absolute;inset:0 0 auto;height:${SKY}px;display:grid;place-items:center;font:100 52px/1 Josefin;letter-spacing:.16em;text-indent:.16em;-webkit-text-stroke:1.2px #fdf0ea">HAVE BEEN</div>`);
 }
