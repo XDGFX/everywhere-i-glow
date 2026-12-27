@@ -66,7 +66,7 @@ export class Globe {
   constructor(readonly canvas: HTMLCanvasElement, private lights: () => Light[]) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")))
-      throw new Error("Have Been can't draw its globe here. It needs WebGL 2.");
+      throw new Error("Everywhere I Glow can't draw its globe here. It needs WebGL 2.");
     this.p = new Painter(gl);
     // Programs are made alongside everything else, if they are all asked for first.
     for (const s of Object.values(SHADERS)) if (s !== SHADERS.island) this.p.prepare(s);

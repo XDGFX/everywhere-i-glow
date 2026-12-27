@@ -88,8 +88,8 @@ export function keep(from: () => void, skip?: () => void) {
     h("ol", {}, some && step("Save a copy of your map, because the Home Screen starts with an empty one."),
       step("Tap Share. If you can't see it, tap the three dots first."),
       step("Choose Add to Home Screen, and leave Open as Web App on."),
-      step(some ? "Open Have Been from there, and restore your copy from Settings." : "Open Have Been from there, and start your map.")),
-    h("div", { className: "acts" }, some && h("button", { className: "go", onclick: () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup()) }, "Save a copy"),
+      step(some ? "Open Everywhere I Glow from there, and restore your copy from Settings." : "Open Everywhere I Glow from there, and start your map.")),
+    h("div", { className: "acts" }, some && h("button", { className: "go", onclick: () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup()) }, "Save a copy"),
       skip && h("button", { className: "line", onclick: skip }, "Carry on in this tab")));
   settle();
   onBack(from);

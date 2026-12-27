@@ -27,7 +27,7 @@ async function chosen() {
   file.value = "";
   // Reading it can take a while from somewhere like Drive.
   if (showing() !== "settings") return toast("Nothing was restored, because you left Settings.");
-  if (!next) return toast("That file isn't a Have Been map. Nothing changed.");
+  if (!next) return toast("That file isn't an Everywhere I Glow map. Nothing changed.");
   if (lights.length && !confirm(`Replace the ${places(lights.length)} on your map with the ${next.length} in this copy?`)) return;
   const say = restore(next);
   home();
@@ -41,13 +41,13 @@ export function settings() {
   const more = (name: string, ...lines: Node[]) => h("details", { className: "soft" }, h("summary", {}, name), ...lines);
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),
     h("section", {}, h("h2", {}, "Backup"), h("div", { className: "acts" },
-      line("Save a copy", () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
+      line("Save a copy", () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
     inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "acts" }, line("Add to your Home Screen", () => keep(settings)))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
-    h("section", {}, h("h2", {}, "Support Have Been"), donate()),
+    h("section", {}, h("h2", {}, "Support Everywhere I Glow"), donate()),
     more("Privacy, borders and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
       h("p", {}, "The 197 countries are the UN's 193 members, its two observers, Taiwan and Kosovo. Disputed borders mostly follow the UN's view."),
