@@ -29,7 +29,7 @@ const SCREENS: { name: string; says: string; paper: string[]; moving?: boolean; 
   } },
   { name: "4-stickers", says: "Come home<br>with a sticker", paper: LILAC, go: async (p) => {
     await click(p, ".tally");
-    await scroll(p, ".continent", 58);
+    await scroll(p, ".continent", 71);
   } },
   { name: "5-country", says: "All those<br>road trips add up", paper: GOLD, go: (p) => lift(p, "AUS") },
   { name: "6-records", says: "So that’s why<br>you needed a coat", paper: SKY, go: async (p) => {
