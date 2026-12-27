@@ -34,3 +34,7 @@ _Avoid_: Visited, counted
 **Lit**:
 The share of a country's or the world's towns that stand on lit ground, for countries been. Reaching 98% of a country's towns counts as all of them, and at 100% light covers the whole country.
 _Avoid_: Completed, explored
+
+**Record**:
+What a country been is the hottest, biggest, emptiest and so on of, among those someone has been. Only countries that are remarkable for it worldwide hold one.
+_Avoid_: Extreme, superlative
