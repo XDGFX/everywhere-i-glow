@@ -3,7 +3,7 @@ import { isSaved, lights } from "../map";
 import * as sound from "../sound";
 import { door } from "./door";
 import { FALL } from "./splash";
-import { clear, globe, hint, onBack, onPlus } from "./stage";
+import { clear, globe, hint, onBack, onPlus, showing } from "./stage";
 
 /** A place lit on its island, whose light the globe hasn't shown yet. */
 let owed: { light: Light; first: boolean } | null = null;
@@ -22,19 +22,20 @@ export function home() {
   owed = null;
   setTimeout(() => {
     void globe.bloom(light, first);
-    sound.light(light, 0.4);
+    // They may already have opened something else.
+    if (!showing()) sound.light(light, 0.4);
   }, FALL);
   if (lights.length === 1) hint("Tap a country to see it up close, or your count to see your stickers.");
 }
 
 /** Lights everything up in one turn of the globe, with a bell for each light, up to a point. */
 export async function sweep() {
-  const some = Math.min(lights.length, 24);
+  const some = Math.min(lights.length, 24), map = lights, ms = 5200;
   let on = true;
-  sound.pass(0.7, 2);
-  void globe.sweep().then(() => { on = false; });
-  for (let i = 0; on && i < some; i++) {
+  sound.whoosh(0.7, 2);
+  void globe.sweep(ms).then(() => { on = false; });
+  for (let i = 0; on && lights === map && i < some; i++) {
     sound.glint();
-    await new Promise((done) => setTimeout(done, (4600 / some) * (0.6 + 0.8 * Math.random())));
+    await new Promise((done) => setTimeout(done, ((ms * 0.9) / some) * (0.6 + 0.8 * Math.random())));
   }
 }

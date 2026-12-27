@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.setBackgroundColor(getColor(R.color.page))
         web.settings.javaScriptEnabled = true
-        // Only for whether sounds are on. The map is kept in files.
+        // Only for whether sounds are on, as the map is kept in files.
         web.settings.domStorageEnabled = true
         web.addJavascriptInterface(Bridge(), "Android")
         web.webChromeClient = Chrome()
@@ -135,6 +135,10 @@ class MainActivity : Activity() {
         /** Whether the phone is on silent or vibrate, which would otherwise only quieten calls and notifications. */
         @JavascriptInterface
         fun silent(): Boolean = getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL
+
+        /** Whether anything is already playing, such as their own music. */
+        @JavascriptInterface
+        fun playing(): Boolean = getSystemService(AudioManager::class.java).isMusicActive
 
         @JavascriptInterface
         fun export(name: String, text: String) = runOnUiThread {

@@ -40,10 +40,10 @@ export function settings() {
   const line = (name: string, onclick: () => void) => h("button", { className: "line", onclick }, name);
   const link = (name: string, href: string) => h("a", { href, target: "_blank", rel: "noreferrer" }, name);
   const more = (name: string, ...lines: Node[]) => h("details", { className: "soft" }, h("summary", {}, name), ...lines);
-  const noise = h("input", { type: "checkbox", checked: sound.isOn(), onchange: () => {
-    sound.turn(noise.checked);
-    if (!noise.checked) return;
-    if (sound.muted()) toast("Your phone is on silent, so you won't hear anything until it isn't.");
+  const sounds = h("input", { type: "checkbox", checked: sound.isOn(), onchange: async () => {
+    await sound.turn(sounds.checked);
+    if (!sounds.checked) return;
+    if (sound.muted()) toast("Your phone is on silent or vibrate, so sounds won't play.");
     else sound.light({ stay: 2 });
   } });
   sheet("settings", h("header", {}, backButton(), h("h1", {}, "Settings")),
@@ -54,7 +54,7 @@ export function settings() {
     inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "acts" }, line("Add to your Home Screen", () => keep(settings)))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
       more("How to export your Timeline", h("p", {}, "On your phone, open Settings, Location, Location services, Timeline, then Export Timeline data."))),
-    h("section", {}, h("h2", {}, "Sound"), h("label", { className: "switch warm" }, h("span", {}, "Play sounds"), noise)),
+    h("section", {}, h("h2", {}, "Sound"), h("label", { className: "switch warm" }, h("span", {}, "Music and sounds"), sounds)),
     h("section", {}, h("h2", {}, "Support Everywhere I Glow"), donate()),
     more("Privacy, borders and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup. ", link("Privacy policy", "https://github.com/XDGFX/everywhere-i-glow/blob/main/PRIVACY.md")),

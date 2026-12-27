@@ -325,7 +325,7 @@ export class Globe {
     this.wake();
   }
   /** Lights everything up in one turn of the globe. */
-  async sweep(ms = 5200) {
+  async sweep(ms: number) {
     this.stop();
     const { ball } = this, { lat, lon } = ball.pose(), zoom = ball.zoom, from = (lon + 75) * RAD;
     this.sweeping = [from, 0];

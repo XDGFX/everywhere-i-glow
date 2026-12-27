@@ -4,7 +4,7 @@ import type { Light } from "../light";
 import { draft, lightFor, lights } from "../map";
 import { drawn } from "../outlines";
 import { towns } from "../places";
-import { land, pass } from "../sound";
+import * as sound from "../sound";
 import { countries, country, stayName } from "../tally";
 import { add, pick } from "./choose";
 import { hurry } from "./celebrate";
@@ -77,7 +77,7 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   about(code);
   if (light) pick(light, () => about(code));
   void globe.slide(AWAY, 800);
-  pass();
+  if (!globe.ball.calm) sound.whoosh();
   await tween(680, (t) => {
     seat(start, 1 - (1 - t) ** 3.2);
     isle.style.opacity = String(Math.min(1, t * 9));
@@ -121,7 +121,7 @@ function leave() {
     if (t >= 1 && !landed) {
       landed = true;
       globe.thud(code);
-      land();
+      sound.land();
       splash(code, island.middle, () => !!open);
     }
     requestAnimationFrame(go);
@@ -261,7 +261,7 @@ export function swiping() {
       return;
     }
     const edge = Math.sign(far) * isle.clientWidth * 1.1;
-    pass(0.6, 0.45);
+    sound.whoosh(0.6, 0.45);
     leaving = glide(190, (t) => { slip = x0 + (edge - x0) * t * t; });
     const gone = await leaving;
     leaving = null;
