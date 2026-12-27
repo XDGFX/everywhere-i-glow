@@ -49,7 +49,7 @@ export function settings() {
       h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
       h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
       h("p", {}, "Climate: ", link("Climatic Research Unit", "https://crudata.uea.ac.uk/cru/data/hrg/"), ", University of East Anglia, ODbL, and ERA5, through the World Bank"),
-      h("p", {}, "Highest points: ", link("Wikidata", "https://www.wikidata.org"), ", CC0"),
+      h("p", {}, "Highest points: ", link("Wikidata", "https://www.wikidata.org"), ", CC0, and the CIA World Factbook"),
       h("p", {}, "Borders: Natural Earth"),
       h("p", {}, "Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL"),
       h("p", {}, "Type: Figtree and Josefin Sans, OFL")));

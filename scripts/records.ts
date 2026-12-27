@@ -17,10 +17,14 @@ const text = (name: string) => Bun.file(`${folder}/${name}`).text();
 const CLIMATE: Record<string, [number, number]> = {
   ATA: [-35.2, 175], BLM: [26.2, 899], BVT: [-0.6, 984], ESH: [24.3, 37], FLK: [6.6, 617], SGS: [-0.6, 1655], UNK: [10.7, 813],
 };
-/** Highest points that Wikidata leaves out, has wrong, or puts in a territory that is a place of its own here. */
+/**
+ * Highest points that Wikidata leaves out, has wrong, or puts in a territory that is a place of its own here. From the CIA
+ * World Factbook, but for Sweden's, whose glacier has melted below its northern peak.
+ */
 const PEAKS: Record<string, number> = {
-  AIA: 73, BMU: 79, CCK: 5, CHN: 8849, CUW: 372, CYM: 43, ESH: 805, GIB: 426, GMB: 53, IOT: 9, JEY: 136, KWT: 300, MNP: 965, MSR: 1050, NCL: 1628,
-  NFK: 319, NLD: 322, NPL: 8849, PCN: 347, SWE: 2097, SXM: 386, TKL: 5, UNK: 2656, VGB: 521,
+  AIA: 73, AUS: 2228, BMU: 79, CCK: 9, CHN: 8849, CUW: 372, CYM: 50, DZA: 2908, ESH: 805, GIB: 426, GMB: 63, GNB: 277,
+  IOT: 9, JEY: 136, KWT: 300, MHL: 14, MNP: 965, MSR: 1050, NCL: 1628, NFK: 319, NIU: 80, NLD: 322, NPL: 8849, PCN: 347,
+  SAU: 3000, SEN: 648, SRB: 2169, SUR: 1230, SWE: 2097, SXM: 383, TKL: 5, UNK: 2656, VGB: 521,
 };
 
 const climate = async (name: string) => new Map(Object.entries(JSON.parse(await text(name)).data).map(([code, v]) => [code, Object.values(v as Record<string, number>)[0]]));

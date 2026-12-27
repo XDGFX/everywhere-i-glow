@@ -34,7 +34,7 @@ Code is [GPL-3.0](LICENSE). Bundled data keeps its own licence:
 - Country names and codes: [mledoze/countries](https://github.com/mledoze/countries), ODbL 1.0
 - Records: temperature and rain from [CRU TS 4.08](https://crudata.uea.ac.uk/cru/data/hrg/), Climatic Research Unit, University of East Anglia
   (Harris et al., 2020), ODbL 1.0, by country from the World Bank's [Climate Change Knowledge Portal](https://climateknowledgeportal.worldbank.org),
-  with gaps filled from ERA5 there; populations from GeoNames, CC BY 4.0; highest points from [Wikidata](https://www.wikidata.org), CC0;
+  with gaps filled from ERA5 there; populations from GeoNames, CC BY 4.0; highest points from [Wikidata](https://www.wikidata.org), CC0, corrected from the CIA World Factbook, public domain;
   areas from mledoze/countries, ODbL. Put together in `data/records.tsv` by `scripts/records.ts`
 - Borders: [Natural Earth](https://www.naturalearthdata.com), public domain, simplified at build time
 - Where time zones are: the [IANA database](https://www.iana.org/time-zones), public domain
