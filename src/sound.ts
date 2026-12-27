@@ -1,7 +1,7 @@
 import type { Light } from "./light";
 import type { Feel } from "./trips";
 
-// Every sound is made as it plays, so there are no recordings to bundle.
+// Every sound is made by the page itself, so there are no recordings to bundle.
 
 /** Where the browser keeps whether sounds are on. */
 const KEY = "have-been.sound";
@@ -14,12 +14,14 @@ const TUNE = [[48, 55, 60, 64], [43, 55, 59, 62], [45, 57, 60, 64], [41, 53, 57,
 /** How long after the last touch or sound the music fades out, and how long that takes, in milliseconds. */
 const IDLE = 120000, FADE = 3000;
 
-type Desk = { ctx: AudioContext; dry: AudioNode; wet: AudioNode; noise: AudioBuffer };
-/** What the music plays through, so it can be turned down by itself. `timer` is for the next bar, while it plays. */
-type Band = Desk & { dry: GainNode; wet: GainNode; timer?: ReturnType<typeof setTimeout> };
-let desk: Desk | null = null, band: Band | null = null, idle: ReturnType<typeof setTimeout>;
+type Desk<C = BaseAudioContext> = { ctx: C; dry: AudioNode; wet: AudioNode; noise: AudioBuffer };
+/** What the music plays through, so it can be turned down by itself. `source` is there while it plays. */
+type Band = { ctx: AudioContext; gain: GainNode; source?: AudioBufferSourceNode };
+let desk: Desk<AudioContext> | null = null, band: Band | null = null, idle: ReturnType<typeof setTimeout>;
 /** Whether the browser has let any sound out yet, which takes a touch. */
 let allowed = false;
+/** Whether the opening glow is still to come. */
+let opening = false;
 
 // Reading storage throws where a browser blocks it.
 let on = true;
@@ -34,8 +36,8 @@ export async function turn(to: boolean) {
 /** Whether an Android phone is on silent, because an iPhone mutes the page by itself. */
 export const muted = () => !!window.Android?.silent();
 
-function build(): Desk {
-  const ctx = new AudioContext(), rate = ctx.sampleRate;
+function build<C extends BaseAudioContext>(ctx: C, to: AudioNode): Desk<C> {
+  const rate = ctx.sampleRate;
   const room = ctx.createBuffer(2, rate * 2.6, rate), noise = ctx.createBuffer(1, rate * 2, rate), specks = noise.getChannelData(0);
   for (const side of [0, 1]) {
     const d = room.getChannelData(side), soft = 1 - Math.exp((-2 * Math.PI * 4200) / rate);
@@ -45,10 +47,10 @@ function build(): Desk {
     }
   }
   for (let i = 0; i < specks.length; i++) specks[i] = Math.random() * 2 - 1;
-  const dry = ctx.createGain(), wet = ctx.createConvolver(), limit = ctx.createDynamicsCompressor();
+  const dry = ctx.createGain(), wet = ctx.createConvolver();
   wet.buffer = room;
-  dry.connect(limit);
-  wet.connect(limit).connect(ctx.destination);
+  dry.connect(to);
+  wet.connect(to);
   return { ctx, dry, wet, noise };
 }
 /** Gets the speaker ready, and starts the music unless they are playing some of their own. */
@@ -59,30 +61,39 @@ async function wake() {
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = "ambient";
     const theirs = window.Android?.playing();
-    desk = build();
-    if (!theirs) band = join(desk);
+    // A little slower to answer, so a busy phone has time to keep up.
+    const ctx = new AudioContext({ latencyHint: "balanced" }), limit = ctx.createDynamicsCompressor();
+    limit.connect(ctx.destination);
+    desk = build(ctx, limit);
+    if (!theirs) {
+      band = { ctx, gain: ctx.createGain() };
+      band.gain.gain.value = 0;
+      band.gain.connect(limit);
+    }
   }
-  // Even if it says it's running, because it may be about to stop.
   clearTimeout(idle);
   idle = setTimeout(rest, IDLE);
   const b = band;
+  // Even if it says it's running, because it may be about to stop.
   try { await desk.ctx.resume(); } catch { return; }
   allowed = true;
-  if (b && b === band && !b.timer) start(b);
+  const first = opening;
+  opening = false;
+  if (first) void glow();
+  if (!b || b !== band) return;
+  if (muted()) stop(b);
+  else if (!b.source) void start(b, first ? 4 : 0);
 }
 /** Fades the music out, then lets the speaker go. */
 function rest() {
-  if (band) {
-    clearTimeout(band.timer);
-    band.timer = undefined;
-    level(band, 0, band.ctx.currentTime, FADE / 5000);
-  }
+  if (band) stop(band);
   idle = setTimeout(() => void desk?.ctx.suspend(), FADE);
 }
 /** Stops everything, so nothing is left to finish when the app comes back. */
 function hush() {
   clearTimeout(idle);
-  clearTimeout(band?.timer);
+  opening = false;
+  if (band) band.source = undefined;
   void desk?.ctx.close();
   desk = band = null;
 }
@@ -91,7 +102,7 @@ for (const e of ["pointerdown", "pointerup", "keydown", "click"]) addEventListen
 document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); });
 
 /** Plays something from when `make` is told, unless sound is off. The phone taps along with `feel` even then, because it has a setting of its own. */
-function play(make: (d: Desk, at: number) => void, feel?: Feel) {
+function play(make: (d: Desk<AudioContext>, at: number) => void, feel?: Feel) {
   if (feel && !document.hidden) window.Android?.feel(feel);
   // Anything made before sound is allowed would wait, and then play all at once.
   if (!on || !allowed || document.hidden || muted()) return;
@@ -190,40 +201,88 @@ function pad(d: Desk, chord: number[], at: number, volume: number, length: numbe
   return to;
 }
 
-// The music
-function join(d: Desk): Band {
-  const dry = d.ctx.createGain(), wet = d.ctx.createGain();
-  dry.gain.value = wet.gain.value = 0;
-  dry.connect(d.dry);
-  wet.connect(d.wet);
-  return { ...d, dry, wet };
+// Made ahead, because making them live takes more than a phone can spare while the globe is moving
+/** Renders something once, at a rate low enough to be quick and small. */
+async function bake(seconds: number, make: (d: Desk) => void) {
+  const ctx = new OfflineAudioContext(2, seconds * 24000, 24000);
+  make(build(ctx, ctx.destination));
+  return ctx.startRendering();
 }
-/** Turns the music up or down. `over` is how long it takes to get about two thirds of the way, in seconds. */
-function level(b: Band, to: number, at: number, over: number) {
-  for (const g of [b.dry, b.wet]) g.gain.setTargetAtTime(to, at, over);
+let baked: { tune: Promise<AudioBuffer>; glow: Promise<AudioBuffer> } | null = null;
+/** Makes the music and the opening glow, the first time either is needed. */
+function ready() {
+  if (baked) return baked;
+  // One at a time, because the glow is wanted first.
+  const glow = bake(8, sunrise);
+  return (baked = { glow, tune: glow.then(tune) });
 }
-/** Goes round the chords for as long as it's let, never quite the same way twice. */
-function start(b: Band) {
-  const { ctx } = b;
-  let n = 0, next = ctx.currentTime + 0.1;
-  level(b, 1, next, 1.5);
-  const go = () => {
-    next = Math.max(next, ctx.currentTime + 0.05);
-    if (!muted()) bar(b, TUNE[n % TUNE.length], next);
-    n++;
-    next += BAR;
-    b.timer = setTimeout(go, (next - ctx.currentTime - 0.5) * 1000);
-  };
-  go();
+
+/** Twice round the chords, never quite the same way. What is still ringing at the end is carried round to the start. */
+async function tune() {
+  const bars = [...TUNE, ...TUNE], length = bars.length * BAR, all = await bake(length + 8, (d) => bars.forEach((chord, i) => bar(d, chord, i * BAR)));
+  for (const side of [0, 1]) {
+    const x = all.getChannelData(side), end = Math.round(length * all.sampleRate);
+    for (let i = end; i < x.length; i++) x[i - end] += x[i];
+  }
+  return all;
 }
-function bar(b: Band, [low, ...chord]: number[], at: number) {
-  pad(b, [low + 12, ...chord], at, 0.07, BAR);
-  pluck(b, low, at, 0.09, 1.1, 0, 0.1);
+function bar(d: Desk, [low, ...chord]: number[], at: number) {
+  pad(d, [low + 12, ...chord], at, 0.07, BAR);
+  pluck(d, low, at, 0.09, 1.1, 0, 0.1);
   [0, 1, 2, 3, 2, 1, 2, 3].forEach((s, i) => {
     if (i && Math.random() < 0.4) return;
-    pluck(b, chord[s % chord.length] + (s ? 12 : 0), at + (i * BAR) / 8 + Math.random() * 0.02, 0.03 + 0.025 * Math.random(), 0.7, 0.08 * s - 0.25, 0.7);
+    pluck(d, chord[s % chord.length] + (s ? 12 : 0), at + (i * BAR) / 8 + Math.random() * 0.02, 0.03 + 0.025 * Math.random(), 0.7, 0.08 * s - 0.25, 0.7);
   });
-  if (Math.random() < 0.35) bell(b, SCALE[Math.floor(Math.random() * 6)], at + (BAR / 8) * (3 + Math.floor(Math.random() * 4)), 0.03, 1.4, Math.random() - 0.5, 1.4);
+  if (Math.random() < 0.35) bell(d, SCALE[Math.floor(Math.random() * 6)], at + (BAR / 8) * (3 + Math.floor(Math.random() * 4)), 0.03, 1.4, Math.random() - 0.5, 1.4);
+}
+/** A chord that opens out as the sun comes round, with bells catching the light. */
+function sunrise(d: Desk) {
+  air(d, 300, 1800, 0, 0.1, 3.2, (t) => Math.sin(Math.PI * t) ** 2);
+  pad(d, [48, 55], 0, 0.16, 3.4);
+  pad(d, [60, 64, 67], 0.7, 0.16, 2.9);
+  pad(d, [71, 74, 76], 1.5, 0.1, 2.2);
+  [0, 2, 3, 5, 7].forEach((n, i) => bell(d, SCALE[n], 1.5 + i * 0.22, 0.07 + 0.01 * i, 1.3, 0.25 * i - 0.5, 1.5));
+}
+
+function level(b: Band, to: number, at: number, over: number) {
+  b.gain.gain.setTargetAtTime(to, at, over);
+}
+/** Starts the music once it is made, after `wait` seconds. */
+async function start(b: Band, wait: number) {
+  const s = (b.source = b.ctx.createBufferSource());
+  s.buffer = await ready().tune;
+  if (b.source !== s) return;
+  s.loop = true;
+  s.loopEnd = TUNE.length * 2 * BAR;
+  s.connect(b.gain);
+  s.start(b.ctx.currentTime + wait);
+  level(b, 1, b.ctx.currentTime + wait, 1.5);
+}
+function stop(b: Band) {
+  const { source, ctx } = b;
+  b.source = undefined;
+  level(b, 0, ctx.currentTime, FADE / 5000);
+  // It has nothing to stop until it has been made.
+  if (source?.buffer) source.stop(ctx.currentTime + FADE / 1000);
+}
+/** Gets a head start while the globe loads. */
+export const prepare = () => { if (on) ready(); };
+/** The app opening. A browser that wants a touch first gets it then. */
+export function open() {
+  if (!on) return;
+  opening = true;
+  void wake();
+}
+async function glow() {
+  const buffer = await ready().glow;
+  play(({ ctx, dry }, at) => {
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    const soft = ctx.createGain();
+    soft.gain.value = 0.65;
+    s.connect(soft).connect(dry);
+    s.start(at);
+  });
 }
 
 // What happens on the map

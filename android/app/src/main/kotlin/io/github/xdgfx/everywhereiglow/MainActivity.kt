@@ -51,6 +51,8 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         // Only for whether sounds are on, as the map is kept in files.
         web.settings.domStorageEnabled = true
+        // So the opening can be heard.
+        web.settings.mediaPlaybackRequiresUserGesture = false
         web.addJavascriptInterface(Bridge(), "Android")
         web.webChromeClient = Chrome()
         web.webViewClient = Page()
