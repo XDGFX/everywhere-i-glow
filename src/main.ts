@@ -13,8 +13,9 @@ async function start() {
   await drawn();
   const { open } = await import("./map"), { say, trouble, fresh } = open();
   const { rise } = await import("./ui/opening"), { toast, warn } = await import("./ui/dom");
-  const { showing } = await import("./ui/stage"), { welcome } = await import("./ui/welcome");
+  const { bare, showing } = await import("./ui/stage"), { welcome } = await import("./ui/welcome");
   if (trouble) warn(say);
+  if (fresh) bare();
   await rise((share) => progress(0.15 + 0.85 * share), wake);
   if (!trouble) toast(say);
   if (fresh && !showing()) welcome();

@@ -300,6 +300,10 @@ export class Globe {
   bloom(l: Light, first: boolean) {
     return this.over(first ? 1700 : 1200, (t) => this.lighting.bloom(l, first, t));
   }
+  /** A light reaches further, from some share of how far it reaches now. */
+  grow(l: Light, from: number, ms: number) {
+    return this.over(ms, (t) => this.lighting.grow(l, from, t));
+  }
   /** A country drops into place: knocked down, then back up to where it stands. */
   thud(code: string) {
     this.relief.thud(code);

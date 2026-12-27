@@ -73,8 +73,14 @@ let step = 0, sliding: Animation | null = null, leaving = false;
 /** Where the sheet's top edge rests on the page, once it is up. */
 let rest: number | null = null;
 const shift = () => new DOMMatrix(getComputedStyle(panel).transform).m42;
-export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "welcome" | "keep";
+export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "keep";
 export const showing = (): Screen | "" => (panel.hidden ? "" : (panel.dataset.kind as Screen));
+/** Puts away the two buttons over the globe. */
+export function bare() {
+  plus.classList.add("away");
+  plus.classList.remove("in");
+  tally.classList.add("away");
+}
 export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   toast("");
   hint("");
@@ -82,9 +88,7 @@ export function sheet(kind: Screen, ...kids: Parameters<typeof h>[2][]) {
   leaving = false;
   panel.hidden = false;
   panel.dataset.kind = kind;
-  plus.classList.add("away");
-  plus.classList.remove("in");
-  tally.classList.add("away");
+  bare();
   body.replaceChildren(h("div", {}, ...kids));
   body.scrollTop = 0;
   body.firstElementChild!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
