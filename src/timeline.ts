@@ -20,7 +20,7 @@ const spot = (s: unknown) => {
   return m ? { lat: +m[1], lon: +m[2] } : null;
 };
 /** How far a time written like 2024-05-01T09:00:00+10:00 is from UTC. */
-function written(time: string) {
+function offsetOf(time: string) {
   const m = time.match(/([+-])(\d\d):?(\d\d)$/);
   return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0;
 }
@@ -30,7 +30,7 @@ function note(text: string, into: History) {
   const { startTime, endTime, startTimeTimezoneUtcOffsetMinutes: shift, visit, activity, timelinePath } = JSON.parse(text), from = Date.parse(startTime), to = Date.parse(endTime);
   if (visit) {
     const at = spot(visit.topCandidate?.placeLocation?.latLng);
-    if (at && !visit.hierarchyLevel && to > from) into.stops.push({ from, to, shift: (shift ?? written(startTime)) * 6e4, ...at });
+    if (at && !visit.hierarchyLevel && to > from) into.stops.push({ from, to, shift: (shift ?? offsetOf(startTime)) * 6e4, ...at });
   } else if (activity?.topCandidate?.type === "FLYING") into.flights.push((from + to) / 2);
   for (const p of timelinePath ?? []) {
     const at = spot(p.point);
@@ -111,7 +111,7 @@ function finder() {
       // Near a border the nearest town can be across it.
       const codes = new Set(by.filter((x) => x.d < first.d + 25).map((x) => x.t.country));
       const country = (codes.size > 1 && [...codes].find((c) => geoContains(closest(c), [lon, lat]))) || first.t.country;
-      const area = nearest({ country, lat, lon }, by.map((x) => x.t).filter((t) => t.area));
+      const near = by.map((x) => x.t), town = nearest({ country, lat, lon }, near), area = town && nearest(town, near.filter((t) => t.area));
       if (area) return area;
     }
   };
@@ -129,21 +129,30 @@ export function staysIn({ stops: every, flights, seen }: History): Found[] {
     const town = areaAt(s.lat, s.lon);
     return town ? [{ ...s, town, left: s.from }] : [];
   }).sort((a, b) => a.from - b.from);
-  /** Whether each stop was reached by air. */
-  const flown = stops.map((s, i) => {
-    const last = stops[i - 1];
-    if (!last) return false;
-    const far = km(last.lat, last.lon, s.lat, s.lon);
-    if (far < 100) return false;
+  const far = stops.map((s, i) => (i ? km(stops[i - 1].lat, stops[i - 1].lon, s.lat, s.lon) : 0));
+  /** Which stops were reached by air. */
+  const flown = new Set<number>();
+  for (const f of flights) {
+    // Each flight led to one stop, the one whose journey it falls in or is closest to.
+    let best = -1, off = HOUR;
+    stops.forEach((s, i) => {
+      const d = far[i] < 100 ? Infinity : Math.max(stops[i - 1].to - f, f - s.from, 0);
+      if (d < off) [best, off] = [i, d];
+    });
+    if (best > 0) flown.add(best);
+  }
+  let landed = 0;
+  stops.forEach((s, i) => {
+    const gone = stops[i - 1]?.to ?? 0;
     // Too far to have come in the time, so Timeline missed the flight and counted it as part of this stop.
-    if (far > 300 && ((s.from - last.to) / HOUR) * 900 < far - 100) {
-      let first = last.to + (far / 800) * HOUR;
+    if (far[i] > 300 && ((s.from - gone) / HOUR) * 900 < far[i] - 100) {
+      flown.add(i);
+      landed = gone + (far[i] / 800) * HOUR;
+      // The phone may have been off for days, so being seen much later says nothing.
       for (let k = 0; k < seen.length; k += 3)
-        if (seen[k] > s.from && seen[k] < s.to && km(seen[k + 1], seen[k + 2], s.lat, s.lon) < 30) { first = seen[k]; break; }
-      s.from = Math.max(s.from, Math.min(s.to, first));
-      return true;
+        if (seen[k] > s.from && seen[k] < landed + DAY / 2 && km(seen[k + 1], seen[k + 2], s.lat, s.lon) < 30) { landed = seen[k]; break; }
     }
-    return flights.some((f) => f > last.to - HOUR && f < s.from + HOUR);
+    s.from = Math.min(s.to, Math.max(s.from, landed));
   });
 
   const areas = new Map<Town, { nights: Set<number>; hours: Map<number, number>; most: number }>();
@@ -152,7 +161,7 @@ export function staysIn({ stops: every, flights, seen }: History): Found[] {
     if (!a) areas.set(s.town, (a = { nights: new Set(), hours: new Map(), most: 0 }));
     a.most = Math.max(a.most, (s.to - s.from) / HOUR);
     // The only stop between two flights is an airport.
-    if (flown[i] && flown[i + 1] && s.to - s.from < DAY) return;
+    if (flown.has(i) && flown.has(i + 1) && s.to - s.from < DAY) return;
     const from = s.from + s.shift, to = s.to + s.shift;
     for (let d = Math.floor(from / DAY); d * DAY < to; d++) {
       a.hours.set(d, (a.hours.get(d) ?? 0) + (Math.min(to, (d + 1) * DAY) - Math.max(from, d * DAY)) / HOUR);

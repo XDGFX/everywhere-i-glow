@@ -41,7 +41,7 @@ export function settings() {
       line("Save a copy", () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup())), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
-    h("section", {}, h("h2", {}, "Google Timeline"), h("div", { className: "acts" }, line("Import from Timeline", () => timeline.click())),
+    h("section", {}, h("h2", {}, "Google Timeline"), h("div", { className: "acts" }, line("Import from Google Timeline", () => timeline.click())),
       h("p", { className: "soft hint" }, "To get the file, open your phone's Settings, then Location, Location services, Timeline, and Export Timeline data. It is only read here, never sent anywhere.")),
     h("section", { className: "credits soft" }, h("p", {}, "Have Been never sends your map anywhere. On Android, your phone's encrypted backup can include it."),
       h("p", {}, "Towns and areas: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0. Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL. Borders: Natural Earth. Small places: ", link("geoBoundaries", "https://www.geoboundaries.org"), ", CC BY 4.0, and OpenStreetMap contributors, ODbL. Type: Figtree and Josefin Sans, OFL.")));

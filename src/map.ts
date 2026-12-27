@@ -1,12 +1,13 @@
 import { add, nearest, sameArea, settle, type Spot } from "./areas";
-import { STAYS, type Light } from "./light";
+import { STAYS, makesBeen, type Light } from "./light";
 import { areas, countryName, type Town } from "./places";
+import type { Found } from "./timeline";
 import { openTrips, saveTrips } from "./trips";
 
 declare const __EXAMPLE__: Light[] | null;
 
 const UNREACHABLE = "Your saved map can't be reached, so changes won't be saved. Close Have Been and open it again.";
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const places = (n: number) => plural(n, "place", "places");
 
 /** Every light on the map. */
@@ -116,10 +117,16 @@ export function restore(next: Light[]): string {
 export const canUndo = () => replaced?.by;
 export const undo = () => { if (replaced) change(replaced.map); };
 
-/** Lights for stays that aren't on the map yet, or were longer than it says, and what each would replace. */
-export const news = (found: { town: Town; stay: number }[]) => found.flatMap(({ town: { name, country, lat, lon }, stay }) => {
+/** A light an import would add, and the one it would take over from. */
+export type Offer = { light: Light; was?: Light };
+/** Offers for the stays that would change the map: new places, longer stays, and ones that weren't remembered. */
+export const offers = (found: Found[]) => found.flatMap(({ town: { name, country, lat, lon }, stay }): Offer[] => {
   const light: Light = { id: newId(), name, country, lat, lon, stay }, was = lights.find((l) => sameArea(l, light));
-  return was && was.stay >= stay ? [] : [{ light, was }];
+  if (!was) return [{ light }];
+  if (stay <= was.stay && !(was.faint && makesBeen(light))) return [];
+  // It keeps its own name and when it was.
+  const { faint, ...kept } = was;
+  return [{ was, light: { ...kept, stay: Math.max(stay, was.stay), ...(faint && !makesBeen(light) && { faint }) } }];
 });
 /** Adds many lights at once. */
 export function gather(some: Light[]) {
