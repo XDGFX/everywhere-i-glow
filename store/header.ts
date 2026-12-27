@@ -1,0 +1,14 @@
+/** The feature graphic: the name over the app's own horizon. */
+import { app, look } from "./camera";
+import { draw, picture } from "./frame";
+
+const W = 1024, H = 500;
+export async function header(out: string) {
+  const p = await app(W, H, 2);
+  await p.addStyleTag({ content: "#app>:not(canvas){display:none!important}" });
+  await look(p, { lon: 14, lat: -11, zoom: 3.4, up: -1.5 });
+  const sky = picture(await p.screenshot());
+  await p.close();
+  await draw(`${out}/header.jpg`, W, H, `<img src="${sky}" style="position:absolute;inset:0;width:${W}px">
+    <div style="position:absolute;inset:0;display:grid;place-items:center;font:100 52px/1 Josefin;letter-spacing:.16em;text-indent:.16em;-webkit-text-stroke:1.2px #fdf0ea">HAVE BEEN</div>`);
+}
