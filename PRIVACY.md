@@ -1,8 +1,8 @@
-# Have Been privacy policy
+# Everywhere I Glow privacy policy
 
 Last updated: 27 December 2026
 
-This is the privacy policy for Have Been, an Android app made by [XDGFX](https://github.com/XDGFX).
+This is the privacy policy for Everywhere I Glow, an Android app made by [XDGFX](https://github.com/XDGFX).
 
 **Your map stays on your phone. Nobody collects it, and I can't see it.** The app has no account, adverts or
 analytics, and no permission to use the internet.

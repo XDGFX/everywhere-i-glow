@@ -5,7 +5,7 @@ What to paste into the Play Console. Google doesn’t allow words in capitals, e
 ## App name (30 characters at most)
 
 ```text
-Have Been: Travel Map
+Everywhere I Glow: Travel Map
 ```
 
 ## Short description (80 at most)
@@ -19,7 +19,7 @@ A map of everywhere you’ve been. The longer you stay, the further it glows.
 ```text
 Every trip leaves a light on.
 
-Have Been is a map of everywhere you’ve been. Add a town, say how long you stayed, and it lights up on your globe. A weekend away makes a small glow, and somewhere you’ve lived makes a big one.
+Everywhere I Glow is a map of all the places you’ve been. Add a town, say how long you stayed, and it lights up on your globe. A weekend away makes a small glow, and somewhere you’ve lived makes a big one.
 
 New country? Release the birds!
 Every new country gets a little celebration, and a sticker to keep.
@@ -48,7 +48,7 @@ So, where to next?
 ## What's new, for the first release
 
 ```text
-Hello, world! This is the very first Have Been. Add the places you’ve been and light up your globe.
+Hello, world! This is the very first version of Everywhere I Glow. Add the places you’ve been and light up your globe.
 ```
 
 ## Answers for the Console
@@ -61,7 +61,7 @@ Hello, world! This is the very first Have Been. Add the places you’ve been and
 | App access | Everything is available without signing in |
 | Data safety: does the app collect or share any of the required user data types? | No |
 
-**Why "No" is right:** Google counts data as collected when an app sends it off the phone, and Have Been has no internet
+**Why "No" is right:** Google counts data as collected when an app sends it off the phone, and Everywhere I Glow has no internet
 permission. Its help pages don't mention Android's own backup. The app only allows that when it is end-to-end
 encrypted, which Google leaves out of what counts as collected. If the app ever gains internet access or a library that
 sends anything, these answers and `PRIVACY.md` have to change first.
