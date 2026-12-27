@@ -13,6 +13,8 @@ const TINY = 1500;
 /** Tiny countries that stand up out of the land round them, though the atlas may not have them as neighbours. */
 const ENCLAVES = new Set(["VAT", "SMR"]);
 const BY_NAME: Record<string, string> = { Kosovo: "UNK", Somaliland: "SOM", "N. Cyprus": "CYP", "Indian Ocean Ter.": "IOA" };
+/** Places the atlas cuts out of the country they belong to. Russia only leases Baikonur. */
+const WITHIN: Record<string, string> = { Baikonur: "KAZ" };
 /** Places the atlas draws as part of another, by where their pieces are. The list has them as places of their own. */
 const APART: Record<string, (lon: number, lat: number) => string | undefined> = {
   FRA: (lon, lat) => (lon < -50 ? (lat > 15.3 ? "GLP" : lat > 10 ? "MTQ" : "GUF") : lon > 50 ? "REU" : lon > 40 ? "MYT" : undefined),
@@ -38,9 +40,14 @@ export function outlines(places: Place[]) {
 function label(topo: any) {
   const shapes = topo.objects.countries.geometries;
   for (const g of shapes) {
-    g.id = BY_NAME[g.properties.name] ?? byNumber.get(g.id) ?? "";
+    g.id = WITHIN[g.properties.name] ?? BY_NAME[g.properties.name] ?? byNumber.get(g.id) ?? "";
     if (!g.id) console.log("not selectable on the map:", g.properties.name);
     delete g.properties;
+  }
+  for (const code of new Set(Object.values(WITHIN))) {
+    const [whole, ...cutOut] = shapes.filter((g: any) => g.id === code);
+    Object.assign(whole, mergeArcs(topo, [whole, ...cutOut]));
+    for (const g of cutOut) shapes.splice(shapes.indexOf(g), 1);
   }
   for (const [from, whose] of Object.entries(APART)) {
     const at = shapes.findIndex((g: any) => g.id === from), g = shapes[at], polygons = g.type === "Polygon" ? [g.arcs] : g.arcs;
@@ -61,7 +68,7 @@ function cut(places: Place[]) {
   for (const g of topo.objects.countries.geometries) for (const [outer] of g.type === "Polygon" ? [g.arcs] : g.arcs) {
     const points = ring(outer), shape: any = { type: "Polygon", coordinates: [points.map(([lon, lat]) => [lon, lat])] }, a = geoArea(shape);
     const km2 = Math.min(a, 4 * Math.PI - a) * EARTH ** 2;
-    if (km2 > (main.get(g.id)?.km2 ?? 0)) main.set(g.id, { shape, km2, flat: planarRingArea(points as any), arcs: outer.join() });
+    if (g.id && km2 > (main.get(g.id)?.km2 ?? 0)) main.set(g.id, { shape, km2, flat: planarRingArea(points as any), arcs: outer.join() });
   }
   const kept = new Set([...main.values()].map((m) => m.arcs));
   delete topo.objects.land;
