@@ -1,4 +1,4 @@
-# Builds the page and both APKs; see docs/reference/android-build.md.
+# Builds the page and everything Android; see docs/reference/android-build.md.
 FROM oven/bun:1.5.0 AS page
 WORKDIR /src
 COPY package.json bun.lock ./
@@ -26,8 +26,8 @@ COPY --from=page /src/dist/android ../dist/android
 RUN --mount=type=cache,target=/root/.gradle \
     --mount=type=secret,id=key,target=/root/.config/have-been/release.jks \
     --mount=type=secret,id=signing,target=/root/.config/have-been/signing.properties \
-    ./gradlew --no-daemon --console=plain assembleDebug assembleRelease \
- && mkdir /out && cp app/build/outputs/apk/*/*.apk /out/
+    ./gradlew --no-daemon --console=plain assembleDebug assembleRelease bundleRelease \
+ && mkdir /out && cp app/build/outputs/apk/*/*.apk app/build/outputs/bundle/release/*.aab /out/
 
 FROM scratch
 COPY --from=apk /out /
