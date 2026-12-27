@@ -1,4 +1,4 @@
-package io.github.xdgfx.havebeen
+package io.github.xdgfx.everywhereiglow
 
 import java.io.File
 import java.io.FileOutputStream

@@ -35,11 +35,10 @@ export function welcome() {
   const at = here() ?? SOMEWHERE, town = areas().reduce((a, b) => (km(at.lat, at.lon, b.lat, b.lon) < km(at.lat, at.lon, a.lat, a.lon) ? b : a));
   const l: Light = { id: "welcome", name: town.name, country: town.country, lat: town.lat, lon: town.lon, stay: 1 };
   const tag = h("span", { hidden: true }), next = (go: () => void) => () => { part(); go(); };
-  const page = h("div", { className: "welcome" },
-    h("div", { className: "title" }, h("h1", { className: "caps" }, "Light up where you've been"), h("p", {}, "The longer you stayed, the further it reaches")),
-    h("div", { className: "names", "aria-hidden": "true" }, tag),
-    h("div", { className: "ways" }, h("button", { className: "go", onclick: next(inAppleTab() ? () => keep(welcome, door) : door) }, "Add your first place"),
-      h("button", { className: "plain", onclick: next(settings) }, "Import a map")));
+  const title = h("div", { className: "title" }, h("h1", { className: "caps" }, "Light up where you've been"), h("p", {}, "The longer you stayed, the further it reaches"));
+  const ways = h("div", { className: "ways" }, h("button", { className: "go", onclick: next(inAppleTab() ? () => keep(welcome, door) : door) }, "Add your first place"),
+    h("button", { className: "plain", onclick: next(settings) }, "Import a map"));
+  const page = h("div", { className: "welcome" }, title, h("div", { className: "names", "aria-hidden": "true" }, tag), ways);
   app.append(page);
 
   let on = true;
@@ -47,13 +46,19 @@ export function welcome() {
     on = false;
     part = () => {};
     page.remove();
-    globe.stop();
+    sized.disconnect();
+    globe.whole();
     setDraft(null);
     globe.relight();
   };
   onBack(next(home));
-  void globe.slide(0);
-  void globe.fly({ lon: l.lon, lat: l.lat - 3, zoom: app.clientWidth > app.clientHeight ? 1.8 : 2.4 }, 2800);
+  // The words are read against the sky, so the globe stays between them however they wrap.
+  let ms = 2800;
+  const sized = new ResizeObserver(() => {
+    void globe.between(title.offsetTop + title.offsetHeight, ways.offsetTop, { lon: l.lon, lat: l.lat - 3 }, ms);
+    ms = 400;
+  });
+  for (const el of [page, title, ways]) sized.observe(el);
   const follow = () => {
     if (!on) return;
     const { x, y, front } = globe.where(l.lon, l.lat);
@@ -88,8 +93,8 @@ export function keep(from: () => void, skip?: () => void) {
     h("ol", {}, some && step("Save a copy of your map, because the Home Screen starts with an empty one."),
       step("Tap Share. If you can't see it, tap the three dots first."),
       step("Choose Add to Home Screen, and leave Open as Web App on."),
-      step(some ? "Open Have Been from there, and restore your copy from Settings." : "Open Have Been from there, and start your map.")),
-    h("div", { className: "acts" }, some && h("button", { className: "go", onclick: () => exportBackup(`have-been-${new Date().toLocaleDateString("en-CA")}.json`, backup()) }, "Save a copy"),
+      step(some ? "Open Everywhere I Glow from there, and restore your copy from Settings." : "Open Everywhere I Glow from there, and start your map.")),
+    h("div", { className: "acts" }, some && h("button", { className: "go", onclick: () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup()) }, "Save a copy"),
       skip && h("button", { className: "line", onclick: skip }, "Carry on in this tab")));
   settle();
   onBack(from);

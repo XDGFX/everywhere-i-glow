@@ -10,6 +10,8 @@ export class Ball {
   axes: [V3, V3, V3] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]];
   /** 1 is the whole globe. */
   zoom = 1;
+  /** How far out it can rest. */
+  least = 1;
   /** Movement is kept to a minimum. */
   calm = false;
   private spin: V3 = [0, 0, 0];
@@ -46,7 +48,7 @@ export class Ball {
 
   hold(x: number, y: number) { this.held = { spot: this.toEarth(this.under(x, y)), x, y }; }
   drag(x: number, y: number) { if (this.held) Object.assign(this.held, { x, y }); }
-  pinch(by: number) { this.wanted = clamp(this.wanted * by, 0.85, CLOSEST * 1.15); }
+  pinch(by: number) { this.wanted = clamp(this.wanted * by, 0.85 * this.least, CLOSEST * 1.15); }
   /** Stops turning and lets go, so zooming goes straight in to the middle. */
   still() {
     this.held = null;
@@ -54,7 +56,7 @@ export class Ball {
   }
   release() {
     this.held = null;
-    this.wanted = clamp(this.wanted, 1, CLOSEST);
+    this.wanted = clamp(this.wanted, this.least, CLOSEST);
   }
 
   /** Moves on by some seconds. Returns false once nothing is moving. */

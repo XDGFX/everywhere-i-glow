@@ -6,14 +6,14 @@ plugins { id("com.android.application") }
 val signing = File(System.getProperty("user.home"), ".config/have-been/signing.properties")
 
 android {
-    namespace = "io.github.xdgfx.havebeen"
+    namespace = "io.github.xdgfx.everywhereiglow"
     compileSdk = 36
     defaultConfig {
-        applicationId = "io.github.xdgfx.havebeen"
+        applicationId = "io.github.xdgfx.everywhereiglow"
         minSdk = 33
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.0"
+        versionCode = 11
+        versionName = "0.7.0"
     }
     sourceSets["main"].assets.directories.add("../../dist/android")
     if (signing.exists()) {

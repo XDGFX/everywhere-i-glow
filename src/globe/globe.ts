@@ -14,6 +14,8 @@ import { EARTH, RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vec
 
 /** How far down the screen the middle of the globe sits. Just below half, as its glow is brighter above. */
 export const MIDDLE = 0.51;
+/** How far out the globe's glow and a little clear sky reach, in globe radii. */
+const SKY = 1.28;
 /** Pixels the country count takes up at the top of the page, and the plus at the bottom. */
 const TAKEN = 108;
 /** How strong the paper grain is, as a share of the brightness. */
@@ -66,7 +68,7 @@ export class Globe {
   constructor(readonly canvas: HTMLCanvasElement, private lights: () => Light[]) {
     const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")))
-      throw new Error("Have Been can't draw its globe here. It needs WebGL 2.");
+      throw new Error("Everywhere I Glow can't draw its globe here. It needs WebGL 2.");
     this.p = new Painter(gl);
     // Programs are made alongside everything else, if they are all asked for first.
     for (const s of Object.values(SHADERS)) if (s !== SHADERS.island) this.p.prepare(s);
@@ -125,7 +127,7 @@ export class Globe {
   private get radius() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     // On a wide screen the gaps to the count and the plus grow with the globe. A very short window has no room for them, so there it runs behind both.
-    return Math.min(w / 2.57, Math.max((h / 2 - TAKEN) / 1.28, h / 4));
+    return Math.min(w / 2.57, Math.max((h / 2 - TAKEN) / SKY, h / 4));
   }
   private get middle() { return this.canvas.clientHeight * (MIDDLE - this.up); }
   private get view(): View {
@@ -195,12 +197,25 @@ export class Globe {
   /** Turns to a place by the shortest way, pulling back a little on long trips. A finger on the globe takes over. */
   fly(to: Look, ms: number) {
     const { ball } = this, was = ball.pose(), zoom = ball.zoom, a = toward(was), b = toward(to), far = angle(a, b), id = ++this.flight, s = Math.sin(far);
-    const dip = Math.max(0, far - 0.5) * 0.45 * Math.min(1, Math.log(Math.min(zoom, to.zoom)) + 0.15);
+    const dip = Math.max(0, far - 0.5) * 0.45 * clamp(Math.log(Math.min(zoom, to.zoom)) + 0.15);
     return this.over(ms * (0.7 + far * 0.35), (t) => {
       if (id !== this.flight || ball.grabbed) return false;
       const e = ease(t), at = s < 1e-4 ? b : a.map((v, i) => (v * Math.sin((1 - e) * far) + b[i] * Math.sin(e * far)) / s), { lon, lat } = spot(at);
-      ball.look(lon, lat, Math.max(0.8, Math.exp(Math.log(zoom) * (1 - e) + Math.log(to.zoom) * e - dip * Math.sin(Math.PI * e))), was.roll * (1 - e));
+      ball.look(lon, lat, Math.max(Math.min(0.8, zoom, to.zoom), Math.exp(Math.log(zoom) * (1 - e) + Math.log(to.zoom) * e - dip * Math.sin(Math.PI * e))), was.roll * (1 - e));
     });
+  }
+  /** Turns to a place with the whole globe midway between two heights on the page, smaller if it has to be to leave sky at both. */
+  between(top: number, bottom: number, at: Omit<Look, "zoom">, ms: number) {
+    const zoom = (this.ball.least = Math.min(1, (bottom - top) / 2 / SKY / this.radius));
+    void this.slide(MIDDLE - (top + bottom) / 2 / this.canvas.clientHeight, ms);
+    return this.fly({ ...at, zoom }, ms);
+  }
+  /** Back to its usual size, after `between`. */
+  whole() {
+    this.stop();
+    this.ball.least = 1;
+    if (!this.ball.grabbed) this.ball.release();
+    this.wake();
   }
   /** Stops moving by itself, here. */
   stop() {
@@ -254,7 +269,7 @@ export class Globe {
     void this.fly(to, 900).then(() => { if (this.heading === to) this.heading = null; });
   }
   /** What we are looking at, or on the way back to. */
-  aim(): Look { return this.left ?? this.heading ?? { ...this.ball.pose(), zoom: this.ball.zoom }; }
+  aim(): Look { return this.left ?? this.heading ?? { ...this.ball.pose(), zoom: Math.max(1, this.ball.zoom) }; }
 
   /** Before sunrise, with the sun straight behind the Earth. */
   dark() {
