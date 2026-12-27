@@ -10,6 +10,7 @@ import { hurry } from "./celebrate";
 import { h } from "./dom";
 import { home } from "./home";
 import { caps, dot, row } from "./pieces";
+import { FALL, splash } from "./splash";
 import { app, globe, island, isle, names, onBack, onPlus, plus, sheet, showing, title } from "./stage";
 
 /** The country on show, or nothing. */
@@ -28,6 +29,8 @@ export function fitted() {
   const [lon, lat] = island.middle, whole = globe.where(lon, lat).r / globe.ball.zoom;
   return { lon, lat, zoom: clamp((island.span * SNUG) / whole, FURTHEST, NEAREST) };
 }
+/** How long a country that has landed takes to give way to the globe's own, as a share of its fall. */
+const MELT = 0.12;
 type Seat = { x: number; y: number; k: number };
 const SIDE: Seat = { x: 0, y: 0, k: 1 };
 /** Where the island sits as a piece of the globe: how far from its own place, and how big. */
@@ -90,6 +93,7 @@ export function arrive() {
 /** Puts it back where it came from, meeting the globe on its way up. */
 function leave() {
   if (!open) return;
+  const code = open;
   open = "";
   names.replaceChildren();
   title.hidden = true;
@@ -101,15 +105,22 @@ function leave() {
   from();
   island.busy = true;
   const start = performance.now();
+  let landed = false;
   const go = (now: number) => {
     if (open) return;
-    const t = globe.ball.calm ? 1 : clamp((now - start) / 620);
-    if (t === 1) {
+    const t = Math.max(0, now - start) / FALL;
+    if (globe.ball.calm || t >= 1 + MELT) {
       isle.hidden = true;
       return;
     }
-    seat(nest(Math.max(globe.up, globe.goal - 0.3)), 1 - t * t * (3 - 2 * t));
-    isle.style.opacity = String(Math.min(1, (1 - t) * 5));
+    // Still gathering speed as it lands, so it never seems to stop before the globe's own takes over.
+    seat(nest(Math.max(globe.up, globe.goal - 0.3)), 1 - Math.min(1, t) ** 2.4);
+    isle.style.opacity = String(clamp(1 - (t - 1) / MELT));
+    if (t >= 1 && !landed) {
+      landed = true;
+      globe.thud(code);
+      splash(code, island.middle, () => !!open);
+    }
     requestAnimationFrame(go);
   };
   requestAnimationFrame(go);

@@ -1,6 +1,7 @@
 import type { Light } from "../light";
 import { isSaved } from "../map";
 import { door } from "./door";
+import { FALL } from "./splash";
 import { clear, globe, onBack, onPlus } from "./stage";
 
 /** A place lit on its island, whose light the globe hasn't shown yet. */
@@ -18,5 +19,5 @@ export function home() {
   if (!owed || !isSaved(owed.light)) return void (owed = null);
   const { light, first } = owed;
   owed = null;
-  setTimeout(() => void globe.bloom(light, first), 450);
+  setTimeout(() => void globe.bloom(light, first), FALL);
 }
