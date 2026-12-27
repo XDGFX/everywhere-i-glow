@@ -20,7 +20,7 @@ function lines(name: string) {
 /** A travel sticker for a country, as SVG: a little cut-paper scene in an arched window. `outline` fits a square of 60 round the middle. */
 export function sticker(code: string, name: string, outline: string) {
   const pick = [...code].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) % SKIES.length, [top, foot, scene] = SCENES[code] ?? [...SKIES[pick], hills(outline, HILLS[pick])];
-  const id = `sticker${made++}`, label = lines(name), size = Math.max(5, Math.min(label.length > 1 ? 8.5 : 12, 88 / (Math.max(...label.map((l) => l.length)) * 0.82)));
+  const id = `sticker${made++}`, label = lines(name), size = Math.max(5, Math.min(label.length > 1 ? 8.5 : 12, 84 /(Math.max(...label.map((l) => l.length)) * 0.82)));
   return `<svg viewBox="-62 -82 124 178" class="sticker" role="img" aria-label="${name}">
     <defs><clipPath id="${id}"><path d="${ARCH}"/></clipPath><linearGradient id="${id}-sky" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${foot}"/></linearGradient></defs>
     <path d="${ARCH}" fill="#fdf0ea" stroke="#fdf0ea" stroke-width="12" stroke-linejoin="round"/>
