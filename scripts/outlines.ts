@@ -12,9 +12,12 @@ import { shelves } from "./shelves";
 const TINY = 1500;
 /** Tiny countries that stand up out of the land round them, though the atlas may not have them as neighbours. */
 const ENCLAVES = new Set(["VAT", "SMR"]);
-const BY_NAME: Record<string, string> = { Kosovo: "UNK", Somaliland: "SOM", "N. Cyprus": "CYP", "Indian Ocean Ter.": "IOA" };
-/** Places the atlas cuts out of the country they belong to. Russia only leases Baikonur. */
-const WITHIN: Record<string, string> = { Baikonur: "KAZ" };
+const BY_NAME: Record<string, string> = { Kosovo: "UNK", Somaliland: "SOM", "Indian Ocean Ter.": "IOA" };
+/** Places the atlas cuts out of a country, joined back on so that its land is whole, whoever runs them. */
+const WITHIN: Record<string, string> = {
+  Baikonur: "KAZ", "USNB Guantanamo Bay": "CUB",
+  "N. Cyprus": "CYP", "Cyprus U.N. Buffer Zone": "CYP", Dhekelia: "CYP", Akrotiri: "CYP",
+};
 /** Places the atlas draws as part of another, by where their pieces are. The list has them as places of their own. */
 const APART: Record<string, (lon: number, lat: number) => string | undefined> = {
   FRA: (lon, lat) => (lon < -50 ? (lat > 15.3 ? "GLP" : lat > 10 ? "MTQ" : "GUF") : lon > 50 ? "REU" : lon > 40 ? "MYT" : undefined),
