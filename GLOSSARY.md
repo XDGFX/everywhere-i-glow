@@ -28,7 +28,7 @@ A stay the person can't recall, usually from childhood. It glows blue and never 
 _Avoid_: Faint, forgotten
 
 **Country**:
-One of the 196 that count: the UN's 193 members, its two observers (Palestine and the Vatican), and Taiwan. Other places, such as Greenland, can be lit but don't count.
+One of the 197 that count: the UN's 193 members, its two observers (Palestine and the Vatican), Taiwan and Kosovo. Other places, such as Greenland, can be lit but don't count.
 _Avoid_: Nation, state
 
 **Been**:

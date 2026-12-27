@@ -48,7 +48,7 @@ export function settings() {
     h("section", {}, h("h2", {}, "Support Have Been"), donate()),
     more("Privacy, borders and credits",
       h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup."),
-      h("p", {}, "The 196 countries are the UN's 193 members, its two observers, and Taiwan. Disputed borders mostly follow the UN's view."),
+      h("p", {}, "The 197 countries are the UN's 193 members, its two observers, Taiwan and Kosovo. Disputed borders mostly follow the UN's view."),
       h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
       h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),
       h("p", {}, "Climate: ", link("Climatic Research Unit", "https://crudata.uea.ac.uk/cru/data/hrg/"), ", University of East Anglia, ODbL, and ERA5, Copernicus Climate Change Service, CC BY 4.0, through the World Bank"),

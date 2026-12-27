@@ -16,6 +16,5 @@ agree, or a stay there lights nothing.
 
 ## Exceptions
 
-- Taiwan counts as a country, though it isn't a UN member. The list is `ALSO` in `build.ts`.
-- Kosovo has an outline of its own, but isn't counted.
+- Taiwan and Kosovo count as countries, though they aren't UN members. The list is `ALSO` in `build.ts`.
 - Kashmir is divided along the lines of control, as Natural Earth has it. The Siachen Glacier belongs to nobody.
