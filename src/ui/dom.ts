@@ -24,6 +24,7 @@ export function drawing(d: string, box: string, cls = "") {
 const ICONS = {
   back: "M15 5l-7 7 7 7",
   plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6L6 18",
   tune: "M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
 };
 export const icon = (name: keyof typeof ICONS, label: string, onclick: () => void, cls = "") =>

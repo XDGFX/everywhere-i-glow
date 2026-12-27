@@ -1,23 +1,14 @@
 import { km } from "../distance";
 import { STAYS, type Light } from "../light";
-import { backup, lights, setDraft } from "../map";
+import { setDraft } from "../map";
 import { areas, here } from "../places";
-import { exportBackup } from "../trips";
 import { h } from "./dom";
 import { door } from "./door";
 import { home } from "./home";
 import { settings } from "./settings";
-import { above, app, backButton, bare, clear, globe, onBack, sheet } from "./stage";
-
-/** Whether this is a browser tab on an iPhone or iPad. Only Apple's browsers have `standalone`, and Macs have no touch screen. */
-export const inAppleTab = () => (navigator as { standalone?: boolean }).standalone === false && navigator.maxTouchPoints > 0;
+import { app, bare, clear, globe, onBack } from "./stage";
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-function settle() {
-  globe.roam();
-  void globe.slide(above());
-  globe.onRest = () => {};
-}
 
 /** Goes on from the welcome, which takes its light with it. */
 let part = () => {};
@@ -36,7 +27,7 @@ export function welcome() {
   const l: Light = { id: "welcome", name: town.name, country: town.country, lat: town.lat, lon: town.lon, stay: 1 };
   const tag = h("span", { hidden: true }), next = (go: () => void) => () => { part(); go(); };
   const title = h("div", { className: "title" }, h("h1", { className: "caps" }, "Light up where you've been"), h("p", {}, "The longer you stayed, the further it reaches"));
-  const ways = h("div", { className: "ways" }, h("button", { className: "go", onclick: next(inAppleTab() ? () => keep(welcome, door) : door) }, "Add your first place"),
+  const ways = h("div", { className: "ways" }, h("button", { className: "go", onclick: next(door) }, "Add your first place"),
     h("button", { className: "plain", onclick: next(settings) }, "Import a map"));
   const page = h("div", { className: "welcome" }, title, h("div", { className: "names", "aria-hidden": "true" }, tag), ways);
   app.append(page);
@@ -83,19 +74,4 @@ export function welcome() {
       await wait(450);
     }
   })();
-}
-
-/** How to add the page to an iPhone or iPad's Home Screen. `skip` is where to go without doing it, if that isn't back. */
-export function keep(from: () => void, skip?: () => void) {
-  const some = lights.length > 0, step = (text: string) => h("li", {}, h("span", {}, text));
-  sheet("keep", h("header", {}, backButton(), h("h1", {}, "Add to your Home Screen")),
-    h("p", {}, "Safari can delete your map if you don't use it for a week. On your Home Screen, it's kept."),
-    h("ol", {}, some && step("Save a copy of your map, because the Home Screen starts with an empty one."),
-      step("Tap Share. If you can't see it, tap the three dots first."),
-      step("Choose Add to Home Screen, and leave Open as Web App on."),
-      step(some ? "Open Everywhere I Glow from there, and restore your copy from Settings." : "Open Everywhere I Glow from there, and start your map.")),
-    h("div", { className: "acts" }, some && h("button", { className: "go", onclick: () => exportBackup(`everywhere-i-glow-${new Date().toLocaleDateString("en-CA")}.json`, backup()) }, "Save a copy"),
-      skip && h("button", { className: "line", onclick: skip }, "Carry on in this tab")));
-  settle();
-  onBack(from);
 }
