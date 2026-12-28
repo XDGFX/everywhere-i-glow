@@ -11,7 +11,7 @@ const WINDOW = "M9 12 188 8 351 11 349 109 170 111 11 108Z";
 
 /** A link to give money, cut like a country's sticker but wide. */
 export function donate() {
-  const link = h("a", { className: "donate", href: "https://github.com/sponsors/XDGFX", target: "_blank", rel: "noreferrer", "aria-label": "Donate on GitHub" });
+  const link = h("a", { className: "donate", href: "https://ko-fi.com/xdgfx", target: "_blank", rel: "noreferrer", "aria-label": "Donate on Ko-fi" });
   link.innerHTML = `<svg viewBox="0 0 360 126" class="sticker" aria-hidden="true">
     <defs><clipPath id="donate"><path d="${WINDOW}"/></clipPath><linearGradient id="donate-sky" x2="0" y2="1"><stop stop-color="#5a4796"/><stop offset=".85" stop-color="#ffb08f"/></linearGradient></defs>
     <path d="${WINDOW}" fill="#fdf0ea" stroke="#fdf0ea" stroke-width="12" stroke-linejoin="round"/>
@@ -24,6 +24,6 @@ export function donate() {
       <path d="M0 104Q180 90 360 102V120H0Z" fill="#2b2262"/>
       ${balloon(108, 43, 1.25)}${balloon(270, 34, 0.55)}</g>
     <path d="M92 97 268 95 266 122 94 121Z" fill="#fdf0ea"/>
-    <text x="180" y="114" text-anchor="middle" font-size="13" fill="#3a2a63" letter-spacing=".08em">DONATE ON GITHUB</text></svg>`;
+    <text x="180" y="114" text-anchor="middle" font-size="13" fill="#3a2a63" letter-spacing=".08em">DONATE ON KO-FI</text></svg>`;
   return link;
 }

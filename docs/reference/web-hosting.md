@@ -4,7 +4,7 @@ The web version is at https://everywhereiglow.app. It is moving from GitHub Page
 ([#58](https://github.com/XDGFX/everywhere-i-glow/issues/58)). Until [the move](#the-move) is done, Pages serves it.
 
 Every push to `main` builds and publishes it through `.github/workflows/web.yml`. To publish again without a push, run that
-workflow by hand. To go back, revert the commit on `main`. A failed build leaves the last version up.
+workflow by hand. To go back, revert the commit on `main`, but [keep the mailbox](#going-back). A failed build leaves the last version up.
 
 The build puts what is published in `dist/site`, and nothing else is: the page, `404.html`, `404.jpg`, `preview.jpg` and `favicon.ico`.
 
@@ -50,21 +50,40 @@ uses the top of the file, which has no address, so it leaves the claim alone. Th
 [Editor](https://developers.cloudflare.com/workers/authorization/workers/) on the Worker `everywhere-i-glow` alone. The workflow reads
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the `cloudflare` environment, which only `main` can use.
 
-Claiming needs the Wrangler login on Cal's Mac. That login can't change DNS records or the domain's settings; only the dashboard can.
+Editor is [enough for Durable Objects](https://developers.cloudflare.com/workers/authorization/durable-objects/) too, and for the rate limit, which isn't
+a separate thing to have access to.
 
-### Checking that nothing is added
+Claiming needs the Wrangler login on Cal's Mac. That login can't change DNS records or the domain's settings; only the dashboard can.
+Claiming again is safe: `triggers deploy` uploads no code, so it leaves the mailbox alone, though it warns that `env.live` lacks the bindings.
+`wrangler deploy --env live` would really publish without them, and stop syncing.
+
+### Going back
+
+The page, the Worker's code and its bindings go live together, in one upload after the files. If that is refused, the last version stays up. If a
+later step or the check fails, the new version is already up.
+
+The first deploy with the mailbox [can't be undone](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/#bindings) with `wrangler rollback`, which only
+goes back as far as that one. A plain revert of it would also fail, because the mailbox's class can't just disappear. To take syncing out of the page,
+revert, but keep `worker/`, `src/wire.ts` and `wrangler.jsonc` as they were:
+
+```sh
+git revert --no-commit -m 1 <merge> && git checkout <merge> -- worker src/wire.ts wrangler.jsonc
+```
+
+Older pages open a synced map and ignore the rest of what is stored. Never add a `deleted_classes` migration to get a deploy through:
+it deletes everyone's synced maps for good.
+
+### Checking what is added
 
 `bun scripts/check-site.ts <address> [folder]` compares what an address serves with a build. The workflow runs it after each deploy, against
 the address in the repository variable `CLOUDFLARE`. By hand, compare with the workflow's files, because a Mac packs the towns differently:
-`gh run download <run> -n site -D <folder>`. A run from Europe, or through a VPN there, can't see Web Analytics, which Cloudflare leaves out for visitors there.
+`gh run download <run> -n site -D <folder>`. A run from Europe, or through a VPN there, can't see [Web Analytics](#privacy), which Cloudflare leaves out for visitors there.
 
-If it finds something, turn off what matches in the dashboard. Cloudflare turns some of these on by itself for free domains:
+It allows Web Analytics and Network Error Logging, and fails on anything else. If it does, turn off what matches in the dashboard. Cloudflare turns some of these on by itself for free domains:
 
 | It finds | Turn off |
 |---|---|
-| `nel` or `report-to` header | Network Error Logging |
 | `speculation-rules` header | Speed Brain |
-| A `cloudflareinsights` script | Web Analytics → Manage site → Disable |
 | `email-decode` or `[email protected]` | Email Address Obfuscation |
 | `rocket-loader` | Rocket Loader |
 | `http:` links turned into `https:` | Automatic HTTPS Rewrites |
@@ -72,14 +91,14 @@ If it finds something, turn off what matches in the dashboard. Cloudflare turns 
 | Hidden links | AI Labyrinth |
 
 The page has no email addresses in it, so Email Address Obfuscation has nothing to change today. The page's content security policy
-blocks scripts from other addresses, but not inline ones.
+blocks scripts from anywhere but Web Analytics, but not inline ones. It only lets the page connect to `/sync` and to where Web Analytics reports.
 
 Always Use HTTPS is worth turning on but not needed: browsers never use plain HTTP for `.app`.
 
 ## DNS
 
-At Porkbun, which stays the registrar. This is every record as of 28 December 2026, for copying and for going back. TTLs are 600.
-There is no AAAA, CAA, DMARC or DKIM record, and no DNSSEC.
+Porkbun is the registrar. Cloudflare has answered for the domain since 28 December 2026. This is every record Porkbun had then, for
+going back. TTLs are 600. There is no AAAA, CAA or DMARC record, and no DNSSEC.
 
 | Type | Host | Answer |
 |---|---|---|
@@ -92,15 +111,20 @@ There is no AAAA, CAA, DMARC or DKIM record, and no DNSSEC.
 | MX | (blank) | `10 fwd1.porkbun.com` |
 | MX | (blank) | `20 fwd2.porkbun.com` |
 | TXT | (blank) | `v=spf1 include:_spf.porkbun.com ~all` |
+| TXT | `resend._domainkey` | the DKIM key, from Resend |
+| MX | `send` | `10 feedback-smtp.ap-northeast-1.amazonses.com` |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` |
+| CNAME | `rsend` | `send.forge.rmta.net` |
 | TXT | `_github-pages-challenge-XDGFX` | `f963b37c49a6be1eb6611f2948dc9a` |
 
-The last record proves the domain is ours to GitHub. It isn't on Cloudflare, and needn't be: while this repo's Pages settings name the
+The four before last are for sending mail from the domain through Resend. The last record proves the domain is ours to GitHub. It isn't on Cloudflare, and needn't be: while this repo's Pages settings name the
 domain, nobody else's can.
 
 Email to the domain is forwarded by Porkbun. That
 [works with other nameservers](https://kb.porkbun.com/article/47-how-to-use-porkbun-email-when-your-dns-is-hosted-elsewhere)
 as long as the two MX records and the SPF record are copied there. The forwards themselves are still changed at Porkbun, but its
-offers to fix DNS no longer do anything. If it ever stops working, Cloudflare Email Routing is free and does the same job with its own records.
+offers to fix DNS no longer do anything. To test it, send
+through Resend: Gmail hides a message sent from the same account it forwards to, even under another address. If it ever stops working, Cloudflare Email Routing is free and does the same job with its own records.
 
 ## The move
 
@@ -114,7 +138,16 @@ custom domain set up after the move, even though it no longer publishes.
 
 GitHub [logs visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
 Cloudflare handles them too, and [shows the owner](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/)
-visit counts and countries, and the addresses of requests it treats as threats. `PRIVACY.md` says so. Don't add analytics.
+visit counts and countries, and the addresses of requests it treats as threats. `PRIVACY.md` says so.
+
+The website also has [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) and Network Error Logging, both
+turned on in the dashboard. Web Analytics must stay on "Enable, excluding visitor data in the EU", as `PRIVACY.md` promises.
+
+- Cloudflare adds the script to the page itself. `build.ts` allows it in the website's page only, so the Android app can only connect to `/sync`.
+- The script reports the page's address without what follows `#`, where maps in links are. It also names the element that was
+  slowest to respond, was largest or moved most, by `id`, tag and class. Text and other attributes aren't sent, apart from the start of the largest picture's address.
+- That was checked on 28 December 2026 by running its version 2026.10.1 on the page, including while pairing with a link and with a code on screen.
+  Cloudflare can change it at any time, and it runs in the page, where it could read the map and the [sync code](sync.md#the-code).
 
 ## Limits
 

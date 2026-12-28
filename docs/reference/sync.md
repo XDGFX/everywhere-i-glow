@@ -1,7 +1,7 @@
 # Syncing devices
 
 Settings → Sync your devices keeps one person's map the same on several devices, without an account. It's off until someone
-turns it on, and until then the app makes no connection at all.
+turns it on, and until then nothing connects to the mailbox.
 
 | Part | Where |
 |---|---|
@@ -44,7 +44,7 @@ roughly how big the map is. **It can't learn** any place, date or note, or chang
 - Anyone with the code can see, change and delete the synced map, for good. The only way to take a device out is to delete the synced copy and start again with a new code.
 - The code is in the link until the page has loaded, so a browser may keep it in its history, and sync that history.
 - Whoever runs the server can hold back changes, or delete the copy. An old copy sent again does nothing to a device that has seen a newer one, but a newly paired device would start from it.
-- The web page itself comes from the same server, so someone who took that over could change the page to send codes away.
+- The web page itself comes from the same server, and Cloudflare adds its [analytics script](web-hosting.md#privacy) to it. Either could be changed to read the code and send it away. The Android app has its own copy of the page, without the script.
 
 ## Merging
 

@@ -5,11 +5,13 @@ what it does; `GLOSSARY.md` holds the terms, so use them in code, copy and issue
 
 ## Rules
 
-- The app sends nothing anywhere unless someone turns on syncing, and then only their map, end-to-end
-  encrypted, to our own address: see `docs/reference/sync.md`. With syncing off it makes no connection at all.
-  Everything is bundled, and the page's content security policy blocks every other network request. Android also
-  backs up the map or copies it to a new phone. Online backups must stay end-to-end encrypted: see
-  `docs/reference/trip-storage.md`.
+- The map only leaves a device if its owner shares, saves or syncs it, or Android backs it up or copies it to a new
+  phone. Syncing is off until someone turns it on, and sends the map end-to-end encrypted to our own address: see
+  `docs/reference/sync.md`. Online backups must stay end-to-end encrypted: see `docs/reference/trip-storage.md`.
+- Everything is bundled, and the page's content security policy blocks every other network request. With syncing
+  off, the Android app makes no connection at all.
+- The website, but never the Android app, has Cloudflare Web Analytics. It reports the page's address and the `id`,
+  tag and class of elements, so none of those may name a place or hold a sync code: see `docs/reference/web-hosting.md`.
 - This repo is public. Never commit or paste real trips, Timeline exports or backups, in issues either.
 - Data licences are listed in `README.md` and credited in the app's Settings. Keep both in step.
 

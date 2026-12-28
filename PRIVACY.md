@@ -27,7 +27,7 @@ what's in it.
 
 ## When your map leaves your phone
 
-Only in these cases, and never so that I can read it:
+Only in these cases, and none of them sends it to me in a form I can read:
 
 - **Android's backup.** If backup is on, Android can include your map in the backup in your Google account. The app only
   allows this when the backup is end-to-end encrypted.
@@ -35,15 +35,15 @@ Only in these cases, and never so that I can read it:
 - **A copy you save.** "Save a copy" puts a file wherever you choose. It isn't encrypted, so keep it somewhere you trust.
 - **A link you share.** "Share your map" makes a link with your places in it, without what you wrote under "When". Anyone who has
   the link can see them, including the chat or email service you send it through, and it can't be taken back.
-
 - **Syncing.** If you turn it on, an encrypted copy goes to a server, as below.
 
 ## Syncing your devices
 
-This is off until you turn it on, and until then the app connects to nothing. It works the same in the app and on the web.
+This is off until you turn it on. It works the same in the app and on the web, except that on the web you also
+[trust the page Cloudflare sends you](#the-web-version).
 
 Your map is encrypted on your device before it's sent, including your notes and the places you've removed. Only your devices have the
-code that opens it. I can't read it, and neither can Cloudflare, which runs the server for me.
+code that opens it. The copy on the server can't be read without that code, by me or by Cloudflare, which runs the server for me.
 
 - **What Cloudflare handles:** the encrypted copy, its size, when your devices connect and how many, a random-looking address for the
   copy, and your devices' IP addresses, like any website. IP addresses are also used to limit how often one can connect.
@@ -72,16 +72,23 @@ about the app, such as how many people installed it and whether it crashed, but 
 
 ## The web version
 
-The web version, at [everywhereiglow.app](https://everywhereiglow.app), works the same way: your map stays in your browser unless you share or
-sync it, and I can't see it. There is no account, and there are no adverts, analytics or cookies. Files you import are read in your browser.
+The web version, at [everywhereiglow.app](https://everywhereiglow.app), works much the same way: your map stays in your browser unless you
+share or sync it, and I can't see it. There is no account, and there are no adverts or cookies. Files you import are read in your browser.
 
 - **Opening the page.** It's moving from GitHub Pages to Cloudflare, so either may send it to you. Like any web host, they
   see your IP address when your browser fetches the page. [GitHub logs it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
   and I can't see those logs. Cloudflare shows me figures about visits, such as how many there were and from which
   countries, and these can include IP addresses.
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and
-  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) cover the rest. Once open, the page is blocked
-  from connecting to anywhere but the server for syncing, and only does that if you turn it on.
+  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) cover the rest. Once open, the page only
+  connects to Cloudflare. It only sends your map there if you turn on [syncing](#syncing-your-devices), and then it's encrypted.
+- **Counting visits.** I use [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) to see how many people visit, from
+  which countries and websites, on what kind of browser and device, and how fast the page loads. It's left out for visitors in the
+  EU, the UK and Switzerland. Your browser may also tell Cloudflare if it has trouble reaching the site. None of this includes
+  your map, your sync code, or what's in a link someone shared with you.
+- **Trusting the page.** Your map and sync code are kept in your browser, where the page can read them. Cloudflare delivers the page
+  and the script that counts visits, so on the web you're trusting it not to change either one to read them. The Android app has its own
+  copy of the page and no such script.
 - **Keeping and deleting.** Your map isn't backed up unless you save a copy. Clearing this site's data in your browser
   deletes it, and some browsers do that by themselves if you don't visit for a while. A synced copy stays until you delete it.
 - **Shared maps.** The map is in the part of the link after `#`, which browsers don't send to the website. It may stay in the
