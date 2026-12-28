@@ -17,9 +17,11 @@ const same = async (path: string, file: string, status: number, type: RegExp) =>
   const extra = ["set-cookie", "nel", "report-to", "reporting-endpoints", "speculation-rules", "link"].filter((h) => r.headers.has(h));
   check(`${path} has no extra headers`, !extra.length, extra);
 };
-await same("/", "index.html", 200, /^text\/html; charset=utf-8$/i);
-await same("/no-such-page", "404.html", 404, /^text\/html; charset=utf-8$/i);
-await same("/no/such/page", "404.html", 404, /^text\/html; charset=utf-8$/i);
+// Cloudflare leaves the charset out, and the pages say it themselves.
+const page = /^text\/html(; charset=utf-8)?$/i;
+await same("/", "index.html", 200, page);
+await same("/no-such-page", "404.html", 404, page);
+await same("/no/such/page", "404.html", 404, page);
 await same("/404.jpg", "404.jpg", 200, /^image\/jpeg$/);
 await same("/preview.jpg", "preview.jpg", 200, /^image\/jpeg$/);
 await same("/favicon.ico", "favicon.ico", 200, /^image\/(x-icon|vnd\.microsoft\.icon)$/);
