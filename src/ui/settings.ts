@@ -5,6 +5,7 @@ import { donate } from "./donate";
 import { look, undo } from "./found";
 import { home, sweep } from "./home";
 import { canGetApp, getApp, inAppleTab, keep, onAndroid, PLAY, saveCopy } from "./move";
+import { share } from "./shared";
 import { picture } from "./signs";
 import { stats } from "./stats";
 import { above, app, backButton, globe, onBack, sheet, showing } from "./stage";
@@ -49,6 +50,7 @@ export function settings() {
       line("Save a copy", saveCopy), line("Restore", () => file.click())),
       // Undoing is only offered until the next change.
       canUndo() && h("div", { className: "acts" }, line(`Undo the last ${canUndo()}`, undo))),
+    lights.length > 0 && h("section", {}, h("h2", {}, "Share"), h("div", { className: "acts" }, line("Share your map", () => share(settings)))),
     inAppleTab() && h("section", {}, h("h2", {}, "Keep your map"), h("div", { className: "signs" }, h("button", { className: "sign", "aria-label": "Add to your Home Screen", onclick: () => keep(settings) }, picture("home", "Add to Home Screen")))),
     canGetApp() && h("section", {}, h("h2", {}, "On your phone"), h("div", { className: "signs" }, h("a", { className: "sign", href: PLAY, target: "_blank", rel: "noreferrer", "aria-label": "Get it on Google Play" }, picture("play", "Google Play")), lights.length > 0 && h("button", { className: "sign", "aria-label": `Move your map ${onAndroid() ? "to the app" : "to your phone"}`, onclick: () => getApp(settings, "Move your map") }, picture("move", "Move your map")))),
     h("section", {}, h("h2", {}, "Import"), h("div", { className: "acts" }, line("Add places from a file", () => adding.click())),
@@ -56,7 +58,7 @@ export function settings() {
     h("section", {}, h("h2", {}, "Sound"), h("label", { className: "switch warm" }, h("span", {}, "Music and sounds"), sounds)),
     h("section", {}, h("h2", {}, "Support Everywhere I Glow"), donate()),
     more("Privacy, borders and credits",
-      h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup. ", link("Privacy policy", "https://github.com/XDGFX/everywhere-i-glow/blob/main/PRIVACY.md")),
+      h("p", {}, "Your map stays on this device, apart from your phone's own encrypted backup and anything you share. ", link("Privacy policy", "https://github.com/XDGFX/everywhere-i-glow/blob/main/PRIVACY.md")),
       h("p", {}, "The 197 countries are the UN's 193 members, its two observers, Taiwan and Kosovo. Disputed borders mostly follow the UN's view."),
       h("p", {}, "Towns and populations: ", link("GeoNames", "https://www.geonames.org"), ", CC BY 4.0"),
       h("p", {}, "Countries: ", link("mledoze/countries", "https://github.com/mledoze/countries"), ", ODbL"),

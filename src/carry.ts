@@ -69,3 +69,14 @@ export function unpackMap(text: string): Light[] | null {
     return null;
   }
 }
+
+/**
+ * A map packed for someone else to look at, without its "When" notes. How many places it has goes last, so a link that was
+ * cut short never passes for a smaller map.
+ */
+export const packShared = (lights: Light[]) => `${pack(lights.map(({ when, ...l }) => l))}.${lights.length}`;
+/** Reads a map packed for looking at. Null if it isn't one, or was cut short. */
+export function unpackShared(text: string): Light[] | null {
+  const [packed, count] = text.split("."), lights = unpackMap(packed);
+  return lights?.length && parseInt(count) === lights.length ? lights : null;
+}

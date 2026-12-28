@@ -16,6 +16,10 @@ _Avoid_: Visit, level
 A stay where they never left the airport, or crossed without stopping. It glows, but isn't been.
 _Avoid_: Transit, layover (a layover spent in the city is a stay of a day or less)
 
+**Shared map**:
+Someone's map as it was when they sent a link to it, for others to look at but not change.
+_Avoid_: Guest map, live map
+
 **Light**:
 What an area gives off because of the longest stay there. An area has at most one. It is remembered if any stay there is.
 _Avoid_: Marker, pin

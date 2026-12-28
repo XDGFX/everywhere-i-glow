@@ -1,6 +1,7 @@
 import qrcode from "qrcode-generator";
 import { pack, unpackMap } from "../carry";
-import { backup, lights, places, restore, setDraft, trouble } from "../map";
+import { hasSharedMap } from "../link";
+import { backup, lights, places, restore, setDraft, trouble, viewing } from "../map";
 import { exportBackup } from "../trips";
 import { drop, open } from "./country";
 import { drawing, h, toast } from "./dom";
@@ -139,6 +140,8 @@ function tidy() {
   if (open) drop();
 }
 for (const e of ["arrived", "hashchange"]) addEventListener(e, () => {
+  // A shared map and the person's own are never open in the same page.
+  if (viewing || hasSharedMap()) return location.reload();
   const then = land(false);
   if (!then) return;
   leaveWelcome();

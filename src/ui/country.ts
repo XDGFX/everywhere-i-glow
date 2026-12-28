@@ -1,7 +1,7 @@
 import { nearest } from "../areas";
 import { clamp } from "../globe/vector";
 import type { Light } from "../light";
-import { draft, lightFor, lights, places, trouble } from "../map";
+import { draft, lightFor, lights, places, trouble, viewing } from "../map";
 import { drawn } from "../outlines";
 import { countryName, towns } from "../places";
 import { isWhole } from "../share";
@@ -186,8 +186,9 @@ export function about(code: string) {
   title.replaceChildren(caps(c.name), h("p", {}, round ? `${at + 1} of ${round.codes.length}` : c.note));
   if (round) return add(at > 0 ? () => void slideTo(round!.codes[at - 1], 1) : leave);
   if (!c.lights.length) return add(leave);
-  sheet("land", h("header", {}, backButton(), h("h1", {}, "Stays")), ...c.lights.map((l) => row(dot(l), l.name, [stayName(l), l.when].filter(Boolean).join(", "), () => pick(l, again))));
+  sheet("land", h("header", {}, backButton(), h("h1", {}, "Stays")), ...c.lights.map((l) => row(dot(l), l.name, [stayName(l), l.when].filter(Boolean).join(", "), viewing ? undefined : () => pick(l, again))));
   onBack(leave);
+  if (viewing) return;
   // The same plus stays put, and now adds to this country.
   onPlus(() => add(again));
   plus.classList.remove("away");
@@ -253,7 +254,7 @@ export function swiping() {
     put();
     const spot = island.at(e.clientX, e.clientY - isle.offsetTop), code = open, town = spot && nearest({ country: code, lon: spot[0], lat: spot[1] }, towns());
     rest();
-    if (town) pick(lightFor(town), () => about(code));
+    if (town && !viewing) pick(lightFor(town), () => about(code));
   };
   /** Which country a swipe leads to, if any. */
   const next = (far: number) => {
