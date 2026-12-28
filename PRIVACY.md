@@ -75,12 +75,9 @@ about the app, such as how many people installed it and whether it crashed, but 
 The web version, at [everywhereiglow.app](https://everywhereiglow.app), works much the same way: your map stays in your browser unless you
 share or sync it, and I can't see it. There is no account, and there are no adverts or cookies. Files you import are read in your browser.
 
-- **Opening the page.** It's moving from GitHub Pages to Cloudflare, so either may send it to you. Like any web host, they
-  see your IP address when your browser fetches the page. [GitHub logs it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
-  and I can't see those logs. Cloudflare shows me figures about visits, such as how many there were and from which
-  countries, and these can include IP addresses.
-  [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and
-  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) cover the rest. Once open, the page only
+- **Opening the page.** Cloudflare sends it to you. Like any web host, it sees your IP address when your browser fetches the page.
+  It shows me figures about visits, such as how many there were and from which countries, and these can include IP addresses.
+  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) covers the rest. Once open, the page only
   connects to Cloudflare. It only sends your map there if you turn on [syncing](#syncing-your-devices), and then it's encrypted.
 - **Counting visits.** I use [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) to see how many people visit, from
   which countries and websites, on what kind of browser and device, and how fast the page loads. It's left out for visitors in the

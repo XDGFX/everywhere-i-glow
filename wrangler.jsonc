@@ -22,7 +22,6 @@
   // The address this same Worker answers at, claimed by hand with `wrangler triggers deploy --env live`. It is kept apart so
   // that publishing, which uses the settings above, needs no permission over the domain. Never `wrangler deploy` these.
   "env": {
-    "live": { "name": "everywhere-i-glow", "routes": [{ "pattern": "everywhereiglow.app", "custom_domain": true }] },
-    "try": { "name": "everywhere-i-glow", "routes": [{ "pattern": "try.everywhereiglow.app", "custom_domain": true }] }
+    "live": { "name": "everywhere-i-glow", "routes": [{ "pattern": "everywhereiglow.app", "custom_domain": true }] }
   }
 }
