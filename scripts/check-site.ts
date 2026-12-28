@@ -5,7 +5,7 @@ const [address, folder = "dist/site"] = process.argv.slice(2);
 if (!address) throw new Error("Which address?");
 const base = new URL(address);
 /** What Cloudflare Web Analytics adds to a page, which `PRIVACY.md` covers. */
-const ANALYTICS = /<script defer src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js[^"]*"(?: [\w-]+=(?:"[^"]*"|'[^']*'))*><\/script>\n?/;
+const ANALYTICS = /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js[^"]*"(?: [\w-]+=(?:"[^"]*"|'[^']*'))*><\/script>\n?/;
 let failed = false;
 const check = (what: string, ok: boolean, found: unknown = "") => { failed ||= !ok; console.log(ok ? "ok  " : "FAIL", what, ok ? "" : found); };
 // Cloudflare only adds scripts to pages it thinks a browser asked for.
