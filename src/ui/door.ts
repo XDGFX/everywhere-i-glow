@@ -58,14 +58,15 @@ export function door() {
     search(field.value.trim());
   });
   const tickable = (code: string, slot: Node, note: string, cls: string) => {
-    const box = h("input", { type: "checkbox", id: `tick-${code}`, checked: ticks!.has(code), onchange: () => {
+    const box = h("input", { type: "checkbox", checked: ticks!.has(code), onchange: () => {
       if (box.checked) ticks!.add(code);
       else ticks!.delete(code);
       ticked = !!field.value;
       field.blur();
       count();
     } });
-    return h("div", { className: "top" }, h("label", { className: `row ${cls}`, htmlFor: box.id }, slot, h("span", { className: "grow" }, countryName.get(code)!), h("span", { className: "soft num" }, note)), box);
+    // No id, because Cloudflare's analytics can report one.
+    return h("label", { className: "top" }, h("span", { className: `row ${cls}` }, slot, h("span", { className: "grow" }, countryName.get(code)!), h("span", { className: "soft num" }, note)), box);
   };
   const country = (code: string, why = "") => {
     const c = lit.get(code), slot = h("span", { className: "slot" });

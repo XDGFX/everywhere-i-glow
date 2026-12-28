@@ -54,15 +54,19 @@ about the app, such as how many people installed it and whether it crashed, but 
 ## The web version
 
 The web version, at [everywhereiglow.app](https://everywhereiglow.app), works the same way: your map stays in your browser,
-and I can't see it. There is no account, and there are no adverts, analytics or cookies. Files you import are read in your browser.
+and I can't see it. There is no account, and there are no adverts or cookies. Files you import are read in your browser.
 
 - **Opening the page.** It's moving from GitHub Pages to Cloudflare, so either may send it to you. Like any web host, they
   see your IP address when your browser fetches the page. [GitHub logs it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
   and I can't see those logs. Cloudflare shows me figures about visits, such as how many there were and from which
   countries, and these can include IP addresses.
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and
-  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) cover the rest. Once open, the page is blocked
-  from sending your map anywhere.
+  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) cover the rest. The page only
+  connects to Cloudflare, and never sends your map.
+- **Counting visits.** I use [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) to see how many people visit, from
+  which countries and websites, on what kind of browser and device, and how fast the page loads. It's left out for visitors in the
+  EU, the UK and Switzerland. Your browser may also tell Cloudflare if it has trouble reaching the site. None of this includes
+  your map, or the map in a link someone shared with you.
 - **Keeping and deleting.** Your map isn't backed up unless you save a copy. Clearing this site's data in your browser
   deletes it, and some browsers do that by themselves if you don't visit for a while.
 - **Shared maps.** The map is in the part of the link after `#`, which browsers don't send to the website. It may stay in the

@@ -5,9 +5,11 @@ what it does; `GLOSSARY.md` holds the terms, so use them in code, copy and issue
 
 ## Rules
 
-- The app never sends data anywhere. Everything is bundled, and the page's content security policy
+- The app never sends the map anywhere. Everything is bundled, and the page's content security policy
   blocks network requests. The one exception is Android backing up the map or copying it to a new
   phone. Online backups must stay end-to-end encrypted: see `docs/reference/trip-storage.md`.
+- The website, but never the Android app, has Cloudflare Web Analytics. It reports the page's address and the `id`,
+  tag and class of elements, so none of those may name a place: see `docs/reference/web-hosting.md`.
 - This repo is public. Never commit or paste real trips, Timeline exports or backups, in issues either.
 - Data licences are listed in `README.md` and credited in the app's Settings. Keep both in step.
 
