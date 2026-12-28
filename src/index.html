@@ -36,6 +36,9 @@ button,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+/* Far enough in that a cut edge never clips the ring. */
+:is(.field,.go,.quiet,.line,.toast):focus-visible{outline-offset:-8px}
+:is(.go,.toast):focus-visible{outline-color:var(--dark)}
 h1,h2,p{margin:0}
 .soft{color:var(--soft)}
 .num{font-variant-numeric:tabular-nums}
