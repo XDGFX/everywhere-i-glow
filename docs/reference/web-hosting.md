@@ -52,19 +52,17 @@ uses the top of the file, which has no address, so it leaves the claim alone. Th
 
 Claiming needs the Wrangler login on Cal's Mac. That login can't change DNS records or the domain's settings; only the dashboard can.
 
-### Checking that nothing is added
+### Checking what is added
 
 `bun scripts/check-site.ts <address> [folder]` compares what an address serves with a build. The workflow runs it after each deploy, against
 the address in the repository variable `CLOUDFLARE`. By hand, compare with the workflow's files, because a Mac packs the towns differently:
-`gh run download <run> -n site -D <folder>`. A run from Europe, or through a VPN there, can't see Web Analytics, which Cloudflare leaves out for visitors there.
+`gh run download <run> -n site -D <folder>`. A run from Europe, or through a VPN there, can't see [Web Analytics](#privacy), which Cloudflare leaves out for visitors there.
 
-If it finds something, turn off what matches in the dashboard. Cloudflare turns some of these on by itself for free domains:
+It allows Web Analytics and Network Error Logging, and fails on anything else. If it does, turn off what matches in the dashboard. Cloudflare turns some of these on by itself for free domains:
 
 | It finds | Turn off |
 |---|---|
-| `nel` or `report-to` header | Network Error Logging |
 | `speculation-rules` header | Speed Brain |
-| A `cloudflareinsights` script | Web Analytics → Manage site → Disable |
 | `email-decode` or `[email protected]` | Email Address Obfuscation |
 | `rocket-loader` | Rocket Loader |
 | `http:` links turned into `https:` | Automatic HTTPS Rewrites |
@@ -72,7 +70,7 @@ If it finds something, turn off what matches in the dashboard. Cloudflare turns 
 | Hidden links | AI Labyrinth |
 
 The page has no email addresses in it, so Email Address Obfuscation has nothing to change today. The page's content security policy
-blocks scripts from other addresses, but not inline ones.
+blocks scripts from anywhere but Web Analytics, but not inline ones.
 
 Always Use HTTPS is worth turning on but not needed: browsers never use plain HTTP for `.app`.
 
@@ -114,7 +112,15 @@ custom domain set up after the move, even though it no longer publishes.
 
 GitHub [logs visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
 Cloudflare handles them too, and [shows the owner](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/)
-visit counts and countries, and the addresses of requests it treats as threats. `PRIVACY.md` says so. Don't add analytics.
+visit counts and countries, and the addresses of requests it treats as threats. `PRIVACY.md` says so.
+
+The website also has [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) and Network Error Logging, both
+turned on in the dashboard. Web Analytics must stay on "Enable, excluding visitor data in the EU", as `PRIVACY.md` promises.
+
+- Cloudflare adds the script to the page itself. `build.ts` allows it in the website's page only, so the Android app stays shut.
+- The script reports the page's address without what follows `#`, where maps in links are. It also names the element that was
+  slowest to respond, by `id`, tag and class. Text and other attributes aren't sent.
+- That was checked on 28 December 2026 by running its version 2026.10.1 on the page. Cloudflare can change it at any time.
 
 ## Limits
 
