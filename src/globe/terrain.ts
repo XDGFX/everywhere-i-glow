@@ -208,6 +208,8 @@ export class Terrain {
     u.tex("src", raw);
     p.fill();
     p.free(small, sheet, raw);
+    // Nothing more is drawn on it, and it is big.
+    this.sheet.width = this.sheet.height = 0;
     yield 0.74;
     this.countries = codes.map(measure);
     yield 0.8;

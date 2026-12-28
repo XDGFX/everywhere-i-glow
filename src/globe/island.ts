@@ -5,7 +5,7 @@ import { whole } from "../share";
 import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
-import { Painter, grain, type Tex } from "./painter";
+import { LOOKS, Painter, grain, pixels, webgl, type Tex } from "./painter";
 import { LAMPS, SHADERS, TILT, WIDE } from "./shaders";
 import { EARTH, angle, toward } from "./vector";
 
@@ -44,19 +44,23 @@ export class Island {
   yaw = 0;
   bob = 0;
   size = 1;
-  /** Moving, so drawn once a pixel instead of four times. */
+  /** Moving, so each pixel is looked at once instead of four times. */
   busy = false;
   pulse = STILL;
   private p: Painter;
   private maps: Tex[];
   private grain: WebGLTexture;
   private frame = 0;
+  /** Where the looks at a pixel are added up. */
+  private sum?: Tex;
+  /** Whether what is on screen was drawn while moving. */
+  private rushed = false;
   private projection!: GeoProjection;
   /** The land as cut, for telling what is under a finger. */
   private land!: CanvasRenderingContext2D;
 
   constructor(readonly canvas: HTMLCanvasElement, private lights: () => Light[]) {
-    const gl = canvas.getContext("webgl2", { antialias: false, alpha: true, premultipliedAlpha: true })!;
+    const gl = webgl(canvas, { alpha: true, premultipliedAlpha: true })!;
     this.p = new Painter(gl);
     this.p.prepare(SHADERS.island);
     this.maps = [0, 1, 2].map(() => this.p.tex(N, N, gl.RGBA8, { edged: true }));
@@ -148,19 +152,44 @@ export class Island {
 
   redraw() {
     cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(() => this.paint());
+    this.frame = requestAnimationFrame(() => {
+      const settling = this.rushed && !this.busy;
+      this.paint(settling);
+      if (settling) this.sharpen(0);
+    });
   }
-  private paint() {
-    const { p, canvas, pulse } = this, { gl } = p, dpr = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  /** Takes one more look a frame, leaving what is on screen up until they are all in. */
+  private sharpen(look: number) {
+    this.frame = requestAnimationFrame(() => {
+      this.paint(false, [look]);
+      if (look < LOOKS.length - 1) this.sharpen(look + 1);
+    });
+  }
+  /** Draws it with one look at each pixel if there is no time for more. Otherwise it takes four, which can be spread over several calls. */
+  private paint(rush = this.busy, looks = [...LOOKS.keys()]) {
+    const { p, canvas, pulse } = this, { gl } = p, { w, h, scale: dpr } = pixels(canvas);
     if (!this.code || !w || !h) return;
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    if (canvas.width !== w || canvas.height !== h) {
+      // Which wipes it, so there is no picture to leave up.
+      Object.assign(canvas, { width: w, height: h });
+      looks = [...LOOKS.keys()];
+    }
+    this.rushed = rush;
+    if (!rush && (this.sum?.w !== w || this.sum.h !== h)) {
+      if (this.sum) p.free(this.sum);
+      this.sum = p.tex(w, h, gl.RGBA16F, { edged: true });
+      looks = [...LOOKS.keys()];
+    }
     // The longest stays matter most, should there be more than it can show, after the one that is changing.
     const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => +(b.id === pulse.id) - +(a.id === pulse.id) || b.stay - a.stay).slice(0, LAMPS);
     const own = lights.find((l) => l.id === pulse.id), unit = this.unit * dpr, been = lights.some((l) => makesBeen(l) && !(pulse.fresh && l === own));
     const all = this.lights(), full = whole(this.code, all), before = own ? whole(this.code, all.filter((l) => l !== own)) : full;
-    p.onto(w, h);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (rush) p.onto(w, h);
+    else p.into(this.sum!);
+    if (rush || looks[0] === 0) {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
     const u = p.use(SHADERS.island);
     ["land", "high", "wide"].forEach((n, i) => u.tex(n, this.maps[i]));
     u.volume("grain", this.grain);
@@ -171,7 +200,6 @@ export class Island {
     u.f("unit", unit);
     u.f("yaw", this.yaw);
     u.f("blend", (blendOf(this.code) / EARTH) * this.scale);
-    u.i("still", this.busy ? 0 : 1);
     u.i("visited", been ? 1 : 0);
     // 2 while the last of the country is still filling in.
     u.i("whole", before ? 1 : full ? 2 : 0);
@@ -185,6 +213,23 @@ export class Island {
     });
     u.four("lamp", lamps);
     u.four("bead_", beads);
+    if (rush) {
+      u.f("nudge", 0, 0);
+      u.f("share", 1);
+      p.fill();
+      return;
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (const i of looks) {
+      u.f("nudge", ...LOOKS[i]);
+      u.f("share", 1 / LOOKS.length);
+      p.fill();
+    }
+    gl.disable(gl.BLEND);
+    if (looks.at(-1) !== LOOKS.length - 1) return;
+    p.onto(w, h);
+    p.use(SHADERS.copy).tex("src", this.sum!);
     p.fill();
   }
 }

@@ -7,9 +7,15 @@ import { SHADERS } from "./shaders";
 import type { Terrain } from "./terrain";
 import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 
+/** How wide a line round a country takes its colour over the shore, so it never stops short of it. In spots on the map of countries. */
+const OVER = 3;
+
 /** Where light falls. Worked out into maps when trips change, so that each frame just reads them. */
 export class Lighting {
-  /** Red for countries been to, with green if wholly lit; dim red for ones only passed through or not remembered; green alone for one being coloured in. */
+  /**
+   * Blue for countries with any light, with red if been to and green if wholly lit; dim red for ones only passed through or
+   * not remembered; no red for one being coloured in. Colours run out over the sea, but stop where another country starts.
+   */
   countries: Tex;
   /** Every light added up at each spot: green for not remembered, alpha for remembered. Blue is alpha by how hot each light burns, and red the land in reach, for the shore. */
   area: Tex;
@@ -28,7 +34,9 @@ export class Lighting {
 
   constructor(private p: Painter, private terrain: Terrain, private lights: () => Light[]) {
     const { gl } = p;
-    this.countries = p.tex(terrain.high.w, terrain.high.h, gl.RG8);
+    // Coarser than the land it colours, as its edges are smoothed when it is read.
+    const { w, h } = terrain.high, by = w > 4096 ? 2 : 1;
+    this.countries = p.tex(w / by, h / by, gl.RGBA8);
     this.area = p.tex(2048, 1024, gl.RGBA16F);
     this.shore = p.tex(1024, 512, gl.R16F);
     this.spare = p.tex(1024, 512, gl.R16F);
@@ -108,18 +116,19 @@ export class Lighting {
   private colour() {
     const { p, terrain } = this, { gl } = p, want = new Map<string, string>(), { w: W, h: H } = this.countries;
     for (const l of this.lights()) {
-      if (makesBeen(l)) want.set(l.country, "#f00");
-      else if (!want.has(l.country)) want.set(l.country, "#300");
+      if (makesBeen(l)) want.set(l.country, "#f0f");
+      else if (!want.has(l.country)) want.set(l.country, "#30f");
     }
-    for (const [code, tone] of want) if (tone === "#f00" && whole(code, this.lights())) want.set(code, "#ff0");
-    if (this.fresh) want.set(this.fresh, "#0f0");
+    for (const [code, tone] of want) if (tone === "#f0f" && whole(code, this.lights())) want.set(code, "#fff");
+    if (this.fresh) want.set(this.fresh, "#0ff");
     const changed = [...new Set([...want.keys(), ...this.tones.keys()])].filter((c) => want.get(c) !== this.tones.get(c));
     if (!changed.length && !this.blank) return;
     this.tones = want;
     const [x0, y0, x1, y1] = this.blank || changed.length > 4 ? [0, 0, W, H] : this.box(changed);
     this.blank = false;
     // Discs stay clear of the country round them.
-    const inland = [...TINY.values()].filter((t) => t.inland).map((t) => t.code), order = [...[...want.keys()].filter((c) => !inland.includes(c)), ...inland];
+    const inland = [...TINY.values()].filter((t) => t.inland).map((t) => t.code), lit = [...want.keys()];
+    const others = terrain.countries.map((c) => c.code).filter((c) => !want.has(c)), order = [...[...lit, ...others].filter((c) => !inland.includes(c)), ...inland];
     const tile = 2048;
     for (let x = x0; x < x1; x += tile) for (let y = y0; y < y1; y += tile) {
       const width = Math.min(tile, x1 - x), height = Math.min(tile, y1 - y);
@@ -127,11 +136,17 @@ export class Lighting {
       g.fillStyle = "#000";
       g.fillRect(0, 0, width, height);
       g.translate(-x, -y);
+      g.scale(W / terrain.high.w, H / terrain.high.h);
+      g.lineWidth = OVER * (terrain.high.w / W);
+      for (const code of lit) {
+        g.strokeStyle = want.get(code)!;
+        g.stroke(terrain.path(code));
+      }
       for (const code of order) {
         g.fillStyle = want.get(code) ?? "#000";
         g.fill(terrain.path(code));
       }
-      p.paste(this.countries, x, H - y - height, gl.RG, c);
+      p.paste(this.countries, x, H - y - height, gl.RGBA, c);
     }
   }
   private box(codes: string[]) {
