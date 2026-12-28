@@ -1,7 +1,6 @@
 # Web hosting
 
-The web version is at https://everywhereiglow.app. It is moving from GitHub Pages to Cloudflare
-([#58](https://github.com/XDGFX/everywhere-i-glow/issues/58)). Until [the move](#the-move) is done, Pages serves it.
+The web version is at https://everywhereiglow.app, on Cloudflare.
 
 Every push to `main` builds and publishes it through `.github/workflows/web.yml`. To publish again without a push, run that
 workflow by hand. To go back, revert the commit on `main`, but [keep the mailbox](#going-back). A failed build leaves the last version up.
@@ -35,7 +34,7 @@ There are two Workers. Both are static files, apart from `/sync` on the first, w
 
 - **Try it here:** `bun run build`, then `bunx wrangler dev --env=""`.
 - **Code:** `worker/index.ts` only runs for the paths in `assets.run_worker_first`. The page and wrong addresses are
-  served without it, so they stay free. Syncing needs the page and `/sync` at the same address, so it doesn't work at `try.`
+  served without it, so they stay free. Syncing needs the page and `/sync` at the same address.
 - **No `_headers` file:** the defaults make browsers check for a new version on each visit. Don't add `no-transform` to keep
   Cloudflare's hands off the page: it also turns off compression, and the page would be 6.3 MB instead of 4.3 MB.
 
@@ -75,8 +74,8 @@ it deletes everyone's synced maps for good.
 
 ### Checking what is added
 
-`bun scripts/check-site.ts <address> [folder]` compares what an address serves with a build. The workflow runs it after each deploy, against
-the address in the repository variable `CLOUDFLARE`. By hand, compare with the workflow's files, because a Mac packs the towns differently:
+`bun scripts/check-site.ts <address> [folder]` compares what an address serves with a build. The workflow runs it after each deploy.
+By hand, compare with the workflow's files, because a Mac packs the towns differently:
 `gh run download <run> -n site -D <folder>`. A run from Europe, or through a VPN there, can't see [Web Analytics](#privacy), which Cloudflare leaves out for visitors there.
 
 It allows Web Analytics and Network Error Logging, and fails on anything else. If it does, turn off what matches in the dashboard. Cloudflare turns some of these on by itself for free domains:
@@ -126,18 +125,18 @@ as long as the two MX records and the SPF record are copied there. The forwards 
 offers to fix DNS no longer do anything. To test it, send
 through Resend: Gmail hides a message sent from the same account it forwards to, even under another address. If it ever stops working, Cloudflare Email Routing is free and does the same job with its own records.
 
-## The move
+## GitHub Pages
 
-The steps for switching, and for going back, are in a comment on [#58](https://github.com/XDGFX/everywhere-i-glow/issues/58).
-The workflow's `cloudflare` job is skipped until the repository variable `CLOUDFLARE` is set, so Pages is unaffected before then.
+Pages was the host until 28 December 2026. Nothing publishes to it now, but `xdgfx.github.io/everywhere-i-glow` redirects only
+because the repo's Pages settings name the domain, so leave Pages and its custom domain set up. The workflow checks that redirect.
 
-`xdgfx.github.io/everywhere-i-glow` redirects only because the repo's Pages settings name the domain, so leave Pages and its
-custom domain set up after the move, even though it no longer publishes.
+Going back to Pages starts with reverting the commit that stopped publishing to it. The remaining steps are in a comment on
+[#58](https://github.com/XDGFX/everywhere-i-glow/issues/58). Its certificate for the domain runs out on 27 March 2027 and may not renew.
+Syncing wouldn't work there, as Pages can't run `/sync`.
 
 ## Privacy
 
-GitHub [logs visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
-Cloudflare handles them too, and [shows the owner](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/)
+Cloudflare handles visitors' IP addresses, and [shows the owner](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/)
 visit counts and countries, and the addresses of requests it treats as threats. `PRIVACY.md` says so.
 
 The website also has [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) and Network Error Logging, both
@@ -151,5 +150,4 @@ turned on in the dashboard. Web Analytics must stay on "Enable, excluding visito
 
 ## Limits
 
-Pages has a [soft limit of 100 GB a month](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits),
-roughly 23,000 first visits at 4.3 MB each. Cloudflare has none for static files.
+Cloudflare has none for static files. Syncing's are in [Syncing devices](sync.md).
