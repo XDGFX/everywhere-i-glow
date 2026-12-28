@@ -7,5 +7,5 @@ set --
 if [ -f "$keys/signing.properties" ]; then
   set -- --secret "id=key,src=$keys/release.jks" --secret "id=signing,src=$keys/signing.properties"
 fi
-docker build -f android/Dockerfile "$@" --output dist/apk .
+docker build -f android/Dockerfile --build-arg "SYNC=${SYNC:-}" "$@" --output dist/apk .
 ls -l dist/apk

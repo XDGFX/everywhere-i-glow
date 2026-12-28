@@ -16,6 +16,7 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 - `faint` (not remembered) and `when` (free text) are left out when unset.
 - `name` is the town the person picked, and `lat` and `lon` are its area's best-known town. On opening
   or restoring, each light moves to the nearest area, so the list of areas can change.
+- `sync` is only there while [syncing](sync.md): when each area last changed, including ones since removed. Copies saved by hand leave it out.
 - Unknown fields are ignored. Older backups have a `spread`, which is no longer used.
 
 ## Where it lives
@@ -26,7 +27,7 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 | Before the last change | `files/trips/previous.json` | `have-been.v1.previous` |
 | Couldn't be read | `files/trips/damaged-*.json` | `have-been.damaged.*` |
 
-Whether music and sounds are on is `have-been.sound` in local storage on both, and is never backed up.
+The code for [syncing](sync.md) is `have-been.sync` in local storage on both, and is never backed up. Whether music and sounds are on is `have-been.sound` in local storage on both, and is never backed up.
 
 If the map can't be read, the previous version opens instead. Damaged files are moved aside, never
 deleted or overwritten.
@@ -37,7 +38,7 @@ there's a place on the map, the web version suggests the Home Screen, and takes 
 
 ## Maps in links
 
-`src/carry.ts` packs a map into about 7 characters a place, and `src/ui/move.ts` uses that in three ways:
+`src/carry.ts` packs a map into about 7 characters a place, and `src/ui/move.ts` uses that in three ways. Codes for [syncing](sync.md) come the same way, as `#sync=` or `everywhereiglow://sync/`:
 
 | From | To | How |
 |---|---|---|
@@ -74,7 +75,7 @@ in the address while its map is showing, so reloading shows it again.
 ## Backups
 
 - **By hand:** Save a copy and Restore, in Settings, use Android's own file screens, or the browser's on
-  the web. Restoring replaces the whole map, and can be undone until the next change or restart. So can an
+  the web. Restoring replaces the whole map, on every device if they're synced, and can be undone until the next change or restart. So can an
   [import](import-file.md), which adds to the map instead.
 - **Moving to a new phone:** Android's phone-to-phone copy includes the map. Android has no setting
   to require encryption for that.

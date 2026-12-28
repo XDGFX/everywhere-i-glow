@@ -1,7 +1,7 @@
 # Building the Android app
 
 The app in `android/` is one Kotlin activity that shows `dist/index.html`, the same page as the web
-version. It has no libraries and no internet permission.
+version. It has no libraries. Its internet permission is only for [syncing](sync.md): the app answers every other request itself.
 
 ## Building and installing
 
@@ -23,7 +23,7 @@ before it reaches open testing or production, choose **Change key** and give it 
 phones with an APK from here can never update from Play without uninstalling, which deletes their trips.
 
 The web version doesn't mention the app until `ON_PLAY` in `src/ui/move.ts` is true. Turn it on once the Play page is
-public and the version there can open `everywhereiglow://map/` links (`arrived` in `MainActivity.kt`).
+public and the version there can open `everywhereiglow://map/` and `everywhereiglow://sync/` links (`sentIn` in `MainActivity.kt`).
 
 ## Signing key
 

@@ -107,7 +107,7 @@ function light(some: Light[]) {
   if (!trouble) toast(`Lit up ${places(some.length)}.`, canUndo() ? { name: "Undo", go: undo } : undefined);
 }
 export function undo() {
-  undoMap();
+  if (!undoMap()) return toast("There's been a change since, so it can't be undone.");
   home();
   if (!trouble) toast(`Your map is back to its ${places(lights.length)}.`);
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No INTERNET permission, so Android itself stops the app sending anything. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for syncing devices, which is off until someone turns it on. Page.shouldInterceptRequest and the page's content security policy block the rest. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- For patterns that can be felt. Nobody is asked about it. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <application
@@ -21,12 +22,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- A map handed over by the web version, on the same phone. -->
+            <!-- A map or a sync code handed over by the web version, on the same phone. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="everywhereiglow" android:host="map" />
+                <data android:scheme="everywhereiglow" android:host="sync" />
             </intent-filter>
         </activity>
     </application>

@@ -15,11 +15,11 @@ declare global {
   interface Window { Android?: Shelf & { export(name: string, text: string): void; playing(): boolean; feel(what: Feel, strength: number): void;
     /** Opens the share sheet. */
     share(link: string): void;
-    /** A map the browser handed over, once. */
+    /** What the browser handed over, once: `map=` or `sync=`, as after `#` on the web. */
     arrived(): string | null | undefined } }
 }
 
-const KEYS: Record<Slot, string> = { trips: "have-been.v1", previous: "have-been.v1.previous" };
+export const KEYS: Record<Slot, string> = { trips: "have-been.v1", previous: "have-been.v1.previous" };
 const browser: Shelf = {
   read: (slot) => localStorage.getItem(KEYS[slot]),
   write(text) {
@@ -53,6 +53,8 @@ export function openTrips<T>(parse: (text: string) => T): Opened<T> {
 }
 /** Whether there is a map here already, without opening it. */
 export const hasTrips = () => { try { return shelf.read("trips") != null; } catch { return false; } };
+/** The map as it was last saved, perhaps by another tab. */
+export const readTrips = () => shelf.read("trips");
 export const saveTrips = (text: string) => shelf.write(text);
 
 /** On Android, a window "exported" event says whether the file was written. */

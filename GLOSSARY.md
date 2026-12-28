@@ -31,6 +31,17 @@ How far a light carries on its own, set by its stay and the size of its country.
 A stay the person can't recall, usually from childhood. It glows blue and never counts.
 _Avoid_: Faint, forgotten
 
+**Synced map**:
+One person's map, kept the same on their devices through an encrypted copy. Each area takes its newest change.
+_Avoid_: Account, cloud map, shared map (that is for someone else to look at)
+
+**Code**:
+The secret that opens a synced map. Whoever has it can see and change the map.
+_Avoid_: Password, key, recovery phrase
+
+**Mailbox**:
+Where a synced map's encrypted copy is kept, on Cloudflare. It can't read the map. In the app it's called the synced copy.
+
 **Country**:
 One of the 197 that count: the UN's 193 members, its two observers (Palestine and the Vatican), Taiwan and Kosovo. Other places, such as Greenland, can be lit but don't count.
 _Avoid_: Nation, state

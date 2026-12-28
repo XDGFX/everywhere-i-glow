@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "bun build.ts",
-    "android": "android/build.sh"
+    "android": "android/build.sh",
+    "sync": "SYNC=ws://localhost:8787/sync bun build.ts && WRANGLER_SEND_METRICS=false wrangler dev --port 8787",
+    "test": "bun test test"
   },
   "devDependencies": {
     "@fontsource-variable/figtree": "^6.0.0",

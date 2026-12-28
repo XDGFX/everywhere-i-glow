@@ -25,7 +25,7 @@ the address stays the same. That is why the Worker has no `workers.dev` address.
 
 ## Cloudflare
 
-There are two Workers, and both are only static files. Cloudflare
+There are two Workers. Both are static files, apart from `/sync` on the first, where [devices sync](sync.md). Cloudflare
 [doesn't charge for or limit those](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), up to 25 MB a file.
 
 | Worker | Config | Address | Deployed by |
@@ -34,8 +34,8 @@ There are two Workers, and both are only static files. Cloudflare
 | `everywhere-i-glow-www` | `www/wrangler.jsonc` | `www.everywhereiglow.app`, which redirects | by hand, if it ever changes |
 
 - **Try it here:** `bun run build`, then `bunx wrangler dev --env=""`.
-- **Adding code (#59):** set `main`, and list the code's paths in `assets.run_worker_first`. The page and wrong addresses are
-  still served without running it, so they stay free.
+- **Code:** `worker/index.ts` only runs for the paths in `assets.run_worker_first`. The page and wrong addresses are
+  served without it, so they stay free. Syncing needs the page and `/sync` at the same address, so it doesn't work at `try.`
 - **No `_headers` file:** the defaults make browsers check for a new version on each visit. Don't add `no-transform` to keep
   Cloudflare's hands off the page: it also turns off compression, and the page would be 6.3 MB instead of 4.3 MB.
 

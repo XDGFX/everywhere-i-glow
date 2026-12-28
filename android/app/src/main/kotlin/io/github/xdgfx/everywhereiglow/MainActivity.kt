@@ -27,7 +27,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
-/** The page's made-up address. Nothing is ever fetched from it. */
+/** The page's made-up address. Nothing is ever fetched from it. The mailbox in worker/ knows the app by it. */
 private const val HOME = "https://everywhere-i-glow.invalid/"
 private const val EXPORT = 1
 private const val IMPORT = 2
@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     private var exporting: String? = null
     private var importing: ValueCallback<Array<Uri>>? = null
 
-    /** A map from the web version that the page hasn't taken yet. */
+    /** A map or a sync code from the web version that the page hasn't taken yet, as `map=` or `sync=`. */
     private val arriving = AtomicReference<String?>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +51,7 @@ class MainActivity : Activity() {
         files = TripFiles(File(filesDir, "trips"))
         // Reopening from recent apps repeats the last intent, which has been dealt with.
         val again = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (!again) arriving.set(mapIn(intent))
+        if (!again) arriving.set(sentIn(intent))
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
         touch = Touch(web)
@@ -83,11 +83,11 @@ class MainActivity : Activity() {
         web.loadUrl(HOME)
     }
 
-    private fun mapIn(intent: Intent) = intent.data?.takeIf { it.scheme == "everywhereiglow" }?.lastPathSegment
+    private fun sentIn(intent: Intent) = intent.data?.takeIf { it.scheme == "everywhereiglow" }?.let { "${it.host}=${it.lastPathSegment}" }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        arriving.set(mapIn(intent) ?: return)
+        arriving.set(sentIn(intent) ?: return)
         web.evaluateJavascript("dispatchEvent(new Event('arrived'))", null)
     }
 
