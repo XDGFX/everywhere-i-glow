@@ -1,0 +1,14 @@
+// The web version on Cloudflare: see docs/reference/web-hosting.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "everywhere-i-glow",
+  "compatibility_date": "2026-12-22",
+  // Maps belong to their address, so there is no second one on workers.dev.
+  "workers_dev": false,
+  "preview_urls": false,
+  // The route is set once in Cloudflare, not here, so the publishing token needs no access to the domain.
+  "assets": {
+    "directory": "dist/site",
+    "not_found_handling": "404-page"
+  }
+}
