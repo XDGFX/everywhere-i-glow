@@ -54,6 +54,14 @@ So, where to next?
 Hello, world! This is the very first version of Everywhere I Glow. Add the places you’ve been and light up your globe.
 ```
 
+## What's new in 0.8.0
+
+```text
+Keep the same map on your phone and computer: turn on syncing in Settings. There’s no account, and it’s encrypted so that only your devices can read it.
+
+You can also share your map as a link, for anyone to look around.
+```
+
 ## Answers for the Console
 
 | | |
