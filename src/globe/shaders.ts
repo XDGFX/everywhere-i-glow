@@ -388,7 +388,9 @@ uniform vec2 dawn;
 uniform vec2 px,mid;
 uniform float rad;
 uniform mat3 turn;
-uniform int still;
+// Where in each pixel to look, and how much this look counts towards the picture.
+uniform vec2 nudge;
+uniform float share;
 out vec4 o;
 vec3 C(int h){
   vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.;
@@ -563,13 +565,13 @@ vec3 shade(vec2 f){
       float key=max(cosw,0.)*sun;
       float own=0., allowed=0., whole=0., veil=0.;
       if(is>0.){
-        vec2 m=textureLod(mine,u,0.).rg;
-        if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99) m=smoothTex(mine,u).rg;
+        vec3 m=textureLod(mine,u,0.).rgb;
+        if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99||m.z>.01&&m.z<.99) m=smoothTex(mine,u).rgb;
         float new_=smoothstep(.3,.6,m.y-m.x), reached=smoothstep(0.,-.004,acos(clamp(dot(w,flood.xyz),-1.,1.))-flood.w);
         own=max(smoothstep(.3,.6,m.x),new_*max(filling.x,reached))*is;
         whole=max(smoothstep(.3,.6,min(m.x,m.y)),new_*filling.y*reached);
         veil=new_*filling.z*(1.-reached);
-        allowed=max(smoothstep(.06,.15,m.x),new_);
+        allowed=max(smoothstep(.3,.6,m.z),new_);
       }
       float woken=dawn.y>=1.?1.:step(fract((atan(w.y,w.x)-dawn.x)/(2.*PI)),dawn.y);
       own*=woken;
@@ -578,8 +580,7 @@ vec3 shade(vec2 f){
       // Lit ground stands a step above the rest, and its shadow falls away from the sun.
       if(is>0.&&been<1.&&dawn.y>=1.){
         vec2 k=toUv(normalize(w+normalize(L-w*dot(w,L))*.011));
-        vec2 m=textureLod(mine,k,0.).rg;
-        key*=1.-.85*(1.-been)*(1.-veil)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,k,0.).a,blend))*smoothstep(.06,.15,max(m.x,m.y))*smoothstep(DEEP+.03,DEEP+.2,level(k));
+        key*=1.-.85*(1.-been)*(1.-veil)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,k,0.).a,blend))*smoothstep(.3,.6,textureLod(mine,k,0.).b)*smoothstep(DEEP+.03,DEEP+.2,level(k));
       }
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));
       vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
@@ -631,19 +632,8 @@ void main(){
 #else
 // How much sun reaches the sea here is kept beside the colour, for the glitter to be laid on afterwards.
 void main(){
-  vec2 f=gl_FragCoord.xy;
-  vec3 c=vec3(0);
-  float g=0.;
-  if(still==1){
-    for(int i=0;i<4;i++){
-      c+=shade(f+(i==0?vec2(-.375,-.125):i==1?vec2(.125,-.375):i==2?vec2(.375,.125):vec2(-.125,.375)))*.25;
-      g+=glint*.25;
-    }
-  } else {
-    c=shade(f);
-    g=glint;
-  }
-  o=vec4(c,g);
+  vec3 c=shade(gl_FragCoord.xy+nudge);
+  o=vec4(c,glint)*share;
 }
 #endif
 `;
@@ -659,8 +649,7 @@ void main(){
   float d=acos(clamp(dot(w,pos),-1.,1.)), bright=pool(d,reach,blend);
   if(bright<=0.) discard;
   float in_=step(d,reach)*smoothstep(.5,.8,textureLod(high,uv,1.).r);
-  vec2 m=smoothstep(.06,.15,texture(mine,uv).rg);
-  o=faint==1?vec4(0,bright,0,0):vec4(in_*max(m.r,m.g),0,bright*heat,bright);
+  o=faint==1?vec4(0,bright,0,0):vec4(in_*smoothstep(.3,.6,texture(mine,uv).b),0,bright*heat,bright);
 }
 `;
 
@@ -817,7 +806,9 @@ uniform float dot_;
 uniform sampler2D land,high,wide;
 uniform vec2 px,mid;
 uniform float unit,yaw,blend;
-uniform int still,count,visited,whole;
+uniform int count,visited,whole;
+uniform vec2 nudge;
+uniform float share;
 uniform vec3 flood;
 uniform vec4 lamp[${LAMPS}];
 uniform vec4 bead_[${LAMPS}];
@@ -928,11 +919,7 @@ vec4 shade(vec2 f){
   return vec4(tone(c)*(1.+rough*tooth(vec3(p,w.z),unit/dot_)),1.);
 }
 void main(){
-  vec2 f=gl_FragCoord.xy;
-  vec4 c=vec4(0);
-  if(still==1) for(int i=0;i<4;i++) c+=shade(f+(i==0?vec2(-.375,-.125):i==1?vec2(.125,-.375):i==2?vec2(.375,.125):vec2(-.125,.375)))*.25;
-  else c=shade(f);
-  o=c;
+  o=shade(gl_FragCoord.xy+nudge)*share;
 }
 `;
 

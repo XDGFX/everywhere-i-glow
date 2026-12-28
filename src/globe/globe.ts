@@ -4,7 +4,7 @@ import { BLEND, type Light } from "../light";
 import { TINY, coast } from "../outlines";
 import { Ball } from "./ball";
 import { Lighting } from "./lighting";
-import { Painter, type Tex } from "./painter";
+import { LOOKS, Painter, pixels, webgl, type Tex } from "./painter";
 import { Relief, type View } from "./relief";
 import { SHADERS } from "./shaders";
 import { Terrain } from "./terrain";
@@ -69,8 +69,8 @@ export class Globe {
   private edge = 0;
 
   constructor(readonly canvas: HTMLCanvasElement, private lights: () => Light[]) {
-    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
-    if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")))
+    const gl = webgl(canvas, { alpha: false, powerPreference: "high-performance" });
+    if (!gl)
       throw new Error("Everywhere I Glow can't draw its globe here. It needs WebGL 2.");
     this.p = new Painter(gl);
     // Programs are made alongside everything else, if they are all asked for first.
@@ -366,10 +366,19 @@ export class Globe {
     if (turning || rising || this.acts.size) this.stirred = now;
     this.moving = now - this.stirred < 140;
     this.pass(now);
-    this.paint();
-    if (this.moving) this.frame = requestAnimationFrame(this.tick);
-    else this.onRest();
+    if (this.moving) {
+      this.paint();
+      this.frame = requestAnimationFrame(this.tick);
+    } else {
+      this.sharpen(0);
+      this.onRest();
+    }
   };
+  /** Takes one look a frame, so that a touch never waits for all of them. The last moving picture stays up meanwhile. */
+  private sharpen(look: number) {
+    this.paint([look]);
+    if (look < LOOKS.length - 1) this.frame = requestAnimationFrame(() => this.sharpen(look + 1));
+  }
   /** Looks for a new country in the middle, a few times a second. */
   private pass(now: number) {
     if (this.up < -0.5 || this.sweeping[1] < 1 || (this.under && now - this.under.at < 150)) return;
@@ -383,11 +392,17 @@ export class Globe {
     this.frame = requestAnimationFrame(() => this.paint());
   }
 
-  private paint() {
-    const { p, canvas, terrain, relief, lighting } = this, { gl } = p, scale = window.devicePixelRatio || 1;
-    const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
+  /** Draws a moving picture with one look at each pixel. At rest it takes four, which can be spread over several calls. */
+  private paint(looks = [...LOOKS.keys()]) {
+    // The glitter mustn't be laid on a picture that is only part drawn.
+    clearTimeout(this.lap);
+    const { p, canvas, terrain, relief, lighting } = this, { gl } = p, { w, h, scale } = pixels(canvas);
     if (!this.ready || !w || !h) return;
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    if (canvas.width !== w || canvas.height !== h) {
+      // Which wipes it, so there is no picture to leave up.
+      Object.assign(canvas, { width: w, height: h });
+      looks = [...LOOKS.keys()];
+    }
     this.fit(w, h);
     const rad = this.radius * this.ball.zoom * scale, mid: [number, number] = [w / 2, h * (1 - MIDDLE + this.up)];
     this.drawn = { w, h, mid, rad };
@@ -395,7 +410,7 @@ export class Globe {
     if (raised) relief.update(this.view, lod);
 
     const { axes } = this.ball;
-    const surface = (scouting: boolean, by: number, scouted: boolean) => {
+    const surface = (scouting: boolean, by: number, scouted: boolean, nudge: readonly [number, number] = [0, 0], share = 1) => {
       const u = p.use(scouting ? SHADERS.scout : SHADERS.main);
       u.tex("high", raised ? relief.high : terrain.high);
       u.tex("tall", raised ? relief.tall : terrain.tall);
@@ -414,7 +429,8 @@ export class Globe {
       u.f("mid", mid[0] * by, mid[1] * by);
       u.f("rad", rad * by);
       u.turn("turn", axes);
-      u.i("still", this.moving ? 0 : 1);
+      u.f("nudge", ...nudge);
+      u.f("share", share);
       u.f("morning", ...this.morning);
       u.f("flood", ...lighting.flood);
       u.f("filling", ...lighting.filling);
@@ -424,9 +440,20 @@ export class Globe {
     if (this.moving) {
       p.into(this.scout!);
       surface(true, 0.25, false);
+      p.into(this.stack[0]);
+      surface(false, 1, true);
+    } else {
+      p.into(this.stack[0]);
+      if (looks[0] === 0) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (const i of looks) surface(false, 1, false, LOOKS[i], 1 / LOOKS.length);
+      gl.disable(gl.BLEND);
+      if (looks.at(-1) !== LOOKS.length - 1) return;
     }
-    p.into(this.stack[0]);
-    surface(false, 1, this.moving);
 
     // The picture's alpha says where the sea glitters, so nothing after the surface may touch it.
     gl.colorMask(true, true, true, false);
@@ -438,7 +465,6 @@ export class Globe {
     const low = (h - mid[1] + rad * 1.02) / scale;
     if (low !== this.edge) this.onEdge((this.edge = low));
     this.finish();
-    clearTimeout(this.lap);
     if (!this.moving) this.lap = setTimeout(this.idle, 33);
   }
 
