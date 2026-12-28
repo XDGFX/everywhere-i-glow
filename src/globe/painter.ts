@@ -10,6 +10,29 @@ type Uniform = {
   turn(name: string, axes: number[][]): void;
 };
 
+/** Looking at four spots in every pixel smooths edges. Each look adds a quarter to the picture. */
+export const LOOKS = [[-0.375, -0.125], [0.125, -0.375], [0.375, 0.125], [-0.125, 0.375]] as const;
+
+/** A canvas's size on screen, in the screen's own pixels. `clientWidth` is rounded, which can be a pixel out. */
+export function pixels(canvas: HTMLCanvasElement) {
+  const scale = window.devicePixelRatio || 1;
+  // A hidden one has no size, and its style would only say "100%".
+  if (!canvas.clientWidth) return { w: 0, h: 0, scale };
+  const { width, height } = getComputedStyle(canvas);
+  return { w: Math.round(parseFloat(width) * scale), h: Math.round(parseFloat(height) * scale), scale };
+}
+
+/**
+ * A canvas's WebGL. If the system takes it away, as phones do when short of memory, everything drawn from is lost with
+ * it. The page starts again once it is back, as trips are always saved by then.
+ */
+export function webgl(canvas: HTMLCanvasElement, options: WebGLContextAttributes) {
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => location.reload());
+  const gl = canvas.getContext("webgl2", { antialias: false, depth: false, ...options });
+  return gl && (gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float")) ? gl : null;
+}
+
 /** The parts of WebGL the globe uses: programs made when first needed, textures, and drawing over a whole texture. */
 export class Painter {
   private made = new Map<string, { p: WebGLProgram; set: Uniform; start(): void }>();
