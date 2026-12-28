@@ -36,9 +36,12 @@ button,input{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-/* Far enough in that a cut edge never clips the ring. */
-:is(.field,.go,.quiet,.line,.toast):focus-visible{outline-offset:-8px}
-:is(.go,.toast):focus-visible{outline-color:var(--dark)}
+/* Cut paper is ringed along its own cut, as its clip-path would trim an outline. Each path repeats that clip-path, which hides the stroke's outer half. */
+:is(.field,.go,.quiet,.line,.toast):focus-visible{outline-color:transparent;background-size:100% 100%}
+.field:focus-visible{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><g fill='none'><path d='M0 5.8 60 0 100 3.8 99.4 100 40 97 .6 100Z' stroke='%23ffd18a' stroke-width='5' vector-effect='non-scaling-stroke'/></g></svg>")}
+:is(.quiet,.line):focus-visible{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><g fill='none'><path d='M0 7.7 52 0 100 5.8 99 100 47 95 1 99Z' stroke='%23ffd18a' stroke-width='5' vector-effect='non-scaling-stroke'/></g></svg>")}
+.go:focus-visible{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><g fill='none'><path d='M0 7.7 52 0 100 5.8 99 100 47 95 1 99Z' stroke='%233a2a63' stroke-width='11' vector-effect='non-scaling-stroke'/><path d='M0 7.7 52 0 100 5.8 99 100 47 95 1 99Z' stroke='%23ffd18a' stroke-width='6' vector-effect='non-scaling-stroke'/></g></svg>")}
+.toast:focus-visible{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><g fill='none'><path d='M0 8 45 0 100 10 99 100 50 96 1 99Z' stroke='%233a2a63' stroke-width='11' vector-effect='non-scaling-stroke'/><path d='M0 8 45 0 100 10 99 100 50 96 1 99Z' stroke='%23fdf0ea' stroke-width='6' vector-effect='non-scaling-stroke'/></g></svg>")}
 h1,h2,p{margin:0}
 .soft{color:var(--soft)}
 .num{font-variant-numeric:tabular-nums}
