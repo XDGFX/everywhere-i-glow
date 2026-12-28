@@ -151,10 +151,6 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setAside(slot: String) = files.setAside(slot)
 
-        /** Whether the phone is on silent, which by itself only quietens calls and notifications. */
-        @JavascriptInterface
-        fun silent(): Boolean = getSystemService(AudioManager::class.java).ringerMode == AudioManager.RINGER_MODE_SILENT
-
         /** Whether anything is already playing, such as their own music. */
         @JavascriptInterface
         fun playing(): Boolean = getSystemService(AudioManager::class.java).isMusicActive

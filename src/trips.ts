@@ -12,7 +12,7 @@ type Shelf = {
 export type Feel = "tick" | "gather" | "light" | "burst" | "sticker" | "glint" | "lift" | "land" | "dark";
 /** The Android side is `Bridge` in MainActivity.kt. */
 declare global {
-  interface Window { Android?: Shelf & { export(name: string, text: string): void; silent(): boolean; playing(): boolean; feel(what: Feel, strength: number): void;
+  interface Window { Android?: Shelf & { export(name: string, text: string): void; playing(): boolean; feel(what: Feel, strength: number): void;
     /** A map the browser handed over, once. */
     arrived(): string | null | undefined } }
 }
