@@ -54,10 +54,13 @@ about the app, such as how many people installed it and whether it crashed, but 
 The web version, at [everywhereiglow.app](https://everywhereiglow.app), works the same way: your map stays in your browser,
 and I can't see it. There is no account, and there are no adverts, analytics or cookies. Files you import are read in your browser.
 
-- **Opening the page.** It's hosted on GitHub Pages. Like any web host, GitHub sees your IP address when your browser
-  fetches the page, and [logs it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
-  [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-  covers that. I can't see those logs. Once open, the page is blocked from sending your map anywhere.
+- **Opening the page.** It's moving from GitHub Pages to Cloudflare, so either may send it to you. Like any web host, they
+  see your IP address when your browser fetches the page. [GitHub logs it for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
+  and I can't see those logs. Cloudflare shows me figures about visits, such as how many there were and from which
+  countries, and these can include IP addresses.
+  [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and
+  [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) cover the rest. Once open, the page is blocked
+  from sending your map anywhere.
 - **Keeping and deleting.** Your map isn't backed up unless you save a copy. Clearing this site's data in your browser
   deletes it, and some browsers do that by themselves if you don't visit for a while.
 
