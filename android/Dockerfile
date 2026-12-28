@@ -7,6 +7,7 @@ COPY build.ts ./
 COPY data data
 COPY scripts scripts
 COPY src src
+ARG SYNC
 RUN bun run build
 
 # Google only ships the Linux build tools for amd64.

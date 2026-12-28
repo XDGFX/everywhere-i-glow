@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src /*SYNC*/">
 <title>Everywhere I Glow</title>
 <meta name="theme-color" content="#31265f">
 <meta name="description" content="A private map of where you've been, lit up by how long you stayed">
@@ -84,7 +84,7 @@ canvas{display:block;touch-action:none}
 [data-kind=door] .body{height:58vh;max-height:none}
 [data-kind=door] .body,[data-kind=add] .body{--lid:22px}
 [data-kind=stats] .body{height:74vh;max-height:none;--lid:20px}
-[data-kind=settings] .body,[data-kind=keep] .body,[data-kind=app] .body,[data-kind=found] .body,[data-kind=share] .body{max-height:76vh}
+[data-kind=settings] .body,[data-kind=keep] .body,[data-kind=app] .body,[data-kind=found] .body,[data-kind=share] .body,[data-kind=sync] .body{max-height:76vh}
 header{display:flex;align-items:center;gap:4px;margin:0 0 12px -14px}
 header h1{font-size:22px;line-height:1.2;font-weight:600}
 h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
@@ -189,6 +189,7 @@ li::before{content:counter(step);flex:none;width:16px;font-weight:600;color:var(
 /* A map on its way to a phone */
 .code{width:min(248px,36vh);margin:18px auto 0;background:var(--ink);clip-path:polygon(0 1%,52% 0,100% 1.5%,99% 100%,47% 98.8%,1% 99.6%)}
 .code svg{display:block;width:100%;fill:var(--dark);shape-rendering:crispEdges}
+.secret{text-align:center;font-weight:600;letter-spacing:.04em;user-select:text;-webkit-user-select:text}
 .scan{margin:14px 0 4px;text-align:center;text-wrap:balance}
 
 /* Stats */

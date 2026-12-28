@@ -30,6 +30,8 @@ await same("/no/such/page", "404.html", 404, page);
 await same("/404.jpg", "404.jpg", 200, /^image\/jpeg$/);
 await same("/preview.jpg", "preview.jpg", 200, /^image\/jpeg$/);
 await same("/favicon.ico", "favicon.ico", 200, /^image\/(x-icon|vnd\.microsoft\.icon)$/);
+// Syncing's code answers here, and turns away anything that isn't a device.
+check("/sync is the mailbox", (await get(new URL("/sync", base))).status === 426);
 if (base.hostname === "everywhereiglow.app") {
   const goes = async (from: string, to: string) => { const r = await get(new URL(from)); check(`${from} goes to ${to}`, r.status === 301 && r.headers.get("location") === to, `${r.status} ${r.headers.get("location")}`); };
   await goes("https://www.everywhereiglow.app/a?b=c", "https://everywhereiglow.app/a?b=c");

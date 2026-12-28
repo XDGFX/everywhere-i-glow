@@ -42,6 +42,9 @@ Mark trips from when you were small and they’ll glow blue. They don’t count,
 Bring your old trips
 Import your Google Maps Timeline from an Android phone and choose which places to add.
 
+On your phone and your computer
+Turn on syncing to keep the same map on both. There’s no account, and it’s encrypted so that only your devices can read it.
+
 So, where to next?
 ```
 
@@ -61,7 +64,18 @@ Hello, world! This is the very first version of Everywhere I Glow. Add the place
 | App access | Everything is available without signing in |
 | Data safety: does the app collect or share any of the required user data types? | No |
 
-**Why "No" is right:** Google counts data as collected when an app sends it off the phone, and Everywhere I Glow has no internet
-permission. Its help pages don't mention Android's own backup. The app only allows that when it is end-to-end
-encrypted, which Google leaves out of what counts as collected. If the app ever gains internet access or a library that
-sends anything, these answers and `PRIVACY.md` have to change first.
+**Why "No" is still right with syncing:** the app has internet access, only for [syncing](../docs/reference/sync.md), which is off until
+someone turns it on. Google counts data as collected when an app sends it off the phone, but
+[not when it is end-to-end encrypted](https://support.google.com/googleplay/android-developer/answer/10787469), so that nobody
+but the sender and recipient can read it. Only the person's own devices have the key. The same goes for Android's backup, which the
+app only allows when it is end-to-end encrypted. Google says to declare IP addresses by what they're used for. Here they only carry
+the connection and limit how often one can connect, not find where someone is or who they are.
+
+**Before the first version with syncing goes on Google Play:**
+
+- Go through the Data safety form again. If Google sees the IP addresses differently, the likely answer is "Device or other IDs", collected,
+  optional, for "Fraud prevention, security, and compliance", encrypted in transit, not shared.
+- If it asks how to delete data: Settings → Sync your devices → Delete synced copy.
+- Check that the privacy policy on `main` is the one that covers syncing, and paste in the new full description.
+
+If the app ever sends anything else, or gains a library that does, these answers and `PRIVACY.md` have to change first.

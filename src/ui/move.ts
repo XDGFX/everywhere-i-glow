@@ -1,16 +1,17 @@
 import qrcode from "qrcode-generator";
 import { pack, unpackMap } from "../carry";
-import { hasSharedMap } from "../link";
+import { arrived, hasSharedMap, look } from "../link";
 import { backup, lights, places, restore, setDraft, trouble, viewing } from "../map";
 import { exportBackup } from "../trips";
 import { drop, open } from "./country";
 import { drawing, h, toast } from "./dom";
 import { bring, undo } from "./found";
 import { home } from "./home";
+import { asked } from "./sync";
 import { above, backButton, globe, hint, onBack, onGone, sheet, showing } from "./stage";
 import { leaveWelcome } from "./welcome";
 
-const APP = "io.github.xdgfx.everywhereiglow";
+export const APP = "io.github.xdgfx.everywhereiglow";
 export const PLAY = `https://play.google.com/store/apps/details?id=${APP}`;
 /** Whether the app is on Google Play yet. Until then, nothing on the web mentions it. */
 const ON_PLAY = false;
@@ -53,7 +54,7 @@ export function keep(from: () => void) {
   onBack(from);
 }
 
-function code(text: string) {
+export function code(text: string) {
   const qr = qrcode(0, "L"), edge = 4;
   qr.addData(text, "Byte");
   qr.make();
@@ -104,19 +105,17 @@ export function nudge() {
   return true;
 }
 
-/** A map that came in the link, or was handed to the Android app. Taken once. */
-function arrived() {
-  const text = window.Android ? window.Android.arrived() : new URLSearchParams(location.hash.slice(1)).get("map");
-  if (!text) return null;
-  if (!window.Android) history.replaceState(null, "", bareAddress());
-  return unpackMap(text);
-}
 /**
- * Takes in a map that has arrived, straight away if there's nothing here yet. `fresh` is when nothing has ever been saved.
+ * Takes in a map or a sync code that has arrived. A code is always asked about first. A map goes in straight away if there's nothing here yet. `fresh` is when nothing has ever been saved.
  * Returns what to do once the globe is in view, if there is anything.
  */
 export function land(fresh: boolean): (() => void) | undefined {
-  const came = arrived();
+  const { sync, map } = arrived();
+  if (sync) return () => {
+    tidy();
+    asked(sync);
+  };
+  const came = map ? unpackMap(map) : null;
   if (!came?.length) return;
   // The Home Screen opens the same address every time, so only its first is news.
   if (standalone && !fresh) return;
@@ -142,6 +141,7 @@ function tidy() {
 for (const e of ["arrived", "hashchange"]) addEventListener(e, () => {
   // A shared map and the person's own are never open in the same page.
   if (viewing || hasSharedMap()) return location.reload();
+  look();
   const then = land(false);
   if (!then) return;
   leaveWelcome();

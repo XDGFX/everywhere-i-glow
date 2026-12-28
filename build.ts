@@ -50,13 +50,15 @@ const fonts = (await Promise.all([
 
 const icon = Buffer.from(await Bun.file("src/touch-icon.png").arrayBuffer()).toString("base64");
 
+/** Where maps are synced. `SYNC=ws://localhost:8787/sync` tries it on this computer. */
+const sync = process.env.SYNC || "wss://everywhereiglow.app/sync";
 /** `tail` is run after the app, for checking it. */
 async function page(out: string, example: unknown, tail = "", entry = "src/main.ts") {
-  const data = { __PLACES__: places.map(({ at, ...p }) => p), __ZONES__: await Bun.file("data/zones.tsv").text(), __RECORDS__: await Bun.file("data/records.tsv").text(), __EXAMPLE__: example };
+  const data = { __PLACES__: places.map(({ at, ...p }) => p), __ZONES__: await Bun.file("data/zones.tsv").text(), __RECORDS__: await Bun.file("data/records.tsv").text(), __EXAMPLE__: example, __SYNC__: sync };
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)])) });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
-  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*FONTS*/", fonts).replace("/*ICON*/", icon).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, shelves })).replace("/*APP*/", () => js));
+  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*SYNC*/", sync).replace("/*FONTS*/", fonts).replace("/*ICON*/", icon).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, shelves })).replace("/*APP*/", () => js));
   console.log(out, Math.round(Bun.file(out).size / 1024), "KB");
 }
 await page("dist/index.html", null);
@@ -66,7 +68,10 @@ else if (process.argv[2]) await page("dist/check.html", null, await Bun.file(pro
 await Bun.write("dist/404.html", (await Bun.file("src/404.html").text()).replace("/*FONTS*/", (await Promise.all(["100", "600"].map((w) => face("Josefin Sans", `/josefin-sans/files/josefin-sans-latin-${w}`, w, LATIN)))).join("\n")));
 await Bun.write("dist/android/index.html", Bun.file("dist/index.html"));
 // Everything the web version publishes, and nothing else. Only its page allows Cloudflare Web Analytics, and only to load and report.
-const strict = "script-src 'unsafe-inline';", built = await Bun.file("dist/index.html").text();
-if (!built.includes(strict)) throw new Error("The page's content security policy has changed");
-await Bun.write("dist/site/index.html", built.replace(strict, () => "script-src 'unsafe-inline' https://static.cloudflareinsights.com; connect-src https://everywhereiglow.app/cdn-cgi/rum;"));
+let site = await Bun.file("dist/index.html").text();
+for (const [rule, extra] of [["script-src 'unsafe-inline'", "https://static.cloudflareinsights.com"], [`connect-src ${sync}`, "https://everywhereiglow.app/cdn-cgi/rum"]]) {
+  if (site.split(rule).length !== 2) throw new Error(`The page's content security policy should have "${rule}" once`);
+  site = site.replace(rule, () => `${rule} ${extra}`);
+}
+await Bun.write("dist/site/index.html", site);
 for (const f of ["dist/404.html", "src/404.jpg", "src/preview.jpg", "src/favicon.ico"]) await Bun.write(`dist/site/${f.split("/")[1]}`, Bun.file(f));

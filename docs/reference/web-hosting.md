@@ -4,7 +4,7 @@ The web version is at https://everywhereiglow.app. It is moving from GitHub Page
 ([#58](https://github.com/XDGFX/everywhere-i-glow/issues/58)). Until [the move](#the-move) is done, Pages serves it.
 
 Every push to `main` builds and publishes it through `.github/workflows/web.yml`. To publish again without a push, run that
-workflow by hand. To go back, revert the commit on `main`. A failed build leaves the last version up.
+workflow by hand. To go back, revert the commit on `main`, but [keep the mailbox](#going-back). A failed build leaves the last version up.
 
 The build puts what is published in `dist/site`, and nothing else is: the page, `404.html`, `404.jpg`, `preview.jpg` and `favicon.ico`.
 
@@ -25,7 +25,7 @@ the address stays the same. That is why the Worker has no `workers.dev` address.
 
 ## Cloudflare
 
-There are two Workers, and both are only static files. Cloudflare
+There are two Workers. Both are static files, apart from `/sync` on the first, where [devices sync](sync.md). Cloudflare
 [doesn't charge for or limit those](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), up to 25 MB a file.
 
 | Worker | Config | Address | Deployed by |
@@ -34,8 +34,8 @@ There are two Workers, and both are only static files. Cloudflare
 | `everywhere-i-glow-www` | `www/wrangler.jsonc` | `www.everywhereiglow.app`, which redirects | by hand, if it ever changes |
 
 - **Try it here:** `bun run build`, then `bunx wrangler dev --env=""`.
-- **Adding code (#59):** set `main`, and list the code's paths in `assets.run_worker_first`. The page and wrong addresses are
-  still served without running it, so they stay free.
+- **Code:** `worker/index.ts` only runs for the paths in `assets.run_worker_first`. The page and wrong addresses are
+  served without it, so they stay free. Syncing needs the page and `/sync` at the same address, so it doesn't work at `try.`
 - **No `_headers` file:** the defaults make browsers check for a new version on each visit. Don't add `no-transform` to keep
   Cloudflare's hands off the page: it also turns off compression, and the page would be 6.3 MB instead of 4.3 MB.
 
@@ -50,7 +50,28 @@ uses the top of the file, which has no address, so it leaves the claim alone. Th
 [Editor](https://developers.cloudflare.com/workers/authorization/workers/) on the Worker `everywhere-i-glow` alone. The workflow reads
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the `cloudflare` environment, which only `main` can use.
 
+Editor is [enough for Durable Objects](https://developers.cloudflare.com/workers/authorization/durable-objects/) too, and for the rate limit, which isn't
+a separate thing to have access to.
+
 Claiming needs the Wrangler login on Cal's Mac. That login can't change DNS records or the domain's settings; only the dashboard can.
+Claiming again is safe: `triggers deploy` uploads no code, so it leaves the mailbox alone, though it warns that `env.live` lacks the bindings.
+`wrangler deploy --env live` would really publish without them, and stop syncing.
+
+### Going back
+
+The page, the Worker's code and its bindings go live together, in one upload after the files. If that is refused, the last version stays up. If a
+later step or the check fails, the new version is already up.
+
+The first deploy with the mailbox [can't be undone](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/#bindings) with `wrangler rollback`, which only
+goes back as far as that one. A plain revert of it would also fail, because the mailbox's class can't just disappear. To take syncing out of the page,
+revert, but keep `worker/`, `src/wire.ts` and `wrangler.jsonc` as they were:
+
+```sh
+git revert --no-commit -m 1 <merge> && git checkout <merge> -- worker src/wire.ts wrangler.jsonc
+```
+
+Older pages open a synced map and ignore the rest of what is stored. Never add a `deleted_classes` migration to get a deploy through:
+it deletes everyone's synced maps for good.
 
 ### Checking what is added
 
@@ -70,7 +91,7 @@ It allows Web Analytics and Network Error Logging, and fails on anything else. I
 | Hidden links | AI Labyrinth |
 
 The page has no email addresses in it, so Email Address Obfuscation has nothing to change today. The page's content security policy
-blocks scripts from anywhere but Web Analytics, but not inline ones.
+blocks scripts from anywhere but Web Analytics, but not inline ones. It only lets the page connect to `/sync` and to where Web Analytics reports.
 
 Always Use HTTPS is worth turning on but not needed: browsers never use plain HTTP for `.app`.
 
@@ -122,10 +143,11 @@ visit counts and countries, and the addresses of requests it treats as threats. 
 The website also has [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/) and Network Error Logging, both
 turned on in the dashboard. Web Analytics must stay on "Enable, excluding visitor data in the EU", as `PRIVACY.md` promises.
 
-- Cloudflare adds the script to the page itself. `build.ts` allows it in the website's page only, so the Android app stays shut.
+- Cloudflare adds the script to the page itself. `build.ts` allows it in the website's page only, so the Android app can only connect to `/sync`.
 - The script reports the page's address without what follows `#`, where maps in links are. It also names the element that was
-  slowest to respond, by `id`, tag and class. Text and other attributes aren't sent.
-- That was checked on 28 December 2026 by running its version 2026.10.1 on the page. Cloudflare can change it at any time.
+  slowest to respond, was largest or moved most, by `id`, tag and class. Text and other attributes aren't sent, apart from the start of the largest picture's address.
+- That was checked on 28 December 2026 by running its version 2026.10.1 on the page, including while pairing with a link and with a code on screen.
+  Cloudflare can change it at any time, and it runs in the page, where it could read the map and the [sync code](sync.md#the-code).
 
 ## Limits
 

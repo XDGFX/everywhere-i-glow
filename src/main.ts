@@ -6,18 +6,22 @@ const progress = (share: number) => bar.style.setProperty("--n", String(share));
 const drawn = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 
 async function start() {
+  // First, so that a sync code is in the address for as short a time as possible.
+  const { look, sharedMap } = await import("./link");
+  look();
   progress(0.05);
   await drawn();
   await unpack();
   progress(0.15);
   await drawn();
-  const { open, view } = await import("./map"), { sharedMap } = await import("./link"), shared = sharedMap();
+  const { open, view } = await import("./map"), shared = sharedMap();
   if (shared) view(shared);
   const { say, trouble, fresh } = shared ? { say: "", trouble: false } : open();
   const { rise } = await import("./ui/opening"), { toast, warn } = await import("./ui/dom");
   const { bare, showing } = await import("./ui/stage"), { welcome } = await import("./ui/welcome");
   const { land } = await import("./ui/move"), landed = trouble || shared ? undefined : land(!!fresh), { lights } = await import("./map");
   if (shared) (await import("./ui/shared")).mark();
+  (await import("./sync")).start();
   if (trouble) warn(say);
   if (fresh && !lights.length) bare();
   await rise((share) => progress(0.15 + 0.85 * share), wake);

@@ -74,6 +74,7 @@ Open `dist/index.html` for an empty map, or `dist/example.html` for one with mad
 [the Android app](docs/reference/android-build.md).
 
 Your map stays on your device, apart from Android's own encrypted backup, copying it to a new phone, and anything you share.
+If you turn on syncing, your phone and computer keep the same map, encrypted so that only they can read it. There's no account.
 Here is the [privacy policy](PRIVACY.md).
 
 ## Licence and data
