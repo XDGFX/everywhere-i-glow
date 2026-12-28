@@ -6,9 +6,14 @@
   // Maps belong to their address, so there is no second one on workers.dev.
   "workers_dev": false,
   "preview_urls": false,
-  // The route is set once in Cloudflare, not here, so the publishing token needs no access to the domain.
   "assets": {
     "directory": "dist/site",
     "not_found_handling": "404-page"
+  },
+  // The address this same Worker answers at, claimed by hand with `wrangler triggers deploy --env live`. It is kept apart so
+  // that publishing, which uses the settings above, needs no permission over the domain. Never `wrangler deploy` these.
+  "env": {
+    "live": { "name": "everywhere-i-glow", "routes": [{ "pattern": "everywhereiglow.app", "custom_domain": true }] },
+    "try": { "name": "everywhere-i-glow", "routes": [{ "pattern": "try.everywhereiglow.app", "custom_domain": true }] }
   }
 }

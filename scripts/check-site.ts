@@ -26,7 +26,9 @@ await same("/favicon.ico", "favicon.ico", 200, /^image\/(x-icon|vnd\.microsoft\.
 if (base.hostname === "everywhereiglow.app") {
   const goes = async (from: string, to: string) => { const r = await get(new URL(from)); check(`${from} goes to ${to}`, r.status === 301 && r.headers.get("location") === to, `${r.status} ${r.headers.get("location")}`); };
   await goes("https://www.everywhereiglow.app/a?b=c", "https://everywhereiglow.app/a?b=c");
-  await goes("http://everywhereiglow.app/", "https://everywhereiglow.app/");
+  await goes("http://www.everywhereiglow.app/a", "https://everywhereiglow.app/a");
   await goes("https://xdgfx.github.io/everywhere-i-glow/", "https://everywhereiglow.app/");
+  // Not a failure: browsers never use plain HTTP for .app addresses.
+  if ((await get(new URL("http://everywhereiglow.app/"))).status !== 301) console.log("note http://everywhereiglow.app isn't sent to https");
 }
 if (failed) process.exit(1);

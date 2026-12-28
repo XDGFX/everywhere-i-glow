@@ -25,26 +25,56 @@ the address stays the same. That is why the Worker has no `workers.dev` address.
 
 ## Cloudflare
 
-`wrangler.jsonc` describes a Worker, `everywhere-i-glow`, that is only static files. Cloudflare
+There are two Workers, and both are only static files. Cloudflare
 [doesn't charge for or limit those](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), up to 25 MB a file.
 
-- **Try it here:** `bun run build`, then `bunx wrangler dev`.
-- **Check any address:** `bun scripts/check-site.ts <address> [folder]` compares what it serves with a build. A Mac packs the towns
-  differently from the Linux workflow, so for the live site use the workflow's files: `gh run download <run> -n site -D <folder>`.
+| Worker | Config | Address | Deployed by |
+|---|---|---|---|
+| `everywhere-i-glow` | `wrangler.jsonc` | `everywhereiglow.app` | every push to `main` |
+| `everywhere-i-glow-www` | `www/wrangler.jsonc` | `www.everywhereiglow.app`, which redirects | by hand, if it ever changes |
+
+- **Try it here:** `bun run build`, then `bunx wrangler dev --env=""`.
 - **Adding code (#59):** set `main`, and list the code's paths in `assets.run_worker_first`. The page and wrong addresses are
   still served without running it, so they stay free.
 - **No `_headers` file:** the defaults make browsers check for a new version on each visit. Don't add `no-transform` to keep
   Cloudflare's hands off the page: it also turns off compression, and the page would be 6.3 MB instead of 4.3 MB.
 
-The route `everywhereiglow.app/*` is left out of `wrangler.jsonc` on purpose. It is set once in Cloudflare, so the publishing
-token can update this one Worker and touch nothing else, including DNS.
+### Addresses and permissions
 
-### Settings that must stay off
+Each address is a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/): Cloudflare makes
+its DNS record and certificate. It refuses a name that already has an A, AAAA or CNAME record somebody else made
+([error 100117](https://github.com/cloudflare/workers-sdk/issues/9878)), even though Wrangler asks it to replace them. Delete those first.
 
-Cloudflare turns some of these on by itself for free domains. They add scripts or links to the page, or have browsers contact Cloudflare:
-Web Analytics (RUM), Email Address Obfuscation, Rocket Loader, Automatic HTTPS Rewrites, Network Error Logging, Speed Brain,
-Bot Fight Mode, AI Labyrinth and Zaraz. The content security policy in `src/index.html` would block the scripts from
-other addresses, but not inline ones. Always Use HTTPS stays on.
+The main Worker's address is in `env.live`, and is claimed once with `bunx wrangler triggers deploy --env live`. Publishing
+uses the top of the file, which has no address, so it leaves the claim alone. That way the token in GitHub has one permission:
+[Editor](https://developers.cloudflare.com/workers/authorization/workers/) on the Worker `everywhere-i-glow` alone. The workflow reads
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the `cloudflare` environment, which only `main` can use.
+
+Claiming needs the Wrangler login on Cal's Mac. That login can't change DNS records or the domain's settings; only the dashboard can.
+
+### Checking that nothing is added
+
+`bun scripts/check-site.ts <address> [folder]` compares what an address serves with a build. The workflow runs it after each deploy, against
+the address in the repository variable `CLOUDFLARE`. By hand, compare with the workflow's files, because a Mac packs the towns differently:
+`gh run download <run> -n site -D <folder>`. A run from Europe, or through a VPN there, can't see Web Analytics, which Cloudflare leaves out for visitors there.
+
+If it finds something, turn off what matches in the dashboard. Cloudflare turns some of these on by itself for free domains:
+
+| It finds | Turn off |
+|---|---|
+| `nel` or `report-to` header | Network Error Logging |
+| `speculation-rules` header | Speed Brain |
+| A `cloudflareinsights` script | Web Analytics → Manage site → Disable |
+| `email-decode` or `[email protected]` | Email Address Obfuscation |
+| `rocket-loader` | Rocket Loader |
+| `http:` links turned into `https:` | Automatic HTTPS Rewrites |
+| `/cdn-cgi/challenge-platform` or a cookie | Bot Fight Mode |
+| Hidden links | AI Labyrinth |
+
+The page has no email addresses in it, so Email Address Obfuscation has nothing to change today. The page's content security policy
+blocks scripts from other addresses, but not inline ones.
+
+Always Use HTTPS is worth turning on but not needed: browsers never use plain HTTP for `.app`.
 
 ## DNS
 
@@ -64,7 +94,8 @@ There is no AAAA, CAA, DMARC or DKIM record, and no DNSSEC.
 | TXT | (blank) | `v=spf1 include:_spf.porkbun.com ~all` |
 | TXT | `_github-pages-challenge-XDGFX` | `f963b37c49a6be1eb6611f2948dc9a` |
 
-The last record stops anyone else claiming the domain on GitHub, so keep it for as long as Pages is set up.
+The last record proves the domain is ours to GitHub. It isn't on Cloudflare, and needn't be: while this repo's Pages settings name the
+domain, nobody else's can.
 
 Email to the domain is forwarded by Porkbun. That
 [works with other nameservers](https://kb.porkbun.com/article/47-how-to-use-porkbun-email-when-your-dns-is-hosted-elsewhere)
@@ -74,9 +105,7 @@ offers to fix DNS no longer do anything. If it ever stops working, Cloudflare Em
 ## The move
 
 The steps for switching, and for going back, are in a comment on [#58](https://github.com/XDGFX/everywhere-i-glow/issues/58).
-The workflow's `cloudflare` job is skipped until the repository variable `CLOUDFLARE` is `on`, so Pages is unaffected before then.
-It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the `cloudflare` environment, which only `main` can use. The token
-has one permission: [Workers Editor](https://developers.cloudflare.com/workers/authorization/workers/) on this Worker alone.
+The workflow's `cloudflare` job is skipped until the repository variable `CLOUDFLARE` is set, so Pages is unaffected before then.
 
 `xdgfx.github.io/everywhere-i-glow` redirects only because the repo's Pages settings name the domain, so leave Pages and its
 custom domain set up after the move, even though it no longer publishes.

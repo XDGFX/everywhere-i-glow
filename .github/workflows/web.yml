@@ -44,15 +44,15 @@ jobs:
     steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # Skipped until the repository variable CLOUDFLARE is "on". It can't hold up or break the job above.
+  # Skipped until the repository variable CLOUDFLARE holds the address to check. It can't hold up or break the job above.
   cloudflare:
-    if: vars.CLOUDFLARE == 'on'
+    if: vars.CLOUDFLARE != ''
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
       name: cloudflare
-      url: https://everywhereiglow.app
+      url: ${{ vars.CLOUDFLARE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -63,8 +63,12 @@ jobs:
         with:
           name: site
           path: dist/site
-      - run: bunx wrangler deploy
+      - run: bunx wrangler deploy --env=""
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_SEND_METRICS: false
+      # From outside Europe, where Cloudflare would add its analytics script. The wait lets the new version spread.
+      - run: sleep 30 && bun scripts/check-site.ts "$ADDRESS"
+        env:
+          ADDRESS: ${{ vars.CLOUDFLARE }}
