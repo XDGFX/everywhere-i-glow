@@ -76,8 +76,8 @@ Always Use HTTPS is worth turning on but not needed: browsers never use plain HT
 
 ## DNS
 
-At Porkbun, which stays the registrar. This is every record as of 28 December 2026, for copying and for going back. TTLs are 600.
-There is no AAAA, CAA, DMARC or DKIM record, and no DNSSEC.
+Porkbun is the registrar. Cloudflare has answered for the domain since 28 December 2026. This is every record Porkbun had then, for
+going back. TTLs are 600. There is no AAAA, CAA or DMARC record, and no DNSSEC.
 
 | Type | Host | Answer |
 |---|---|---|
@@ -90,15 +90,20 @@ There is no AAAA, CAA, DMARC or DKIM record, and no DNSSEC.
 | MX | (blank) | `10 fwd1.porkbun.com` |
 | MX | (blank) | `20 fwd2.porkbun.com` |
 | TXT | (blank) | `v=spf1 include:_spf.porkbun.com ~all` |
+| TXT | `resend._domainkey` | the DKIM key, from Resend |
+| MX | `send` | `10 feedback-smtp.ap-northeast-1.amazonses.com` |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` |
+| CNAME | `rsend` | `send.forge.rmta.net` |
 | TXT | `_github-pages-challenge-XDGFX` | `f963b37c49a6be1eb6611f2948dc9a` |
 
-The last record proves the domain is ours to GitHub. It isn't on Cloudflare, and needn't be: while this repo's Pages settings name the
+The four before last are for sending mail from the domain through Resend. The last record proves the domain is ours to GitHub. It isn't on Cloudflare, and needn't be: while this repo's Pages settings name the
 domain, nobody else's can.
 
 Email to the domain is forwarded by Porkbun. That
 [works with other nameservers](https://kb.porkbun.com/article/47-how-to-use-porkbun-email-when-your-dns-is-hosted-elsewhere)
 as long as the two MX records and the SPF record are copied there. The forwards themselves are still changed at Porkbun, but its
-offers to fix DNS no longer do anything. If it ever stops working, Cloudflare Email Routing is free and does the same job with its own records.
+offers to fix DNS no longer do anything. To test it, send
+through Resend: Gmail hides a message sent from the same account it forwards to, even under another address. If it ever stops working, Cloudflare Email Routing is free and does the same job with its own records.
 
 ## The move
 
