@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.xdgfx.everywhereiglow"
         minSdk = 33
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.7.0"
+        versionCode = 12
+        versionName = "0.8.0"
     }
     sourceSets["main"].assets.directories.add("../../dist/android")
     if (signing.exists()) {
