@@ -52,6 +52,25 @@ there's a place on the map, the web version suggests the Home Screen, and takes 
   the same link every time, so it is ignored there once a map has been saved.
 - A page opened from a file has no address to share, so its QR code goes to Google Play without the map.
 
+## Shared maps
+
+**Settings, Share your map** makes a link that shows the map to whoever opens it. `src/link.ts` makes and reads it:
+
+```
+https://everywhereiglow.app/#see=AQOxzuCIBcV5gasBwRCDcgq7hEGs.4
+```
+
+- After `#see=` comes the packed map, without its `when` notes, then a full stop and how many places it has. A link that
+  was cut short doesn't match its number, so it's refused rather than shown as a smaller map.
+- 200 places is about 1,400 characters.
+- The web version shares its own address. The Android app, and a page opened from a file, share everywhereiglow.app.
+- The Android app only sends links. They open in the browser.
+
+A page shows either a shared map or the person's own, from when it opens until it's opened again. For a shared map,
+`view` in `src/map.ts` takes the place of `open`, so the saved map isn't read, and every change to the map throws. Leaving
+takes the map out of the address and reloads the page. Pasting another link into an open tab reloads it too. The link stays
+in the address while its map is showing, so reloading shows it again.
+
 ## Backups
 
 - **By hand:** Save a copy and Restore, in Settings, use Android's own file screens, or the browser's on

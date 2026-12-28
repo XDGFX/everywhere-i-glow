@@ -73,8 +73,8 @@ bun run build
 Open `dist/index.html` for an empty map, or `dist/example.html` for one with made-up trips. There are separate steps for
 [the Android app](docs/reference/android-build.md).
 
-Your map stays on your device, apart from Android's own encrypted backup and copying it to a new phone. Here is the
-[privacy policy](PRIVACY.md).
+Your map stays on your device, apart from Android's own encrypted backup, copying it to a new phone, and anything you share.
+Here is the [privacy policy](PRIVACY.md).
 
 ## Licence and data
 

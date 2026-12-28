@@ -16,6 +16,8 @@ export let draft: Light | null = null;
 /** The map a restore or an import replaced, until the next change. */
 let replaced: { map: Light[]; by: "restore" | "import" } | null = null;
 let canSave = !__EXAMPLE__;
+/** Whether this is a shared map. It stays so until the page is opened again, so a shared map and the person's own never meet. */
+export let viewing = false;
 const listeners: (() => void)[] = [];
 
 export const shown = () => (draft ? [...lights.filter((l) => l.id !== draft!.id), draft] : lights);
@@ -37,6 +39,13 @@ export const backup = () => JSON.stringify({ version: 1, lights }, null, 2);
 function sharedAreas(before: number) {
   const n = before - lights.length;
   return n ? `${places(n)} shared an area with another, which now stands for both.` : "";
+}
+
+/** Shows a shared map instead of the saved one, which isn't even read. */
+export function view(shared: Light[]) {
+  viewing = true;
+  canSave = false;
+  lights = settle(shared, areas());
 }
 
 /** Opens the saved map. Returns anything the person should know, and whether it is a problem. `fresh` is when nothing has ever been saved. */
@@ -62,6 +71,7 @@ export function open(): { say: string; trouble: boolean; fresh?: boolean } {
 /** Why the last change wasn't stored, or nothing. */
 export let trouble = "";
 function change(next: Light[]) {
+  if (viewing) throw new Error("A shared map can't be changed");
   lights = next;
   draft = replaced = null;
   trouble = canSave || __EXAMPLE__ ? "" : UNREACHABLE;

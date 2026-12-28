@@ -7,8 +7,9 @@ import { stayName } from "../tally";
 import { drawing, h } from "./dom";
 import { sticker } from "./stickers";
 
-export const row = (left: Node | null, name: string, note: string, onclick: () => void, cls = "") =>
-  h("button", { className: `row ${cls}`, onclick }, left, h("span", { className: "grow" }, name), h("span", { className: "soft num" }, note));
+/** A line in a list, which can be pressed if there's something to do. */
+export const row = (left: Node | null, name: string, note: string, onclick?: () => void, cls = "") =>
+  h(onclick ? "button" : "div", { className: `row ${cls}`, ...(onclick && { onclick }) }, left, h("span", { className: "grow" }, name), h("span", { className: "soft num" }, note));
 /** A light as a dot: the longer the stay, the bigger. */
 export const dot = (l: Light) => h("span", { className: `dot${l.faint ? " cool" : ""}${l.stay === 0 ? " pass" : ""}`, style: `--d:${8 + l.stay * 5}px` }, h("i"));
 export const nothing = () => h("p", { className: "soft none" }, "Nothing by that name. Try the nearest bigger town.");

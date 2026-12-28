@@ -1,4 +1,4 @@
-import { lights } from "../map";
+import { lights, viewing } from "../map";
 import { continentOf, official } from "../places";
 import { records, type CountryRecord } from "../records";
 import { worldShare } from "../share";
@@ -32,7 +32,7 @@ export function stats(at = 0) {
   const all = countries(lights), held = records(lights),
     parts = continents(lights).sort((a, b) => b.been - a.been || +b.lit - +a.lit);
   const fact = (n: string, what: string) => h("div", {}, h("b", {}, n), h("span", {}, what));
-  sheet("stats", h("div", { className: "find" }, backButton("Close"), icon("tune", "Settings", settings)),
+  sheet("stats", h("div", { className: "find" }, backButton("Close"), !viewing && icon("tune", "Settings", settings)),
     h("div", { className: "facts" }, fact(String(countBeen(lights)), `of ${official.size} countries`), fact(String(parts.filter((c) => c.lit).length), `of ${parts.length} continents`), fact(short(worldShare(all.map((c) => c.code), lights)), "of towns lit")),
     ...parts.map((p) => {
       const share = p.all ? p.been / p.all : +p.lit, note = p.all ? `${p.been} of ${p.all}` : p.lit ? "Been" : "Not yet";

@@ -13,6 +13,8 @@ export type Feel = "tick" | "gather" | "light" | "burst" | "sticker" | "glint" |
 /** The Android side is `Bridge` in MainActivity.kt. */
 declare global {
   interface Window { Android?: Shelf & { export(name: string, text: string): void; playing(): boolean; feel(what: Feel, strength: number): void;
+    /** Opens the share sheet. */
+    share(link: string): void;
     /** A map the browser handed over, once. */
     arrived(): string | null | undefined } }
 }
@@ -49,6 +51,8 @@ export function openTrips<T>(parse: (text: string) => T): Opened<T> {
   }
   return { trips: null, trouble: damaged ? "lost" : undefined };
 }
+/** Whether there is a map here already, without opening it. */
+export const hasTrips = () => { try { return shelf.read("trips") != null; } catch { return false; } };
 export const saveTrips = (text: string) => shelf.write(text);
 
 /** On Android, a window "exported" event says whether the file was written. */

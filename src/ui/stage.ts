@@ -1,12 +1,12 @@
 import { Globe, GRAIN, MIDDLE } from "../globe/globe";
 import { Island } from "../globe/island";
-import { lights, onChange, shown, trouble } from "../map";
+import { lights, onChange, shown, trouble, viewing } from "../map";
 import { official } from "../places";
 import { countBeen } from "../tally";
 import { drawing, h, icon, toast, warn } from "./dom";
 
 export const app = document.querySelector<HTMLElement>("#app")!;
-const globeCanvas = h("canvas", { className: "fill", role: "img", "aria-label": "Globe lit up where you've been" });
+const globeCanvas = h("canvas", { className: "fill", role: "img", "aria-label": `Globe lit up where ${viewing ? "they've" : "you've"} been` });
 export const isle = h("canvas", { className: "isle", role: "img", hidden: true });
 export const names = h("div", { className: "names", "aria-hidden": "true" });
 export const title = h("div", { className: "title", hidden: true });
@@ -26,6 +26,7 @@ export function hint(text: string, does?: { name: string; go: () => void; close:
 /** The two buttons over the globe. Screens say what they do. */
 const does = { plus: () => {}, tally: () => {} };
 export const plus = icon("plus", "Add a place", () => does.plus(), "plus");
+plus.hidden = viewing;
 const tally = h("button", { className: "tally", onclick: () => does.tally() });
 export const onPlus = (f: () => void) => { does.plus = f; };
 export const onTally = (f: () => void) => { does.tally = f; };
@@ -74,7 +75,7 @@ let step = 0, sliding: Animation | null = null, leaving = false;
 /** Where the sheet's top edge rests on the page, once it is up. */
 let rest: number | null = null;
 const shift = () => new DOMMatrix(getComputedStyle(panel).transform).m42;
-export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "keep" | "app";
+export type Screen = "door" | "add" | "pick" | "land" | "stats" | "settings" | "found" | "keep" | "app" | "share";
 export const showing = (): Screen | "" => (panel.hidden ? "" : (panel.dataset.kind as Screen));
 let gone = () => {};
 /** Runs once, when the sheet on show gives way to another or is put away. */

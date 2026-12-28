@@ -32,6 +32,8 @@ Only in these cases, and never to me:
   allows this when the backup is end-to-end encrypted.
 - **A new phone.** Android can copy your map across when you set up a new phone from your old one.
 - **A copy you save.** "Save a copy" puts a file wherever you choose. It isn't encrypted, so keep it somewhere you trust.
+- **A link you share.** "Share your map" makes a link with your places in it, without what you wrote under "When". Anyone who has
+  the link can see them, including the chat or email service you send it through, and it can't be taken back.
 
 ## Keeping and deleting
 
@@ -60,6 +62,8 @@ and I can't see it. There is no account, and there are no adverts, analytics or 
   covers that. I can't see those logs. Once open, the page is blocked from sending your map anywhere.
 - **Keeping and deleting.** Your map isn't backed up unless you save a copy. Clearing this site's data in your browser
   deletes it, and some browsers do that by themselves if you don't visit for a while.
+- **Shared maps.** The map is in the part of the link after `#`, which browsers don't send to the website. It may stay in the
+  browser history of whoever opens it. Looking at someone else's map saves nothing and doesn't touch yours.
 
 ## Changes and questions
 

@@ -163,6 +163,11 @@ class MainActivity : Activity() {
         fun arrived(): String? = arriving.getAndSet(null)
 
         @JavascriptInterface
+        fun share(link: String) = runOnUiThread {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null))
+        }
+
+        @JavascriptInterface
         fun export(name: String, text: String) = runOnUiThread {
             if (exporting != null) return@runOnUiThread
             exporting = text

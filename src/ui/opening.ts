@@ -1,5 +1,5 @@
 import { countryName, here } from "../places";
-import { lights } from "../map";
+import { lights, viewing } from "../map";
 import * as sound from "../sound";
 import { lift, swiping } from "./country";
 import { door } from "./door";
@@ -15,11 +15,11 @@ const SOMEWHERE = { lon: 134, lat: -25 };
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
- * Black, then the sun comes round from behind the Earth, over roughly where they are.
+ * Black, then the sun comes round from behind the Earth, over roughly where they are, or where a shared map is brightest.
  * Until someone touches it, the globe drifts closer, or turns on a wide screen.
  */
 export async function rise(progress: (share: number) => void, wake: HTMLElement) {
-  const { lon, lat } = here() ?? [...lights].sort((a, b) => b.stay - a.stay)[0] ?? SOMEWHERE;
+  const { lon, lat } = (viewing ? undefined : here()) ?? [...lights].sort((a, b) => b.stay - a.stay)[0] ?? SOMEWHERE;
   let touched = false;
   const touch = () => {
     touched = true;
@@ -31,7 +31,8 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   swiping();
   const at = (x: number, y: number) => {
     const code = globe.country(x, y);
-    return code && countryName.has(code) ? code : undefined;
+    // A shared map has nothing to see or add in a country with no lights.
+    return code && countryName.has(code) && (!viewing || lights.some((l) => l.country === code)) ? code : undefined;
   };
   globe.onPass = (code) => { if (lights.some((l) => l.country === code)) sound.pass(code); };
   globe.onPress = (x, y) => (showing() ? undefined : at(x, y));
