@@ -82,8 +82,8 @@ function dial(part: sound.Part, name: string) {
   };
   input.onchange = async () => {
     await sound.setVolume(part, +input.value);
-    // Music can be heard already.
-    if (part === "sounds" && +input.value) sound.light({ stay: 2 });
+    // Music can be heard already. A tick is as loud as most sounds, where a light is far louder.
+    if (part === "sounds" && +input.value) sound.tick(2);
   };
   paint();
   return [h("p", { className: "say" }, h("span", {}, name), says), face];

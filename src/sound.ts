@@ -7,6 +7,8 @@ import type { Feel } from "./trips";
 const KEY = "have-been.sound";
 /** How loud each part is to begin with, from 0, which is silent, to 100. Sounds start higher because they would distort if they went much louder. */
 export const USUAL = { music: 50, sounds: 70 };
+/** How much each part is turned up at its usual volume, over how it was made. */
+const BOOST = { music: 1.5, sounds: 1 };
 /** Notes for lights, as MIDI numbers. Any of them sound right together, however they overlap. */
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88, 91];
 /** The chords under each part of a finale. */
@@ -46,12 +48,13 @@ try {
 export const volume = (part: Part) => volumes[part];
 const silent = () => !volumes.music && !volumes.sounds;
 /** Squared, because that is closer to how loud it seems. */
-const strength = (part: Part) => (volumes[part] / USUAL[part]) ** 2;
+const strength = (part: Part) => BOOST[part] * (volumes[part] / USUAL[part]) ** 2;
 /** Sets how loud a part is, from 0 to 100, and is done once it can be heard. */
 export async function setVolume(part: Part, to: number) {
   volumes[part] = to;
   try { localStorage.setItem(KEY, `${volumes.music},${volumes.sounds}`); } catch {}
-  faders?.[part].gain.setTargetAtTime(strength(part), faders[part].context.currentTime, 0.03);
+  // Quick enough to be there before a sound made straight after.
+  faders?.[part].gain.setTargetAtTime(strength(part), faders[part].context.currentTime, 0.002);
   await wake();
 }
 
@@ -206,12 +209,12 @@ function air(d: Desk, from: number, to: number, at: number, volume: number, leng
   n.connect(g).connect(out(d, volume, 0, 0.4));
 }
 function boom(d: Desk, at: number, volume: number, fade: number) {
-  const f = wave(d, "triangle", 150, at, fade * 6), to = out(d, volume, 0, 0.35);
+  const f = wave(d, "triangle", 340, at, fade * 6), to = out(d, volume, 0, 0.35);
   // Not as low as it could go, because a phone's speaker would lose it.
-  f.frequency.setValueAtTime(150, at);
-  f.frequency.setTargetAtTime(58, at, 0.07);
+  f.frequency.setValueAtTime(340, at);
+  f.frequency.setTargetAtTime(130, at, 0.07);
   f.connect(struck(d, at, 0.003, fade)).connect(to);
-  hiss(d, "lowpass", 420, at, fade * 4).connect(struck(d, at, 0.002, fade * 0.5, 0.8)).connect(to);
+  hiss(d, "lowpass", 900, at, fade * 4).connect(struck(d, at, 0.002, fade * 0.5, 1.4)).connect(to);
 }
 function pluck(d: Desk, note: number, at: number, volume: number, fade: number, pan = 0, room = 0.35) {
   const f = hz(note), soft = d.ctx.createBiquadFilter();
@@ -346,19 +349,19 @@ export const tick = (stay: number, faint = false) => play((d, at) => pluck(d, SC
 /** A place lighting up. The longer the stay, the further the bells climb. Somewhere not remembered is low and slow. `birds` are felt leaving. */
 export const light = ({ stay, faint }: Pick<Light, "stay" | "faint">, volume = 1, birds = false) => play((d, at) => {
   if (faint) {
-    bell(d, SCALE[1] - 12, at, 0.24 * volume, 1.4, 0, 1.6);
-    return bell(d, SCALE[2] - 12, at + 0.12, 0.14 * volume, 1.4, 0.4, 1.6);
+    bell(d, SCALE[1] - 12, at, 0.17 * volume, 1.4, 0, 1.6);
+    return bell(d, SCALE[2] - 12, at + 0.12, 0.1 * volume, 1.4, 0.4, 1.6);
   }
-  bell(d, SCALE[0] - 12, at, 0.16 * volume, 0.8, 0, 0.7);
-  for (let i = 0; i <= stay; i++) bell(d, SCALE[i], at + i * 0.075, (0.26 - 0.02 * i) * volume, 1.1, 0.5 * Math.sin(i * 2.4));
+  bell(d, SCALE[0] - 12, at, 0.1 * volume, 0.8, 0, 0.7);
+  for (let i = 0; i <= stay; i++) bell(d, SCALE[i], at + i * 0.075, (0.165 - 0.013 * i) * volume, 1.1, 0.5 * Math.sin(i * 2.4));
 }, volume < 1 ? undefined : birds ? "burst" : "light", faint ? 0.6 : 1);
 /** One of many lights coming on. It is only felt if it has a `strength`. */
 export const glint = (volume = 1, strength = 0) => play((d, at) =>
-  bell(d, SCALE[Math.floor(Math.random() * SCALE.length)], at, 0.13 * volume, 0.8, Math.random() - 0.5), strength ? "glint" : undefined, strength);
+  bell(d, SCALE[Math.floor(Math.random() * SCALE.length)], at, 0.09 * volume, 0.8, Math.random() - 0.5), strength ? "glint" : undefined, strength);
 /** A sticker being stuck on. */
 export const sticker = () => play((d, at) => {
   boom(d, at, 0.12, 0.06);
-  [5, 7, 8].forEach((n, i) => bell(d, SCALE[n], at + 0.05 + i * 0.09, 0.13, 0.9, i * 0.3 - 0.3));
+  [5, 7, 8].forEach((n, i) => bell(d, SCALE[n], at + 0.05 + i * 0.09, 0.09, 0.9, i * 0.3 - 0.3));
 }, "sticker");
 /** Something about to burst. */
 export const gather = (length: number) => play((d, at) => air(d, 900, 3600, at, 0.12, length, (t) => t ** 2.5), "gather");
@@ -407,8 +410,8 @@ export function pass(code: string) {
       // Up through the chord to its top, then down again.
       const on = () => all.filter((n) => (n - last) * step > 0).sort((a, b) => (a - b) * step)[0];
       last = on() ?? ((step = -step), on())!;
-      soft(desk, last, when, 0.035);
-    } else harmony(at, many).forEach((n, i) => soft(desk!, n, when + i * 0.11, 0.05 / many));
+      soft(desk, last, when, 0.05);
+    } else harmony(at, many).forEach((n, i) => soft(desk!, n, when + i * 0.11, 0.05 / Math.sqrt(many)));
     free = when + BAR / (many === 1 ? 4 : 2);
   }, (at - ctx.currentTime - 0.05) * 1000);
 }
@@ -426,10 +429,10 @@ function unfold(d: Desk, notes: number[], at: number, volume: number) {
  * A country lifting off the globe, or sliding past: a low breath of air, and more of a chord the more of it is lit. `size` is how many notes, up to 5, or 6 for all of it.
  */
 export const lift = (size: number, volume = 1) => play((d, at) => {
-  air(d, 160, 420, at, 0.15 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2);
+  air(d, 160, 420, at, 0.2 * volume, 0.7, (t) => Math.sin(Math.PI * t) ** 2);
   const notes = size ? harmony(at, size) : [], full = size > 5;
   if (full) unfold(d, notes, at + 0.12, volume);
-  else notes.forEach((note, i) => pluck(d, note, at + 0.12 + i * 0.09, (0.075 * volume) / Math.sqrt(notes.length), 0.7, 0.12 * i - 0.25, 0.9));
+  else notes.forEach((note, i) => pluck(d, note, at + 0.12 + i * 0.09, (0.105 * volume) / Math.sqrt(notes.length), 0.7, 0.12 * i - 0.25, 0.9));
   // Nothing it passed on the way should answer back.
   clearTimeout(phrase);
   phrase = undefined;
