@@ -1,6 +1,6 @@
 # Making an import file
 
-**Settings, Import, Add places from a file** reads a JSON file of places, shows what it found, and adds the ones
+**Settings, Import places** reads a JSON file of places, shows what it found, and adds the ones
 the person ticks. It is the same format as a backup, so one map can also be added to another. This page has
 what a person, or an AI agent helping them, needs to make one from any source: an iPhone Timeline, a
 spreadsheet, old bookings, photos or a list from memory.

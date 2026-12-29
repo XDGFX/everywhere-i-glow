@@ -14,7 +14,7 @@ analytics. It only uses the internet if you turn on [syncing](#syncing-your-devi
   anything you write under "When".
 - **Your map as it was before your last change,** in case the new one can't be opened. If a saved map is ever
   damaged, that file is kept as well.
-- **Whether music and sounds are on.**
+- **How loud the music and sounds are.**
 - **If you turn on syncing:** your code, and when each place was last changed, including places you've since removed.
 
 The app never asks for your phone's location. The globe starts near you by looking at your phone's time zone.
