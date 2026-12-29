@@ -154,7 +154,7 @@ export class Island {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
       const settling = this.rushed && !this.busy;
-      this.paint(settling);
+      this.paint(this.busy || settling);
       if (settling) this.sharpen(0);
     });
   }
@@ -166,7 +166,7 @@ export class Island {
     });
   }
   /** Draws it with one look at each pixel if there is no time for more. Otherwise it takes four, which can be spread over several calls. */
-  private paint(rush = this.busy, looks = [...LOOKS.keys()]) {
+  private paint(rush: boolean, looks = [...LOOKS.keys()]) {
     const { p, canvas, pulse } = this, { gl } = p, { w, h, scale: dpr } = pixels(canvas);
     if (!this.code || !w || !h) return;
     if (canvas.width !== w || canvas.height !== h) {
