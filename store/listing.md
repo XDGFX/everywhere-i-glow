@@ -62,6 +62,14 @@ Keep the same map on your phone and computer: turn on syncing in Settings. There
 You can also share your map as a link, for anyone to look around.
 ```
 
+## What's new in 0.8.1
+
+```text
+Choosing how long you stayed is much smoother in countries where you’ve added lots of places.
+
+Music and sounds now have their own volumes, and everything is more evenly balanced. Settings is easier to find your way around, and long notes no longer cover the names of your stays.
+```
+
 ## Answers for the Console
 
 | | |
