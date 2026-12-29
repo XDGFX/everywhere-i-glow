@@ -27,7 +27,7 @@ other's backups. The page goes through `src/trips.ts`, which uses `TripFiles.kt`
 | Before the last change | `files/trips/previous.json` | `have-been.v1.previous` |
 | Couldn't be read | `files/trips/damaged-*.json` | `have-been.damaged.*` |
 
-The code for [syncing](sync.md) is `have-been.sync` in local storage on both, and is never backed up. Whether music and sounds are on is `have-been.sound` in local storage on both, and is never backed up.
+The code for [syncing](sync.md) is `have-been.sync` in local storage on both, and is never backed up. How loud the music and sounds are is `have-been.sound` in local storage on both, and is never backed up.
 
 If the map can't be read, the previous version opens instead. Damaged files are moved aside, never
 deleted or overwritten.
@@ -74,7 +74,7 @@ in the address while its map is showing, so reloading shows it again.
 
 ## Backups
 
-- **By hand:** Save a copy and Restore, in Settings, use Android's own file screens, or the browser's on
+- **By hand:** Save a copy and Restore a copy, in Settings, Back up or restore, use Android's own file screens, or the browser's on
   the web. Restoring replaces the whole map, on every device if they're synced, and can be undone until the next change or restart. So can an
   [import](import-file.md), which adds to the map instead.
 - **Moving to a new phone:** Android's phone-to-phone copy includes the map. Android has no setting

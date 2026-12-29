@@ -38,6 +38,6 @@ Without them, `bun run android` still works but the release APK and bundle come 
 
 Trips are files belonging to the app's ID, `io.github.xdgfx.everywhereiglow`. Changing the ID starts an empty
 map, and uninstalling deletes them. The app was called Have Been until December 2026, with the ID
-`io.github.xdgfx.havebeen`. To move trips from it, use **Save a copy** there and **Restore** here before
+`io.github.xdgfx.havebeen`. To move trips from it, use **Save a copy** there and **Restore a copy** here before
 uninstalling it. The key's folder and the web version's storage names still use the old name.
 [Trip storage](trip-storage.md) covers the files and backups.
