@@ -10,7 +10,7 @@ agree, or a stay there lights nothing.
 | Western Sahara, on both sides of the berm | Western Sahara, which can be lit but isn't counted | `scripts/cede.ts`, `data/moved.tsv` |
 | Golan Heights | Syria | `scripts/cede.ts`, `data/moved.tsv` |
 | Israeli settlements in the West Bank | Palestine | `data/moved.tsv` |
-| East Jerusalem | Palestine. GeoNames' Jerusalem is Israel, East Jerusalem is Palestine | Nothing to correct |
+| Jerusalem | Divided along the 1949 armistice line: the west is Israel, and East Jerusalem is Palestine. GeoNames has the towns this way already | `SHIFTED` in `scripts/cede.ts` |
 | Gaza | Palestine. Always kept, though it is small enough to be dropped | `ENTIRE` in `scripts/outlines.ts` |
 | Northern Cyprus, Somaliland | Cyprus, Somalia | `WITHIN` and `BY_NAME` in `scripts/outlines.ts` |
 
