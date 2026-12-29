@@ -161,14 +161,16 @@ export class Island {
   /** Takes one more look a frame, leaving what is on screen up until they are all in. */
   private sharpen(look: number) {
     this.frame = requestAnimationFrame(() => {
-      this.paint(false, [look]);
-      if (look < LOOKS.length - 1) this.sharpen(look + 1);
+      // It may have had to take them all at once, and any more would make it too bright.
+      const last = this.paint(false, [look]);
+      if (last < LOOKS.length - 1) this.sharpen(last + 1);
     });
   }
-  /** Draws it with one look at each pixel if there is no time for more. Otherwise it takes four, which can be spread over several calls. */
-  private paint(rush: boolean, looks = [...LOOKS.keys()]) {
+  /** Draws it with one look at each pixel if there is no time for more. Otherwise it takes four, which can be spread over several calls. Returns the last one it took. */
+  private paint(rush: boolean, looks = [...LOOKS.keys()]): number {
     const { p, canvas, pulse } = this, { gl } = p, { w, h, scale: dpr } = pixels(canvas);
-    if (!this.code || !w || !h) return;
+    const last = LOOKS.length - 1;
+    if (!this.code || !w || !h) return last;
     if (canvas.width !== w || canvas.height !== h) {
       // Which wipes it, so there is no picture to leave up.
       Object.assign(canvas, { width: w, height: h });
@@ -217,7 +219,7 @@ export class Island {
       u.f("nudge", 0, 0);
       u.f("share", 1);
       p.fill();
-      return;
+      return last;
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -227,9 +229,10 @@ export class Island {
       p.fill();
     }
     gl.disable(gl.BLEND);
-    if (looks.at(-1) !== LOOKS.length - 1) return;
+    if (looks.at(-1) !== last) return looks.at(-1)!;
     p.onto(w, h);
     p.use(SHADERS.copy).tex("src", this.sum!);
     p.fill();
+    return last;
   }
 }
