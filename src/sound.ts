@@ -3,8 +3,10 @@ import type { Feel } from "./trips";
 
 // Every sound is made by the page itself, so there are no recordings to bundle.
 
-/** Where the browser keeps whether sounds are on. */
+/** Where the browser keeps how loud each part is: the music, a comma, then the sounds. It was once "on" or "off" for both. */
 const KEY = "have-been.sound";
+/** How loud each part is to begin with, from 0, which is silent, to 100. Sounds start higher because they would distort if they went much louder. */
+export const USUAL = { music: 50, sounds: 70 };
 /** Notes for lights, as MIDI numbers. Any of them sound right together, however they overlap. */
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88, 91];
 /** The chords under each part of a finale. */
@@ -24,6 +26,9 @@ const IDLE = 120000, FADE = 3000;
 type Desk<C = BaseAudioContext> = { ctx: C; dry: AudioNode; wet: AudioNode; noise: AudioBuffer };
 /** What the music plays through, so it can be turned down by itself. `source` is there while it plays, and `began` is when that started. */
 type Band = { ctx: AudioContext; gain: GainNode; source?: AudioBufferSourceNode; began?: number };
+export type Part = "music" | "sounds";
+/** What sets how loud each part is, whatever is fading in or out within it. */
+let faders: Record<Part, GainNode> | null = null;
 let desk: Desk<AudioContext> | null = null, band: Band | null = null, idle: ReturnType<typeof setTimeout>;
 /** Whether the browser has let any sound out yet, which takes a touch. */
 let allowed = false;
@@ -33,14 +38,21 @@ let opening = false;
 let resting = false;
 
 // Reading storage throws where a browser blocks it.
-let on = true;
-try { on = localStorage.getItem(KEY) !== "off"; } catch {}
-export const isOn = () => on;
-export async function turn(to: boolean) {
-  on = to;
-  try { localStorage.setItem(KEY, to ? "on" : "off"); } catch {}
-  if (on) await wake();
-  else hush();
+const volumes: Record<Part, number> = { ...USUAL };
+try {
+  const kept = localStorage.getItem(KEY), [music, sounds] = kept === "off" ? [0, 0] : (kept ?? "").split(",").map(Number);
+  if (music >= 0 && music <= 100 && sounds >= 0 && sounds <= 100) Object.assign(volumes, { music, sounds });
+} catch {}
+export const volume = (part: Part) => volumes[part];
+const silent = () => !volumes.music && !volumes.sounds;
+/** Squared, because that is closer to how loud it seems. */
+const strength = (part: Part) => (volumes[part] / USUAL[part]) ** 2;
+/** Sets how loud a part is, from 0 to 100, and is done once it can be heard. */
+export async function setVolume(part: Part, to: number) {
+  volumes[part] = to;
+  try { localStorage.setItem(KEY, `${volumes.music},${volumes.sounds}`); } catch {}
+  faders?.[part].gain.setTargetAtTime(strength(part), faders[part].context.currentTime, 0.03);
+  await wake();
 }
 
 function build<C extends BaseAudioContext>(ctx: C, to: AudioNode): Desk<C> {
@@ -62,7 +74,7 @@ function build<C extends BaseAudioContext>(ctx: C, to: AudioNode): Desk<C> {
 }
 /** Gets the speaker ready, and starts the music unless they are playing some of their own. */
 async function wake() {
-  if (!on) return;
+  if (silent()) return;
   if (!desk) {
     // Plays over the person's music on an iPhone instead of stopping it.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
@@ -71,11 +83,18 @@ async function wake() {
     // A little slower to answer, so a busy phone has time to keep up.
     const ctx = new AudioContext({ latencyHint: "balanced" }), limit = ctx.createDynamicsCompressor();
     limit.connect(ctx.destination);
-    desk = build(ctx, limit);
+    const fader = (part: Part) => {
+      const g = ctx.createGain();
+      g.gain.value = strength(part);
+      g.connect(limit);
+      return g;
+    };
+    faders = { music: fader("music"), sounds: fader("sounds") };
+    desk = build(ctx, faders.sounds);
     if (!theirs) {
       band = { ctx, gain: ctx.createGain() };
       band.gain.gain.value = 0;
-      band.gain.connect(limit);
+      band.gain.connect(faders.music);
     }
   }
   resting = false;
@@ -89,7 +108,7 @@ async function wake() {
   opening = false;
   if (first) void glow();
   if (!b || b !== band) return;
-  if (!b.source) void start(b, first ? 4 : 0);
+  if (!b.source && volumes.music) void start(b, first ? 4 : 0);
 }
 /** Fades the music out, then lets the speaker go. */
 function rest() {
@@ -107,7 +126,7 @@ function hush() {
   phrase = undefined;
   passed.clear();
   free = 0;
-  desk = band = null;
+  desk = band = faders = null;
 }
 // A finger going down doesn't count as a touch to a browser, but one coming up does.
 for (const e of ["pointerdown", "pointerup", "keydown", "click"]) addEventListener(e, () => void wake(), { capture: true });
@@ -117,11 +136,11 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) hush(
 export function feel(what: Feel, strength = 1) {
   if (!document.hidden) window.Android?.feel(what, strength);
 }
-/** Plays something from when `make` is told, unless sound is off. The phone taps along with `felt` even then, because it has a setting of its own. */
+/** Plays something from when `make` is told, unless sounds are silent. The phone taps along with `felt` even then, because it has a setting of its own. */
 function play(make: (d: Desk<AudioContext>, at: number) => void, felt?: Feel, strength = 1) {
   if (felt) feel(felt, strength);
   // Anything made before sound is allowed would wait, and then play all at once.
-  if (!on || !allowed || document.hidden) return;
+  if (!volumes.sounds || !allowed || document.hidden) return;
   void wake();
   make(desk!, desk!.ctx.currentTime + 0.01);
 }
@@ -303,21 +322,22 @@ function stop(b: Band) {
   if (source?.buffer) source.stop(ctx.currentTime + FADE / 1000);
 }
 /** Gets a head start while the globe loads. */
-export const prepare = () => { if (on) ready(); };
+export const prepare = () => { if (volumes.music) ready(); };
 /** The app opening. A browser that wants a touch first gets it then. */
 export function open() {
-  if (!on) return;
+  if (silent()) return;
   opening = true;
   void wake();
 }
+/** The opening glow, which is as loud as the music it leads into. */
 async function glow() {
+  if (!volumes.music) return;
   const buffer = await ready().glow;
-  play(({ ctx, dry }, at) => {
-    const s = ctx.createBufferSource();
-    s.buffer = buffer;
-    s.connect(dry);
-    s.start(at);
-  });
+  if (!desk || !faders || document.hidden) return;
+  const s = desk.ctx.createBufferSource();
+  s.buffer = buffer;
+  s.connect(faders.music);
+  s.start();
 }
 
 // What happens on the map

@@ -65,3 +65,33 @@ export function unpackArcs(topo: any) {
   });
   delete topo.transform;
 }
+
+/**
+ * Corners the detailed atlas has in the wrong place, and where they belong. It draws the line through Jerusalem 2 km too
+ * far west, which puts the whole city in Palestine. These follow the 1949 armistice line, as in OpenStreetMap. Pinned
+ * corners stay however simple the outline gets.
+ */
+const SHIFTED: { from: Point; to: Point; pinned?: true }[] = [
+  { from: [35.203, 31.739], to: [35.213, 31.741] },
+  { from: [35.207, 31.744], to: [35.224, 31.747] },
+  { from: [35.207, 31.766], to: [35.228, 31.765], pinned: true },
+  { from: [35.207, 31.783], to: [35.227, 31.783], pinned: true },
+  { from: [35.199, 31.795], to: [35.224, 31.797] },
+  { from: [35.181, 31.805], to: [35.188, 31.809] },
+];
+/** Moves those corners, for every country that shares them. */
+export function shiftCorners(topo: any) {
+  for (const { from, to } of SHIFTED) {
+    let moved = false;
+    for (const arc of topo.arcs) for (const p of arc) if (Math.hypot(p[0] - from[0], p[1] - from[1]) < 0.001) {
+      [p[0], p[1]] = to;
+      moved = true;
+    }
+    if (!moved) throw new Error(`The atlas has no corner at ${from}`);
+  }
+}
+/** Has to be done after the corners are weighed. */
+export function pinCorners(topo: any) {
+  const pinned = new Set(SHIFTED.filter((s) => s.pinned).map((s) => s.to.join()));
+  for (const arc of topo.arcs) for (const p of arc) if (pinned.has(`${p[0]},${p[1]}`)) p[2] = Infinity;
+}

@@ -6,7 +6,7 @@ import { readTimeline, staysIn } from "../timeline";
 import { h, toast } from "./dom";
 import { home, sweep } from "./home";
 import { dot } from "./pieces";
-import { settings } from "./settings";
+import { importing } from "./settings";
 import { above, backButton, globe, onBack, sheet, showing } from "./stage";
 
 let turn = 0;
@@ -18,9 +18,9 @@ const meant = (f: Offer) => f.light.stay > 0;
 /** Reads a Timeline export or one of the app's own files, and asks which of its places to light. */
 export async function look(file: Blob) {
   const id = ++turn, bar = h("span", { className: "bar", style: "--n:0" }), here = () => id === turn && showing() === "found";
-  const say = (text: string) => { if (here()) { settings(); toast(text); } };
+  const say = (text: string) => { if (here()) { importing(); toast(text); } };
   sheet("found", h("header", {}, backButton(), h("h1", {}, "Reading your places")), bar);
-  onBack(settings);
+  onBack(importing);
   try {
     const own = file.size < SMALL ? readBackup(await file.text()) : null;
     const history = own ? null : await readTimeline(file, (n) => { bar.style.setProperty("--n", String(n)); return here(); });
@@ -29,7 +29,7 @@ export async function look(file: Blob) {
     const all = own ? settled(own) : staysIn(history!), fresh = offers(all);
     if (!all.length) return say("There are no places in that file.");
     if (!fresh.length) return say("Everywhere in that file is already on your map.");
-    choose(fresh, all.length - fresh.length, settings);
+    choose(fresh, all.length - fresh.length, importing);
   } catch (e) {
     console.error("Could not read the import", e);
     say("That file couldn't be read. Nothing changed.");

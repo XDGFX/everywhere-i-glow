@@ -26,10 +26,15 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   ticks: "M3 7l2 2 4-4M12 7h9M3 16l2 2 4-4M12 16h9",
   close: "M6 6l12 12M18 6L6 18",
+  sync: "M5 10a7.5 7.5 0 0 1 13.5-2.5M19 4v4h-4M19 14a7.5 7.5 0 0 1-13.5 2.5M5 20v-4h4",
+  share: "M4 12l16-8-6 16-3-6.5zM11 13.5L20 4",
+  bring: "M12 4v11M7.5 10.5L12 15l4.5-4.5M4 16v4h16v-4",
+  copy: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
   tune: "M4 8h9M19 8h1M4 16h1M11 16h9M16 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
 };
+export const sign = (name: keyof typeof ICONS) => drawing(ICONS[name], "0 0 24 24");
 export const icon = (name: keyof typeof ICONS, label: string, onclick: () => void, cls = "") =>
-  h("button", { className: `icon ${cls}`, onclick, "aria-label": label }, drawing(ICONS[name], "0 0 24 24"));
+  h("button", { className: `icon ${cls}`, onclick, "aria-label": label }, sign(name));
 
 const messages = document.querySelector("#messages")!;
 let passing: HTMLElement | undefined, timer: ReturnType<typeof setTimeout>;
