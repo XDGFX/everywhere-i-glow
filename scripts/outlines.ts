@@ -6,7 +6,7 @@ import atlas from "world-atlas/countries-50m.json";
 import detailed from "world-atlas/countries-10m.json";
 import { EARTH } from "../src/globe/vector";
 import type { Ring } from "../src/outlines";
-import { CEDED, cede, unpackArcs } from "./cede";
+import { CEDED, cede, pinCorners, shiftCorners, unpackArcs } from "./cede";
 import { shelves } from "./shelves";
 
 /** Countries smaller than this many km² are drawn as discs too, and so is any place the atlas leaves out. */
@@ -72,7 +72,10 @@ function label(topo: any) {
  * largest piece is always kept, small ones are simplified less, and the tiniest also get a disc of a visible size.
  */
 function cut(places: Place[]) {
-  let topo: any = presimplify(label(structuredClone(detailed)));
+  const drawn = label(structuredClone(detailed));
+  shiftCorners(drawn);
+  let topo: any = presimplify(drawn);
+  pinCorners(topo);
   const ring = (arcs: any): number[][] => (feature(topo, { type: "Polygon", arcs: [arcs] } as any) as any).geometry.coordinates[0];
   const kept = new Set<string>(), main = new Map<string, { shape: any; km2: number; flat: number; arcs: string }>();
   for (const g of topo.objects.countries.geometries) for (const [outer] of g.type === "Polygon" ? [g.arcs] : g.arcs) {
