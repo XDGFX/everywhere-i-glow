@@ -1,5 +1,5 @@
 import { km } from "./distance";
-import { makesBeen, pool, type Light } from "./light";
+import { STAYS, makesBeen, pool, type Light } from "./light";
 import { spotsIn, townCount } from "./places";
 import { blendOf, reachOf } from "./reach";
 
@@ -8,17 +8,31 @@ const ENOUGH = 0.98;
 /** Anything that reads as 100% is. */
 export const isWhole = (share: number) => share >= 0.995;
 
-const known = new Map<string, { key: string; share: number }>();
+/** How many answers to keep for each country. Choosing a stay goes between one for each stay and one without the light, every frame. */
+const KEPT = STAYS.length + 1;
+const known = new Map<string, Map<string, number>>();
 /** The share of a country's towns that its own lights reach, out of `ENOUGH` of them, 0 to 1. Nothing until it is been. */
 export function share(code: string, lights: Light[]): number {
   const seen = lights.filter((l) => l.country === code && !l.faint);
   if (!seen.some(makesBeen)) return 0;
-  const key = seen.map((l) => `${l.lat},${l.lon},${l.stay}`).sort().join("|"), had = known.get(code);
-  if (had?.key === key) return had.share;
-  const blend = blendOf(code), towns = spotsIn(code), near = towns.filter(([lat, lon]) => seen.reduce((n, l) => n + pool(km(lat, lon, l.lat, l.lon), reachOf(l), blend), 0) > 1);
-  const share = towns.length ? Math.min(1, near.length / towns.length / ENOUGH) : 1;
-  known.set(code, { key, share });
+  const key = seen.map((l) => `${l.lat},${l.lon},${l.stay}`).sort().join("|"), answers = known.get(code) ?? new Map<string, number>();
+  known.set(code, answers);
+  let share = answers.get(key);
+  if (share === undefined) {
+    share = count(code, seen);
+    if (answers.size >= KEPT) answers.delete(answers.keys().next().value!);
+    answers.set(key, share);
+  }
   return share;
+}
+function count(code: string, seen: Light[]) {
+  const towns = spotsIn(code), blend = blendOf(code), lamps = seen.map((l) => ({ lat: l.lat, lon: l.lon, reach: reachOf(l) })).sort((a, b) => b.reach - a.reach);
+  const lit = towns.filter(([lat, lon]) => {
+    let n = 0;
+    // Light only adds up, so a town needs no more once it is lit.
+    return lamps.some((l) => (n += pool(km(lat, lon, l.lat, l.lon), l.reach, blend)) > 1);
+  });
+  return towns.length ? Math.min(1, lit.length / towns.length / ENOUGH) : 1;
 }
 /** Whether a country is wholly lit, so that light covers even the parts with no towns. */
 export const whole = (code: string, lights: Light[]) => isWhole(share(code, lights));
