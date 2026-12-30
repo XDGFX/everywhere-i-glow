@@ -5,7 +5,8 @@ import { closest, drawn, partsOf, rough } from "../outlines";
 import { continentOf, countryName, findCountries, findTowns, official } from "../places";
 import { continents, countries, type Country } from "../tally";
 import { goRound, lift } from "./country";
-import { h, icon } from "./dom";
+import { calm, h, icon } from "./dom";
+import { rise, slide, type Drawer } from "./drawer";
 import { home } from "./home";
 import { enterPicks, nothing, row, searchField, small, townRow, whereabouts } from "./pieces";
 import { backButton, body, globe, onBack, sheet, showing } from "./stage";
@@ -26,8 +27,8 @@ globe.canvas.addEventListener("pointerdown", () => { turned = true; });
 
 /** How many countries to suggest above the continents. */
 const SUGGESTED = 4;
-/** The continents whose countries are on show. */
-const opened = new Set<string>();
+/** The one continent whose countries are on show, or nothing. */
+let opened = "";
 
 /** The countries ticked, in order, while choosing several. */
 let ticks: Set<string> | null = null;
@@ -41,7 +42,7 @@ const done = () => {
  * nearest instead. Several can be ticked, to go round them one after another. Coming back to it, it is still scrolled down to `at`.
  */
 export function door(at?: number) {
-  if (at === undefined) opened.clear();
+  if (at === undefined) opened = "";
   const list = h("div", { className: "hits" }), lit = new Map(countries(lights).map((c) => [c.code, c]));
   let turn = 0;
   turned = false;
@@ -66,7 +67,18 @@ export function door(at?: number) {
   const many = icon("ticks", "Choose several countries", () => {
     ticks = ticks ? null : new Set();
     count();
-    search(field.value.trim());
+    if (field.value.trim()) search(field.value.trim());
+    else {
+      // What they were looking at stays where it is.
+      const at = body.scrollTop, was = heading.getBoundingClientRect().top;
+      order();
+      body.scrollTop = at && at + heading.getBoundingClientRect().top - was;
+    }
+    if (!ticks || calm()) return;
+    const { top, bottom } = body.getBoundingClientRect();
+    const boxes = [...list.querySelectorAll("input")].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > top && r.top < bottom; });
+    boxes.forEach((b, i) => b.animate([{ opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1 }], { duration: 300, delay: i * 24, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "backwards" }));
+    acts.animate([{ opacity: 0, transform: "translateY(100%)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" });
   });
   const tickable = (code: string, slot: Node, note: string, cls: string) => {
     const box = h("input", { type: "checkbox", value: code, checked: ticks!.has(code), onchange: () => {
@@ -74,6 +86,7 @@ export function door(at?: number) {
       else ticks!.delete(code);
       // A suggestion is also listed under its continent.
       for (const twin of list.querySelectorAll<HTMLInputElement>("input")) if (twin.value === code) twin.checked = box.checked;
+      if (!calm()) box.animate([{ scale: 0.75 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(.3,1.8,.5,1)" });
       ticked = !!field.value;
       field.blur();
       count();
@@ -89,7 +102,7 @@ export function door(at?: number) {
   };
   // Outlines take a moment to draw, so they arrive a few at a time.
   const fill = () => {
-    const id = ++turn, slots = [...list.querySelectorAll<HTMLElement>(".slot")];
+    const id = ++turn, slots = [...list.querySelectorAll<HTMLElement>(".slot:empty")];
     const some = () => {
       if (id !== turn) return;
       const end = performance.now() + 5;
@@ -102,31 +115,32 @@ export function door(at?: number) {
     };
     some();
   };
+  const drawers = new Map<string, Drawer>();
   const continent = ({ name, all, been, lit }: ReturnType<typeof continents>[number]) => {
-    const within = h("div", { hidden: true }), here = known.filter((code) => continentOf.get(code) === name)
-      .sort((a, b) => countryName.get(a)!.localeCompare(countryName.get(b)!, "en-AU"));
-    const counted = here.filter((code) => official.has(code)), others = here.filter((code) => !official.has(code));
-    const show = (on: boolean) => {
-      within.hidden = !on;
-      head.setAttribute("aria-expanded", String(on));
-      within.replaceChildren(...(on ? [...counted.map((code) => country(code)),
-        counted.length > 0 && others.length > 0 && h("h2", {}, "Other places"), ...others.map((code) => country(code))].filter((n) => n !== false) : []));
-    };
     const head = row(null, name, all ? `${been} of ${all}` : lit ? "Been" : "", () => {
-      const on = within.hidden;
-      if (on) opened.add(name);
-      else opened.delete(name);
-      show(on);
+      const shut = opened;
+      opened = shut === name ? "" : name;
+      if (opened) stock(name);
+      slide(find, drawers.get(opened), drawers.get(shut), () => drawers.get(shut)!.list.replaceChildren());
       fill();
-      // Opened, its name goes to the top, so its countries show. Closed from part-way down, its name would be left out of sight.
-      const down = group.getBoundingClientRect().top - find.getBoundingClientRect().bottom;
-      if (on) body.scrollBy({ top: down, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
-      else if (down < 0) body.scrollTop += down;
     }, "opens");
-    const group = h("div", { className: "group" }, head, within);
-    show(opened.has(name));
+    const within = h("div", { hidden: name !== opened }), group = h("div", { className: "group" }, head, within);
+    head.setAttribute("aria-expanded", String(name === opened));
+    drawers.set(name, { group, head, list: within });
+    if (name === opened) stock(name);
     return group;
   };
+  /** Puts a continent's countries in its drawer. */
+  const stock = (name: string) => {
+    const here = known.filter((code) => continentOf.get(code) === name).sort((a, b) => countryName.get(a)!.localeCompare(countryName.get(b)!, "en-AU"));
+    const counted = here.filter((code) => official.has(code)), others = here.filter((code) => !official.has(code));
+    drawers.get(name)!.list.replaceChildren(...counted.map((code) => country(code)),
+      ...(counted.length && others.length ? [h("h2", {}, "Other places")] : []), ...others.map((code) => country(code)));
+  };
+  /** Heads the continents. */
+  const heading = h("h2", {}, "By continent");
+  /** What was last suggested. */
+  let hinted = "";
   const order = () => {
     const from = turned ? globe.aim() : (base() ?? globe.aim()), { lon, lat } = from, over = globe.country(lon, lat);
     const all = known.map((code) => {
@@ -136,9 +150,13 @@ export function door(at?: number) {
     // Somewhere they have been is only worth suggesting if they live there, or have turned the globe to it.
     const some = all.filter((code) => !ticks?.has(code) && (turned || code === over || !lit.get(code)?.been)).slice(0, SUGGESTED);
     const part = (name: string, codes: string[]) => (codes.length ? [h("h2", {}, name), ...codes.map((code) => country(code))] : []);
-    list.replaceChildren(...part("Chosen", [...(ticks ?? [])]), ...part(turned ? "Nearest" : "Suggestions", some),
-      h("h2", {}, "By continent"), ...continents(lights).map(continent));
+    const hints = part(turned ? "Nearest" : "Suggestions", some), parts = continents(lights).map(continent);
+    list.replaceChildren(...part("Chosen", [...(ticks ?? [])]), ...hints, heading, ...parts);
     fill();
+    // On the way in everything arrives, and after that only new suggestions do.
+    if (!hinted && at === undefined) rise([...hints, heading, ...parts], 120);
+    else if (hinted && hinted !== some.join()) rise(hints);
+    hinted = some.join();
   };
   const search = (text: string) => {
     body.scrollTop = 0;

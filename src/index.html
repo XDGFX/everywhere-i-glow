@@ -158,6 +158,8 @@ h2{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px}
 /* Stays under the search field while its countries go by. */
 .opens{position:sticky;top:59px;z-index:1;background:var(--tooth) var(--paper);font-weight:600}
 .opens .soft{font-weight:400}
+.opens::after{transition:rotate .4s cubic-bezier(.2,.7,.2,1),margin .4s}
+[data-kind=door] .body{overflow-anchor:none}
 .icon[aria-pressed=true]{color:var(--gold)}
 .within{padding-left:12px}
 .within .row{font-size:16px;border-top:1px solid var(--lift)}
