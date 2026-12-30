@@ -1,3 +1,6 @@
+/** Whether the person has asked for less movement. */
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 type Kid = Node | string | null | false | undefined;
 
 /** Makes an element. Anything that isn't one of its properties, such as `aria-label`, becomes an attribute. */
