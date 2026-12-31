@@ -1,16 +1,17 @@
-import { geoBounds, geoContains } from "d3-geo";
 import { km } from "../distance";
 import { BLEND, type Light } from "../light";
-import { TINY, coast } from "../outlines";
+import { TINY, far, near, owner } from "../outlines";
 import { Ball } from "./ball";
 import { Lighting } from "./lighting";
+import { Mesh } from "./mesh";
+import { MESH } from "./mesh-shaders";
 import { LOOKS, Painter, pixels, webgl, type Tex } from "./painter";
-import { Relief, type View } from "./relief";
+import { Relief } from "./relief";
 import { SHADERS } from "./shaders";
 import { Terrain } from "./terrain";
 import { tilt } from "./tilt";
 import { handle } from "./touch";
-import { EARTH, RAD, angle, clamp, ease, lin, smooth, spot, toward } from "./vector";
+import { EARTH, RAD, angle, clamp, ease, lin, smooth, spot, toward, type V3 } from "./vector";
 
 /** How far down the screen the middle of the globe sits. Just below half, as its glow is brighter above. */
 export const MIDDLE = 0.51;
@@ -36,6 +37,11 @@ const STARS = (() => {
   }).flat());
 })();
 
+/** The zoom each finer set of outlines takes over at, and where cliffs stop growing with the globe. */
+const STARTS = [3.2, 7.2, 16], CLIFFS = 4;
+/** How much of full size a moving picture is drawn at, each way. Phones have more pixels than they can draw in time, and small ones. */
+const SIZE = matchMedia("(pointer: coarse)").matches ? 0.66 : 1;
+
 export type Look = { lon: number; lat: number; zoom: number };
 type Frame = { w: number; h: number; mid: [number, number]; rad: number };
 
@@ -59,12 +65,23 @@ export class Globe {
   private p: Painter;
   private terrain: Terrain;
   private relief!: Relief;
+  private mesh!: Mesh;
   private lighting!: Lighting;
   private ready = false;
+  /** How far a level's lines are from the shape of the level before, at 0, to their own, at 1. It goes by the zoom, so that zooming itself draws them out. */
+  private unfolded(level: number) { return clamp(Math.log(this.ball.zoom / STARTS[level - 1]) / Math.log(1.45)); }
   private stars: WebGLBuffer;
-  /** The picture before it is toned for the screen, and ever smaller copies for the glow round bright things. */
+  /** Ever smaller copies of the picture, for the glow round bright things. */
   private stack: Tex[] = [];
-  private scout?: Tex;
+  /** The picture before it is toned for the screen, and the one before it. */
+  private full: Tex[] = [];
+  /** The small picture that is drawn while moving, before it is merged into the last one. */
+  private few?: Tex;
+  /** Where everything was in the last picture, if it can be drawn from. */
+  private before?: { axes: [V3, V3, V3]; mid: [number, number]; rad: number };
+  /** Whether the picture is all there, rather than part drawn. */
+  private complete = false;
+  private count = 0;
   private drawn: Frame = { w: 0, h: 0, mid: [0, 0], rad: 1 };
   private edge = 0;
 
@@ -74,7 +91,7 @@ export class Globe {
       throw new Error("Everywhere I Glow can't draw its globe here. It needs WebGL 2.");
     this.p = new Painter(gl);
     // Programs are made alongside everything else, if they are all asked for first.
-    for (const s of Object.values(SHADERS)) if (s !== SHADERS.island) this.p.prepare(s);
+    for (const s of [...Object.values(SHADERS), ...Object.values(MESH)]) if (!s.name.startsWith("slab")) this.p.prepare(s);
     this.terrain = new Terrain(this.p);
     this.stars = this.p.buffer(STARS);
     this.ball.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -107,17 +124,20 @@ export class Globe {
       last = performance.now();
     };
     for (const share of this.terrain.make()) {
-      progress(share);
+      progress(0.3 * share);
       await next();
     }
-    this.relief = new Relief(this.p, this.terrain);
+    this.relief = new Relief(this.terrain);
     this.lighting = new Lighting(this.p, this.terrain, this.lights);
     this.lighting.update();
-    progress(0.9);
-    await next();
+    this.mesh = new Mesh(this.p, this.terrain);
+    for (const share of this.mesh.make()) {
+      if (performance.now() - last < 80) continue;
+      progress(0.3 + 0.65 * share);
+      await next();
+    }
     // Drawn once as if moving, so every program is ready before the first touch.
     this.ready = this.moving = true;
-    this.relief.update(this.view, 0);
     this.paint();
     this.moving = false;
     this.p.settle();
@@ -132,29 +152,18 @@ export class Globe {
     // On a wide screen the gaps to the count and the plus grow with the globe. A very short window has no room for them, so there it runs behind both.
     return Math.min(w / 2.57, Math.max((h / 2 - TAKEN) / SKY, h / 4));
   }
-  private get middle() { return this.canvas.clientHeight * (MIDDLE - this.up); }
-  private get view(): View {
-    const r = this.radius * this.ball.zoom;
-    return { axes: this.ball.axes, zoom: this.ball.zoom, left: this.canvas.clientWidth / 2 / r, bottom: -(this.canvas.clientHeight - this.middle) / r, top: this.middle / r };
-  }
+  private get middle() { return this.canvas.clientHeight * (MIDDLE - this.moved(this.up)); }
+  /** Closer in, the globe is bigger and has further to go to be out of sight. */
+  private moved(up: number) { return up * Math.max(1, this.ball.zoom / 6); }
   /** Where a place is on screen with the globe moved up by some share, how many pixels a radian covers there, and whether it faces us. */
   where(lon: number, lat: number, up = this.up) {
     const v = this.ball.toScreen(toward({ lon, lat })), r = this.radius * this.ball.zoom;
-    return { x: this.canvas.clientWidth / 2 + v[0] * r, y: this.canvas.clientHeight * (MIDDLE - up) - v[1] * r, r, front: v[2] > 0.25 };
+    return { x: this.canvas.clientWidth / 2 + v[0] * r, y: this.canvas.clientHeight * (MIDDLE - this.moved(up)) - v[1] * r, r, front: v[2] > 0.25 };
   }
   /** The country at a spot, tiny ones first. */
   country(lon: number, lat: number) {
-    const tiny = [...TINY.values()].map((t) => ({ code: t.code, d: km(lat, lon, t.lat, t.lon) })).filter((t) => t.d < 45).sort((a, b) => a.d - b.d)[0];
-    return tiny?.code ?? [...coast].find(([code, shape]) => {
-      const [[w, s], [e, n]] = this.bounds(code);
-      return lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e) && geoContains(shape, [lon, lat]);
-    })?.[0];
-  }
-  private boxes = new Map<string, [[number, number], [number, number]]>();
-  private bounds(code: string) {
-    const box = this.boxes.get(code) ?? geoBounds(coast.get(code));
-    this.boxes.set(code, box);
-    return box;
+    const close = this.ball.zoom > STARTS[0], tiny = [...TINY.values()].map((t) => ({ code: t.code, d: km(lat, lon, t.lat, t.lon) })).filter((t) => t.d < (close ? 180 / this.ball.zoom : 45)).sort((a, b) => a.d - b.d)[0];
+    return tiny?.code ?? (owner(lon, lat, close ? near() : far()) || undefined);
   }
 
   // Movement
@@ -350,6 +359,9 @@ export class Globe {
   private wake() {
     if (this.moving) return;
     this.moving = true;
+    // One that was only part drawn is no use to draw from.
+    if (!this.complete && this.was) this.full.reverse();
+    this.fresh();
     this.clock = performance.now();
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(this.tick);
@@ -362,7 +374,7 @@ export class Globe {
     const dt = Math.max(0, now - this.clock) / 1000;
     this.clock = now;
     for (const act of [...this.acts]) if (!act(now)) this.acts.delete(act);
-    const turning = this.ball.step(dt), rising = this.ready && this.relief.rise(Math.min(dt, 0.05), this.view, this.ball.calm);
+    const turning = this.ball.step(dt), rising = this.ready && this.relief.rise(Math.min(dt, 0.05), this.ball.axes[2], this.ball.zoom, this.ball.calm);
     if (turning || rising || this.acts.size) this.stirred = now;
     this.moving = now - this.stirred < 140;
     this.pass(now);
@@ -376,8 +388,28 @@ export class Globe {
   };
   /** Takes one look a frame, so that a touch never waits for all of them. The last moving picture stays up meanwhile. */
   private sharpen(look: number) {
+    if (!look && !this.was && this.full.length) {
+      this.was = this.full[0];
+      this.full.reverse();
+    }
+    if (look === LOOKS.length - 1) this.stale = 1;
     this.paint([look]);
-    if (look < LOOKS.length - 1) this.frame = requestAnimationFrame(() => this.sharpen(look + 1));
+    this.frame = requestAnimationFrame(look < LOOKS.length - 1 ? () => this.sharpen(look + 1) : this.melt);
+  }
+  /** The last moving picture, and how much of it still shows. It gives way to the sharper one little by little. */
+  private was?: Tex;
+  private stale = 0;
+  private melt = () => {
+    if (this.moving || !this.was) return;
+    this.stale = Math.max(0, this.stale - 1 / 15);
+    this.finish();
+    if (this.stale) this.frame = requestAnimationFrame(this.melt);
+    else this.fresh();
+  };
+  /** Lets go of the last moving picture. */
+  private fresh() {
+    this.was = undefined;
+    this.stale = 0;
   }
   /** Looks for a new country in the middle, a few times a second. */
   private pass(now: number) {
@@ -389,6 +421,7 @@ export class Globe {
   redraw() {
     if (this.moving) return;
     cancelAnimationFrame(this.frame);
+    this.fresh();
     this.frame = requestAnimationFrame(() => this.paint());
   }
 
@@ -396,7 +429,7 @@ export class Globe {
   private paint(looks = [...LOOKS.keys()]) {
     // The glitter mustn't be laid on a picture that is only part drawn.
     clearTimeout(this.lap);
-    const { p, canvas, terrain, relief, lighting } = this, { gl } = p, { w, h, scale } = pixels(canvas);
+    const { p, canvas } = this, { gl } = p, { w, h, scale } = pixels(canvas);
     if (!this.ready || !w || !h) return;
     if (canvas.width !== w || canvas.height !== h) {
       // Which wipes it, so there is no picture to leave up.
@@ -404,63 +437,56 @@ export class Globe {
       looks = [...LOOKS.keys()];
     }
     this.fit(w, h);
-    const rad = this.radius * this.ball.zoom * scale, mid: [number, number] = [w / 2, h * (1 - MIDDLE + this.up)];
+    const few = this.few!;
+    const rad = this.radius * this.ball.zoom * scale, mid: [number, number] = [w / 2, h * (1 - MIDDLE + this.moved(this.up))];
     this.drawn = { w, h, mid, rad };
-    const lod = clamp(Math.log2(terrain.high.w / (2 * Math.PI * rad)) + 0.6, 0, 5), raised = relief.peak > 0;
-    if (raised) relief.update(this.view, lod);
-
     const { axes } = this.ball;
-    const surface = (scouting: boolean, by: number, scouted: boolean, nudge: readonly [number, number] = [0, 0], share = 1) => {
-      const u = p.use(scouting ? SHADERS.scout : SHADERS.main);
-      u.tex("high", raised ? relief.high : terrain.high);
-      u.tex("tall", raised ? relief.tall : terrain.tall);
-      u.tex("base_", terrain.high);
-      u.f("lod", lod);
-      u.f("peak", relief.peak);
-      u.tex("area", lighting.area);
-      u.f("blend", BLEND / EARTH);
-      u.tex("mine", lighting.countries);
-      u.tex("near_", lighting.shore);
-      u.tex("ao", terrain.hollows);
-      u.tex("ring", terrain.air);
-      if (scouted) u.tex("scout", this.scout!);
-      u.i("scouted", scouted ? 1 : 0);
-      u.f("px", w * by, h * by);
-      u.f("mid", mid[0] * by, mid[1] * by);
-      u.f("rad", rad * by);
-      u.turn("turn", axes);
-      u.f("nudge", ...nudge);
-      u.f("share", share);
-      u.f("morning", ...this.morning);
-      u.f("flood", ...lighting.flood);
-      u.f("filling", ...lighting.filling);
-      u.f("dawn", ...this.sweeping);
-      p.fill();
-    };
-    if (this.moving) {
-      p.into(this.scout!);
-      surface(true, 0.25, false);
-      p.into(this.stack[0]);
-      surface(false, 1, true);
-    } else {
-      p.into(this.stack[0]);
+    // Each small picture looks a little to one side of the last.
+    const n = (this.count = (this.count + 1) % 32) + 1, nudge = [(n * 0.7548777) % 1 - 0.5, (n * 0.5698403) % 1 - 0.5] as const, small: Frame = { w: few.w, h: few.h, mid: [mid[0] * SIZE, mid[1] * SIZE], rad: rad * SIZE };
+    let hollows: Tex | undefined;
+    if (this.moving) hollows = this.surface(small, nudge, 1, few, false);
+    else {
+      this.complete = false;
+      p.into(this.full[0]);
       if (looks[0] === 0) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      for (const i of looks) surface(false, 1, false, LOOKS[i], 1 / LOOKS.length);
-      gl.disable(gl.BLEND);
+      for (const i of looks) this.surface(this.drawn, LOOKS[i], 1 / LOOKS.length, this.full[0], true);
       if (looks.at(-1) !== LOOKS.length - 1) return;
     }
 
     // The picture's alpha says where the sea glitters, so nothing after the surface may touch it.
     gl.colorMask(true, true, true, false);
     gl.enable(gl.BLEND);
-    this.paintStars();
-    this.paintLamps();
+    const on: Frame = this.moving ? { ...small, mid: [small.mid[0] - nudge[0], small.mid[1] - nudge[1]] } : this.drawn;
+    this.paintStars(on);
+    this.paintLamps(on);
     gl.colorMask(true, true, true, true);
+    gl.disable(gl.BLEND);
+    if (hollows) {
+      this.full.reverse();
+      const u = p.use(SHADERS.merge), was = this.before;
+      p.into(this.full[0]);
+      p.over();
+      u.tex("now_", few);
+      u.tex("past", this.full[1]);
+      u.tex("hollows", hollows);
+      u.f("px", w, h);
+      u.f("few", few.w, few.h);
+      u.f("size", SIZE);
+      u.f("nudge", ...nudge);
+      u.f("mid", ...mid);
+      u.f("rad", rad);
+      u.turn("turn", axes);
+      u.f("fresh", was ? 0 : 1);
+      u.f("mid0", ...(was?.mid ?? mid));
+      u.f("rad0", was?.rad ?? rad);
+      u.turn("turn0", was?.axes ?? axes);
+      p.fill();
+    }
+    this.complete = true;
+    this.before = { axes: axes.map((v) => [...v]) as [V3, V3, V3], mid, rad };
     this.glow();
     const low = (h - mid[1] + rad * 1.02) / scale;
     if (low !== this.edge) this.onEdge((this.edge = low));
@@ -468,16 +494,57 @@ export class Globe {
     if (!this.moving) this.lap = setTimeout(this.idle, 33);
   }
 
-  private fit(w: number, h: number) {
-    if (this.stack[0]?.w === w && this.stack[0].h === h) return;
-    const { p } = this, { gl } = p;
-    p.free(...this.stack, ...(this.scout ? [this.scout] : []));
-    this.scout = p.tex(Math.ceil(w / 4), Math.ceil(h / 4), gl.RG16F);
-    this.stack = Array.from({ length: 8 }, (_, i) => p.tex(Math.max(2, w >> i), Math.max(2, h >> i), i ? gl.R11F_G11F_B10F : gl.RGBA16F, { edged: true }));
+  /** Draws the globe and the sky behind it, or adds some share of them to what is there. Returns how high the ground is at each spot, and how it lies. */
+  private surface(on: Frame, nudge: readonly [number, number], share: number, out: Tex, add: boolean) {
+    const { p, lighting, relief } = this, { gl } = p, { zoom, axes } = this.ball, step = 0.02 / Math.max(1, zoom / CLIFFS), level = zoom < STARTS[1] ? 1 : zoom < STARTS[2] ? 2 : 3, m = this.morning[0];
+    const s = this.mesh.draw({ ...on, mid: [on.mid[0] - nudge[0], on.mid[1] - nudge[1]], least: (0.6 + 0.6 * smooth(1.5, 4, zoom)) * (on.rad / (this.radius * zoom)) }, axes, level, this.unfolded(level), step, relief, lighting, [-0.7541 * Math.sin(m), 0.6568 * Math.sin(m), Math.cos(m)]);
+    p.into(out);
+    if (add) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+    } else p.over();
+    const u = p.use(SHADERS.lit);
+    u.tex("leans", s.lean);
+    u.tex("tones", s.tone);
+    u.tex("shadow", s.shadow);
+    u.tex("hollows", s.small[1]);
+    u.f("step_", step);
+    u.f("peak", relief.peak);
+    u.tex("area", lighting.area);
+    u.f("blend", BLEND / EARTH);
+    u.tex("near_", lighting.shore);
+    u.tex("ring", this.terrain.air);
+    u.f("px", on.w, on.h);
+    u.f("mid", ...on.mid);
+    u.f("rad", on.rad);
+    u.turn("turn", axes);
+    u.f("nudge", ...nudge);
+    u.f("share", share);
+    u.f("morning", ...this.morning);
+    u.f("flood", ...lighting.flood);
+    u.f("filling", ...lighting.filling);
+    u.f("dawn", ...this.sweeping);
+    p.fill();
+    gl.disable(gl.BLEND);
+    return s.small[1];
   }
 
-  private paintStars() {
-    const { p } = this, { gl } = p, { w, h, mid, rad } = this.drawn, u = p.use(SHADERS.star);
+  private fit(w: number, h: number) {
+    const { p } = this, { gl } = p, W = Math.round(w * SIZE), H = Math.round(h * SIZE);
+    if (this.few?.w !== W || this.few.h !== H) {
+      if (this.few) p.free(this.few);
+      this.few = p.tex(W, H, gl.RGBA16F, { edged: true });
+      this.mesh.keep([[w, h], [W, H]]);
+    }
+    if (this.full[0]?.w === w && this.full[0].h === h) return;
+    p.free(...this.stack, ...this.full);
+    this.was = this.before = undefined;
+    this.full = [0, 1].map(() => p.tex(w, h, gl.RGBA16F, { edged: true }));
+    this.stack = Array.from({ length: 6 }, (_, i) => p.tex(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)), gl.R11F_G11F_B10F, { edged: true }));
+  }
+
+  private paintStars({ w, h, mid, rad }: Frame) {
+    const { p } = this, { gl } = p, u = p.use(SHADERS.star);
     gl.blendFunc(gl.ONE, gl.ONE);
     u.f("px", w, h);
     u.f("mid", ...mid);
@@ -487,14 +554,14 @@ export class Globe {
     p.each(this.stars, 4, STARS.length / 4);
   }
 
-  private paintLamps() {
-    const { p, lighting } = this, { gl } = p, { w, h, mid, rad } = this.drawn, [from, round] = this.sweeping;
+  private paintLamps({ w, h, mid, rad }: Frame) {
+    const { p, lighting } = this, { gl } = p, [from, round] = this.sweeping;
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const l of this.lights()) {
       if (round < 1 && ((((l.lon * RAD - from) / (2 * Math.PI)) % 1) + 1) % 1 > round) continue;
       const v = this.ball.toScreen(toward(l));
       if (v[2] < 0.03 || lighting.waiting(l)) continue;
-      const u = p.use(SHADERS.bead), high = 1.028 + 0.02 * this.relief.heightOf(l.country), size = 0.0042 + 0.0016 * l.stay;
+      const u = p.use(SHADERS.bead), high = 1 + (0.028 + 0.02 * this.relief.heightOf(l.country)) / Math.max(1, this.ball.zoom / CLIFFS), size = 0.0042 + 0.0016 * l.stay;
       u.f("px", w, h);
       u.f("at", mid[0] + v[0] * rad * high, mid[1] + v[1] * rad * high);
       u.f("r", ((size * (l.id === lighting.pulse.id ? lighting.pulse.bead : 1)) / Math.sqrt(this.ball.zoom)) * rad);
@@ -508,15 +575,16 @@ export class Globe {
   private glow() {
     const { p, stack } = this, { gl } = p;
     gl.disable(gl.BLEND);
-    for (let i = 1; i < stack.length; i++) {
+    for (let i = 0; i < stack.length; i++) {
       const u = p.use(SHADERS.down);
       p.into(stack[i]);
-      u.tex("src", stack[i - 1]);
+      p.over();
+      u.tex("src", stack[i - 1] ?? (this.moving ? this.few! : this.full[0]));
       p.fill();
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = stack.length - 1; i > 1; i--) {
+    for (let i = stack.length - 1; i > 0; i--) {
       const u = p.use(SHADERS.up);
       p.into(stack[i - 1]);
       u.tex("src", stack[i]);
@@ -532,8 +600,10 @@ export class Globe {
     const { p } = this, { w, h, mid, rad } = this.drawn;
     p.onto(w, h);
     const u = p.use(SHADERS.final);
-    u.tex("src", this.stack[0]);
-    u.tex("glow", this.stack[1]);
+    u.tex("src", this.full[0]);
+    u.tex("glow", this.stack[0]);
+    u.tex("was", this.was ?? this.full[0]);
+    u.f("stale", this.was ? this.stale : 0);
     u.f("amount", 0.05);
     u.volume("grain", this.terrain.grain);
     u.f("rough", GRAIN);

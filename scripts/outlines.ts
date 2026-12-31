@@ -38,8 +38,8 @@ type Tiny = [code: string, lon: number, lat: number, inland: 0 | 1];
 export function outlines(places: Place[]) {
   const topo = label(structuredClone(atlas)), weighted = presimplify(topo);
   const rough = quantize(simplify(weighted, quantile(weighted, 0.55)), 1e4);
-  const { coast, close, tiny } = cut(places);
-  return { rough, coast, close, tiny, shelves: shelves([...rings(coast), ...islands(tiny)], [75, 190, 360]) };
+  const { coast, close, tiny, levels } = cut(places);
+  return { rough, coast, close, tiny, levels, shelves: shelves([...rings(coast), ...islands(tiny)], [75, 190, 360]) };
 }
 
 /** Gives every shape its three-letter code, with borders as the UN sees them. Each code has one shape. */
@@ -85,6 +85,7 @@ function cut(places: Place[]) {
     if (g.id && km2 > (main.get(g.id)?.km2 ?? 0)) main.set(g.id, { shape, km2, flat: planarRingArea(points as any), arcs: outer.join() });
   }
   for (const m of main.values()) kept.add(m.arcs);
+  const entire = topo;
   topo = filter(topo, (arcs: any, hole: boolean) => (!hole && kept.has(arcs.join())) || planarRingArea(ring(arcs) as any) >= 0.5);
 
   /** How small a corner is worth keeping on each arc: smaller for smaller countries. */
@@ -96,6 +97,22 @@ function cut(places: Place[]) {
   const reweigh = (by: (i: number) => number) => ({ ...topo, arcs: topo.arcs.map((arc: any[], i: number) => arc.map(([x, y, weight]) => [x, y, (weight * 0.5) / by(i)])) });
   const close = quantize(simplify(reweigh((i) => Math.min(0.12, (least.get(i) ?? 0.5) * 0.05)), 0.5), 1e5);
 
+  // Each level is twice as fine as the last, for zooming in.
+  const levels = [1, 2, 3].map((n) => {
+    const s = 0.25 ** n;
+    let t: any = entire;
+    const ringOf = (arcs: any): any => (feature(t, { type: "Polygon", arcs: [arcs] } as any) as any).geometry.coordinates[0];
+    t = filter(t, (arcs: any, hole: boolean) => (!hole && kept.has(arcs.join())) || planarRingArea(ringOf(arcs)) >= 0.5 * s);
+    const all = t.objects.countries.geometries, small = new Map<number, number>();
+    for (const g of all) {
+      const l = Math.min(0.5 * s, (main.get(g.id)?.flat ?? 99) * 0.012);
+      for (const a of (g.arcs ?? []).flat(9)) small.set(a < 0 ? ~a : a, Math.min(l, small.get(a < 0 ? ~a : a) ?? 1));
+    }
+    const land = mergeArcs(t, all) as any;
+    land.arcs = land.arcs.map((poly: any[]) => poly.filter((arcs, i) => i === 0 || planarRingArea(ringOf(arcs)) > 8 * s));
+    t = { ...t, objects: { ...t.objects, land }, arcs: t.arcs.map((arc: any[], i: number) => arc.map(([x, y, weight]) => [x, y, (weight * 0.5) / (small.get(i) ?? 0.5 * s)])) };
+    return quantize(simplify(t, 0.5), 1e5);
+  });
   const whole = mergeArcs(topo, shapes) as any;
   // Slivers left between disputed borders are not lakes.
   whole.arcs = whole.arcs.map((poly: any[]) => poly.filter((arcs, i) => i === 0 || planarRingArea(ring(arcs) as any) > 8));
@@ -107,7 +124,7 @@ function cut(places: Place[]) {
     const [lon, lat] = main.has(code) ? geoCentroid(main.get(code)!.shape) : [at[1], at[0]], i = shapes.findIndex((g: any) => g.id === code);
     return [code, +lon.toFixed(2), +lat.toFixed(2), ENCLAVES.has(code) || beside[i]?.length ? 1 : 0];
   });
-  return { coast, close, tiny };
+  return { coast, close, tiny, levels };
 }
 
 function rings(topo: any): Ring[] {

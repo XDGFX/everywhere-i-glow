@@ -11,7 +11,7 @@ const places = countries
   .sort((a, b) => a.name.localeCompare(b.name, "en-AU"));
 const n = places.filter((p) => p.country).length;
 if (n !== 197) throw new Error(`Expected 197 countries, got ${n}`);
-const { rough, coast, close, tiny, shelves } = outlines(places);
+const { rough, coast, close, tiny, levels, shelves } = outlines(places);
 
 const alpha3 = new Map(countries.map((c: any) => [c.cca2, c.cca3]));
 alpha3.set("XK", "UNK");
@@ -58,7 +58,7 @@ async function page(out: string, example: unknown, tail = "", entry = "src/main.
   const r = await Bun.build({ entrypoints: [entry], minify: true, target: "browser", define: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, JSON.stringify(v)])) });
   if (!r.success) throw new AggregateError(r.logs);
   const js = (await r.outputs[0].text() + tail).replaceAll("</script", "<\\/script");
-  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*SYNC*/", sync).replace("/*FONTS*/", fonts).replace("/*ICON*/", icon).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, shelves })).replace("/*APP*/", () => js));
+  await Bun.write(out, (await Bun.file("src/index.html").text()).replace("/*SYNC*/", sync).replace("/*FONTS*/", fonts).replace("/*ICON*/", icon).replace("/*TOWNS*/", packedTowns).replace("/*OUTLINES*/", JSON.stringify({ rough, coast, close, small, tiny, levels, shelves })).replace("/*APP*/", () => js));
   console.log(out, Math.round(Bun.file(out).size / 1024), "KB");
 }
 await page("dist/index.html", null);

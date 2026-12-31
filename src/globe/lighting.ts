@@ -4,7 +4,7 @@ import { completes, whole } from "../share";
 import { TINY, coast, drawnAs, partsOf } from "../outlines";
 import type { Painter, Tex } from "./painter";
 import { SHADERS } from "./shaders";
-import type { Terrain } from "./terrain";
+import { SHEET, type Terrain } from "./terrain";
 import { EARTH, RAD, angle, clamp, ease, toward } from "./vector";
 
 /** How wide a line round a country takes its colour over the shore, so it never stops short of it. In spots on the map of countries. */
@@ -28,15 +28,17 @@ export class Lighting {
   /** One light's size while it is being lit, as a share of its own. */
   pulse = { id: "", reach: 1, bead: 1 };
   private fresh = "";
-  private tones = new Map<string, string>();
   private blank = true;
+  /** The colour of every country with any light. */
+  tones = new Map<string, string>();
+  /** The same by each country's number. */
+  tints: Tex;
   private spare: Tex;
 
   constructor(private p: Painter, private terrain: Terrain, private lights: () => Light[]) {
     const { gl } = p;
-    // Coarser than the land it colours, as its edges are smoothed when it is read.
-    const { w, h } = terrain.high, by = w > 4096 ? 2 : 1;
-    this.countries = p.tex(w / by, h / by, gl.RGBA8);
+    this.countries = p.tex(SHEET.w, SHEET.h, gl.RGBA8);
+    this.tints = p.tex(256, 1, gl.RGBA8, { smooth: false });
     this.area = p.tex(2048, 1024, gl.RGBA16F);
     this.shore = p.tex(1024, 512, gl.R16F);
     this.spare = p.tex(1024, 512, gl.R16F);
@@ -53,8 +55,7 @@ export class Lighting {
     for (const l of this.lights()) {
       const blend = blendOf(l.country) / EARTH, reach = (reachOf(l) / EARTH) * (l.id === this.pulse.id ? this.pulse.reach : 1) + 1e-4;
       const u = p.use(SHADERS.area);
-      u.tex("high", terrain.high);
-      u.f("lod", 1);
+      u.tex("land", terrain.land);
       u.tex("mine", this.countries);
       u.f("pos", ...toward(l));
       u.f("reach", reach);
@@ -114,7 +115,7 @@ export class Lighting {
 
   /** Repaints the countries that changed. */
   private colour() {
-    const { p, terrain } = this, { gl } = p, want = new Map<string, string>(), { w: W, h: H } = this.countries;
+    const { p, terrain } = this, { gl } = p, want = new Map<string, string>(), { w: W, h: H } = SHEET;
     for (const l of this.lights()) {
       if (makesBeen(l)) want.set(l.country, "#f0f");
       else if (!want.has(l.country)) want.set(l.country, "#30f");
@@ -129,6 +130,11 @@ export class Lighting {
     // Discs stay clear of the country round them.
     const inland = [...TINY.values()].filter((t) => t.inland).map((t) => t.code), lit = [...want.keys()];
     const others = terrain.countries.map((c) => c.code).filter((c) => !want.has(c)), order = [...[...lit, ...others].filter((c) => !inland.includes(c)), ...inland];
+    const tones = new Uint8Array(1024);
+    for (const [code, tone] of want) [1, 2, 3].forEach((i) => (tones[terrain.number(code) * 4 + i - 1] = parseInt(tone[i], 16) * 17));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tints.t);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, tones);
     const tile = 2048;
     for (let x = x0; x < x1; x += tile) for (let y = y0; y < y1; y += tile) {
       const width = Math.min(tile, x1 - x), height = Math.min(tile, y1 - y);
@@ -136,8 +142,7 @@ export class Lighting {
       g.fillStyle = "#000";
       g.fillRect(0, 0, width, height);
       g.translate(-x, -y);
-      g.scale(W / terrain.high.w, H / terrain.high.h);
-      g.lineWidth = OVER * (terrain.high.w / W);
+      g.lineWidth = OVER;
       for (const code of lit) {
         g.strokeStyle = want.get(code)!;
         g.stroke(terrain.path(code));
@@ -150,7 +155,7 @@ export class Lighting {
     }
   }
   private box(codes: string[]) {
-    const { w: W, h: H } = this.countries, flat = this.terrain.flat(W), all = codes.flatMap(drawnAs).map((g) => flat.bounds(g));
+    const { w: W, h: H } = SHEET, all = codes.flatMap(drawnAs).map((g) => this.terrain.flat.bounds(g));
     return [
       Math.max(0, Math.floor(Math.min(...all.map((b) => b[0][0]))) - 3), Math.max(0, Math.floor(Math.min(...all.map((b) => b[0][1]))) - 3),
       Math.min(W, Math.ceil(Math.max(...all.map((b) => b[1][0]))) + 3), Math.min(H, Math.ceil(Math.max(...all.map((b) => b[1][1]))) + 3),

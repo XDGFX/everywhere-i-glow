@@ -2,7 +2,7 @@ import { RAD, clamp, cross, dot, spot, unit, type V3 } from "./vector";
 
 /** Past this share of the way out, a touch bends round the edge instead of running off it. */
 const EDGE = 0.85;
-const CLOSEST = 6;
+const CLOSEST = 6, LIMIT = 40;
 
 /** A heavy ball: fingers pull the spot they touched, and the ball has to catch up. */
 export class Ball {
@@ -48,7 +48,7 @@ export class Ball {
 
   hold(x: number, y: number) { this.held = { spot: this.toEarth(this.under(x, y)), x, y }; }
   drag(x: number, y: number) { if (this.held) Object.assign(this.held, { x, y }); }
-  pinch(by: number) { this.wanted = clamp(this.wanted * by, 0.85 * this.least, CLOSEST * 1.15); }
+  pinch(by: number) { this.wanted = clamp(this.wanted * by, 0.85 * this.least, LIMIT * 1.15); }
   /** Stops turning and lets go, so zooming goes straight in to the middle. */
   still() {
     this.held = null;
@@ -56,7 +56,7 @@ export class Ball {
   }
   release() {
     this.held = null;
-    this.wanted = clamp(this.wanted, this.least, CLOSEST);
+    this.wanted = clamp(this.wanted, this.least, LIMIT);
   }
 
   /** Moves on by some seconds. Returns false once nothing is moving. */

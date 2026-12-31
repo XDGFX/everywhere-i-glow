@@ -5,8 +5,9 @@ import { whole } from "../share";
 import { ashore, closest, inView, partsOf, polygon, type Ring } from "../outlines";
 import { LAYERS } from "../uplands";
 import { GRAIN } from "./globe";
-import { LOOKS, Painter, grain, pixels, webgl, type Tex } from "./painter";
+import { Painter, grain, pixels, webgl, type Tex } from "./painter";
 import { LAMPS, SHADERS, TILT, WIDE } from "./shaders";
+import { Slab } from "./slab";
 import { EARTH, angle, toward } from "./vector";
 
 /** The size of the square each country is cut out of. */
@@ -44,33 +45,29 @@ export class Island {
   yaw = 0;
   bob = 0;
   size = 1;
-  /** Moving, so each pixel is looked at once instead of four times. */
-  busy = false;
   pulse = STILL;
+  private slab: Slab;
   private p: Painter;
   private maps: Tex[];
   private grain: WebGLTexture;
   private frame = 0;
-  /** Where the looks at a pixel are added up. */
-  private sum?: Tex;
-  /** Whether what is on screen was drawn while moving. */
-  private rushed = false;
   private projection!: GeoProjection;
   /** The land as cut, for telling what is under a finger. */
   private land!: CanvasRenderingContext2D;
 
   constructor(readonly canvas: HTMLCanvasElement, private lights: () => Light[]) {
-    const gl = webgl(canvas, { alpha: true, premultipliedAlpha: true })!;
+    const gl = webgl(canvas, { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, stencil: true })!;
     this.p = new Painter(gl);
-    this.p.prepare(SHADERS.island);
-    this.maps = [0, 1, 2].map(() => this.p.tex(N, N, gl.RGBA8, { edged: true }));
+    this.slab = new Slab(this.p);
+    for (const s of [SHADERS.slab, SHADERS.slabShade, SHADERS.slabWind]) this.p.prepare(s);
+    this.maps = [0, 1].map(() => this.p.tex(N, N, gl.RGBA8, { edged: true }));
     this.grain = grain(gl);
     new ResizeObserver(() => this.redraw()).observe(canvas);
   }
 
   /** Puts it back as it rests. */
   still() {
-    Object.assign(this, { yaw: 0, bob: 0, size: 1, busy: false, pulse: STILL });
+    Object.assign(this, { yaw: 0, bob: 0, size: 1, pulse: STILL });
     this.redraw();
   }
 
@@ -85,38 +82,33 @@ export class Island {
     this.projection = geoAzimuthalEqualArea().rotate([-lon, -lat]).clipAngle(100).precision(0.05)
       .fitExtent([[edge, edge], [N - edge, N - edge]], { type: "GeometryCollection", geometries: [near, lit] } as any);
 
-    const land = sheet(), draw = geoPath(this.projection, land.x);
+    const land = sheet(), draw = geoPath(this.projection, land.x), rings: Point[][] = [], flat = (x: number, y: number): Point => [((2 * x) / N - 1) * WIDE, (1 - (2 * y) / N) * WIDE];
+    const trace = geoPath(this.projection, { beginPath() {}, arc() {}, moveTo: (x: number, y: number) => rings.push([flat(x, y)]), lineTo: (x: number, y: number) => rings.at(-1)!.push(flat(x, y)), closePath: () => rings.at(-1)!.push(rings.at(-1)![0]) } as any);
     land.x.fillStyle = "#fff";
     land.x.beginPath();
     for (const r of parts) {
       const [[x0, y0], [x1, y1]] = draw.bounds(polygon(r));
-      if (kept.includes(r) || (Math.min(x0, y0) > 30 && Math.max(x1, y1) < N - 30)) draw(polygon(r));
+      if (kept.includes(r) || (Math.min(x0, y0) > 30 && Math.max(x1, y1) < N - 30)) {
+        draw(polygon(r));
+        trace(polygon(r));
+      }
     }
     land.x.fill();
     this.land = land.x;
-    const high = sheet();
-    if (geoArea(near) * EARTH ** 2 > RANGES) LAYERS.forEach((layer, i) => {
-      high.x.fillStyle = `rgb(${(255 * (i + 1)) / LAYERS.length},0,0)`;
-      high.x.fill(this.ranges(layer));
-    });
-    const { gl } = this.p;
-    [blurred(land.c, 1.6), blurred(high.c, 1.6), blurred(land.c, 26)].forEach((c, i) => this.p.paste(this.maps[i], 0, 0, gl.RGBA, c));
+    const ranges = geoArea(near) * EARTH ** 2 > RANGES ? LAYERS.map((layer) => this.ranges(layer).map((ring) => ring.map(([x, y]) => flat(x, y)))) : [];
+    const { gl } = this.p, wide = blurred(land.c, 26);
+    this.slab.make(rings, ranges, wide);
+    [blurred(land.c, 1.6), wide].forEach((c, i) => this.p.paste(this.maps[i], 0, 0, gl.RGBA, c));
     this.redraw();
   }
+  /** The rings of high ground that are on this side of the Earth. */
   private ranges(layer: Ring[]) {
-    const path = new Path2D(), here = toward({ lon: this.middle[0], lat: this.middle[1] });
-    for (const ring of layer) {
+    const here = toward({ lon: this.middle[0], lat: this.middle[1] });
+    return layer.filter((ring) => {
       const polar = ring.some(([, lat]) => Math.abs(lat) > 84);
       // A ring that goes round the back would be drawn inside out.
-      if ((polar && this.code !== "ATA") || ring.some(([lon, lat]) => angle(toward({ lon, lat }), here) > 1.47)) continue;
-      ring.forEach(([lon, lat], i) => {
-        const [x, y] = this.projection([lon, Math.max(-90, lat)])!;
-        if (i) path.lineTo(x, y);
-        else path.moveTo(x, y);
-      });
-      path.closePath();
-    }
-    return path;
+      return (!polar || this.code === "ATA") && !ring.some(([lon, lat]) => angle(toward({ lon, lat }), here) > 1.47);
+    }).map((ring) => [...ring, ring[0]].map(([lon, lat]) => this.projection([lon, Math.max(-90, lat)])!));
   }
 
   /** How many pixels a radian of the Earth covers. */
@@ -152,87 +144,39 @@ export class Island {
 
   redraw() {
     cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(() => {
-      const settling = this.rushed && !this.busy;
-      this.paint(this.busy || settling);
-      if (settling) this.sharpen(0);
-    });
+    this.frame = requestAnimationFrame(() => this.paint());
   }
-  /** Takes one more look a frame, leaving what is on screen up until they are all in. */
-  private sharpen(look: number) {
-    this.frame = requestAnimationFrame(() => {
-      // It may have had to take them all at once, and any more would make it too bright.
-      const last = this.paint(false, [look]);
-      if (last < LOOKS.length - 1) this.sharpen(last + 1);
-    });
-  }
-  /** Draws it with one look at each pixel if there is no time for more. Otherwise it takes four, which can be spread over several calls. Returns the last one it took. */
-  private paint(rush: boolean, looks = [...LOOKS.keys()]): number {
-    const { p, canvas, pulse } = this, { gl } = p, { w, h, scale: dpr } = pixels(canvas);
-    const last = LOOKS.length - 1;
-    if (!this.code || !w || !h) return last;
-    if (canvas.width !== w || canvas.height !== h) {
-      // Which wipes it, so there is no picture to leave up.
-      Object.assign(canvas, { width: w, height: h });
-      looks = [...LOOKS.keys()];
-    }
-    this.rushed = rush;
-    if (!rush && (this.sum?.w !== w || this.sum.h !== h)) {
-      if (this.sum) p.free(this.sum);
-      this.sum = p.tex(w, h, gl.RGBA16F, { edged: true });
-      looks = [...LOOKS.keys()];
-    }
+  private paint() {
+    const { canvas, pulse } = this, { w, h, scale: dpr } = pixels(canvas);
+    if (!this.code || !w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     // The longest stays matter most, should there be more than it can show, after the one that is changing.
     const lights = this.lights().filter((l) => l.country === this.code).sort((a, b) => +(b.id === pulse.id) - +(a.id === pulse.id) || b.stay - a.stay).slice(0, LAMPS);
     const own = lights.find((l) => l.id === pulse.id), unit = this.unit * dpr, been = lights.some((l) => makesBeen(l) && !(pulse.fresh && l === own));
     const all = this.lights(), full = whole(this.code, all), before = own ? whole(this.code, all.filter((l) => l !== own)) : full;
-    if (rush) p.onto(w, h);
-    else p.into(this.sum!);
-    if (rush || looks[0] === 0) {
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-    }
-    const u = p.use(SHADERS.island);
-    ["land", "high", "wide"].forEach((n, i) => u.tex(n, this.maps[i]));
-    u.volume("grain", this.grain);
-    u.f("rough", GRAIN);
-    u.f("dot_", 0.55 * dpr);
-    u.f("px", w, h);
-    u.f("mid", w / 2, h / 2 + this.bob * unit);
-    u.f("unit", unit);
-    u.f("yaw", this.yaw);
-    u.f("blend", (blendOf(this.code) / EARTH) * this.scale);
-    u.i("visited", been ? 1 : 0);
-    // 2 while the last of the country is still filling in.
-    u.i("whole", before ? 1 : full ? 2 : 0);
-    u.i("count", lights.length);
-    u.f("flood", ...(own ? this.flat([own.lon, own.lat]) : [0, 0]), pulse.flood || -1);
     const lamps = new Float32Array(LAMPS * 4), beads = new Float32Array(LAMPS * 4);
     lights.forEach((l, i) => {
       const reach = (reachOf(l) / EARTH) * this.scale * (l === own ? pulse.reach : 1);
       lamps.set([...this.flat(ashore(this.code, [l.lon, l.lat])), reach, l.faint ? 1 : 0], i * 4);
       beads.set([l === own ? pulse.bead : 1, STAYS[l.stay].heat], i * 4);
     });
-    u.four("lamp", lamps);
-    u.four("bead_", beads);
-    if (rush) {
-      u.f("nudge", 0, 0);
-      u.f("share", 1);
-      p.fill();
-      return last;
-    }
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    for (const i of looks) {
-      u.f("nudge", ...LOOKS[i]);
-      u.f("share", 1 / LOOKS.length);
-      p.fill();
-    }
-    gl.disable(gl.BLEND);
-    if (looks.at(-1) !== last) return looks.at(-1)!;
-    p.onto(w, h);
-    p.use(SHADERS.copy).tex("src", this.sum!);
-    p.fill();
-    return last;
+    this.slab.draw(w, h, this.yaw, (u) => {
+      u.f("px", w, h);
+      u.f("mid", w / 2, h / 2 + this.bob * unit);
+      u.f("unit", unit);
+      u.f("yaw", this.yaw);
+      ["land", "wide"].forEach((n, i) => u.tex(n, this.maps[i]));
+      u.volume("grain", this.grain);
+      u.f("rough", GRAIN);
+      u.f("dot_", 0.55 * dpr);
+      u.f("blend", (blendOf(this.code) / EARTH) * this.scale);
+      u.i("visited", been ? 1 : 0);
+      // 2 while the last of the country is still filling in.
+      u.i("whole", before ? 1 : full ? 2 : 0);
+      u.i("count", lights.length);
+      u.f("flood", ...(own ? this.flat([own.lon, own.lat]) : [0, 0]), pulse.flood || -1);
+      u.four("lamp", lamps);
+      u.four("bead_", beads);
+    });
   }
 }

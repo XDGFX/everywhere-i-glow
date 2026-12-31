@@ -24,12 +24,12 @@ float inside(float sum,float blend){
 /** Lit ground, from its edge to deep inside. */
 const GOLD = "mix(C(0xffbc58)*2.3,C(0xffe6a6)*3.2,warm)";
 
-const FULL = `#version 300 es
-in vec2 a;
+export const FULL = `#version 300 es
+in vec2 corner;
 out vec2 uv;
 void main(){
-  uv=a*.5+.5;
-  gl_Position=vec4(a,0,1);
+  uv=corner*.5+.5;
+  gl_Position=vec4(corner,0,1);
 }
 `;
 
@@ -37,62 +37,18 @@ const H = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp usampler2D;
 in vec2 uv;
 const float PI=3.14159265;
 `;
 
-const TERRAIN = `
-uniform sampler2D high;
-uniform float lod;
-const float STEP=.02,DEEP=.42,WATER=.52;
-// Countries near the middle of the view stand proud. Their heights are written into a copy of the map, so looking them up
-// costs nothing extra; base_ is the map without them, and the peak is the most any of them is raised.
-uniform float peak;
-#define TALL (2.2+peak)
-vec2 toUv(vec3 w){
+/** Where a direction is on a map of the whole Earth, and back. */
+const MAP = `
+vec2 world(vec3 w){
   return vec2(atan(w.y,w.x)/(2.*PI)+.5, asin(clamp(w.z,-1.,1.))/PI+.5);
 }
 vec3 toDir(vec2 t){
   float o=(t.x-.5)*2.*PI, l=(t.y-.5)*PI;
   return vec3(cos(l)*cos(o),cos(l)*sin(o),sin(l));
-}
-vec4 smoothAt(sampler2D s,vec2 t,float L){
-  vec2 z=vec2(textureSize(s,int(L+.5))),p=t*z-.5,f=fract(p);
-  p-=f;
-  vec2 f2=f*f,f3=f2*f, a=(1.-3.*f+3.*f2-f3)/6., b=(4.-6.*f2+3.*f3)/6., c=(1.+3.*f+3.*f2-3.*f3)/6., d=f3/6., g=a+b, k=c+d;
-  vec2 l=(p-.5+b/g)/z, h=(p+1.5+d/k)/z;
-  return g.y*(g.x*textureLod(s,l,L)+k.x*textureLod(s,vec2(h.x,l.y),L))+k.y*(g.x*textureLod(s,vec2(l.x,h.y),L)+k.x*textureLod(s,h,L));
-}
-vec4 smoothTex(sampler2D s,vec2 t){
-  return smoothAt(s,t,0.);
-}
-float level(vec2 t){
-  return textureLod(high,t,lod).r;
-}
-bool flat_(vec2 t){
-  vec2 e=1.5/vec2(textureSize(high,int(lod+.5)));
-  return abs(level(t+e)-level(t-e))+abs(level(t+vec2(e.x,-e.y))-level(t+vec2(-e.x,e.y)))<.004;
-}
-float fine(vec2 t){
-  return smoothAt(high,t,lod).r;
-}
-void frame(vec3 w,out vec3 e,out vec3 n){
-  e=normalize(vec3(-w.y,w.x,1e-6));
-  n=cross(w,e);
-}
-vec3 normalAt(vec3 w,vec2 u,float eps){
-  vec3 e,n;
-  frame(w,e,n);
-  vec2 dx_=vec2(eps/(2.*PI*max(sqrt(1.-w.z*w.z),.02)),0.), dy_=vec2(0.,eps/PI);
-  float dx=fine(u+dx_)-fine(u-dx_), dy=fine(u+dy_)-fine(u-dy_);
-  return normalize(w-(e*dx+n*dy)*STEP/(2.*eps));
-}
-// The way from one map point to another, the short way round. Rays look positions up once a stretch and slide between.
-vec2 way(vec2 a,vec2 b){
-  vec2 d=b-a;
-  d.x-=floor(d.x+.5);
-  return d;
 }
 `;
 
@@ -102,8 +58,7 @@ uniform vec2 dir;
 uniform float km;
 out vec4 o;
 void main(){
-  float c=max(cos((uv.y-.5)*PI),.04);
-  vec2 s=dir.x>0.?vec2(km/40030./c,0.):vec2(0.,km/20015.);
+  vec2 s=km*dir*vec2(1./40030./max(cos((uv.y-.5)*PI),.04),1./20015.);
   float t=0.,w=0.;
   for(int i=-10;i<=10;i++){
     float x=float(i)*.27, g=exp(-x*x*.5);
@@ -114,172 +69,13 @@ void main(){
 }
 `;
 
-const build = H + `
-uniform sampler2D shore,in1,in2,in3,shelf,line,stud;
-out vec4 o;
-float k(sampler2D s){
-  return smoothstep(.2,.8,texture(s,uv).r);
-}
-void main(){
-  float c=k(shore), s=texture(shelf,uv).r*3., h=.42*max((floor(s)+smoothstep(.2,.8,fract(s)))/3.,c)+c+c*(.3*k(in1)+.22*k(in2)+.2*k(in3));
-  o=vec4(mix(h-.12*c*smoothstep(.12,.55,texture(line,uv).r),max(h,1.42)+.4,smoothstep(.3,.7,texture(stud,uv).r)),0,0,1);
-}
-`;
-
-const ambient = H + TERRAIN + `
-uniform sampler2D line;
-out vec4 o;
-void main(){
-  vec3 w=toDir(uv),e,n;
-  frame(w,e,n);
-  float h0=level(uv)*STEP, a=0.;
-  for(int i=0;i<14;i++){
-    float t=float(i)*PI/7.;
-    vec3 d=cos(t)*e+sin(t)*n;
-    float m=0.;
-    for(int j=1;j<=8;j++){
-      float x=.0022*pow(1.55,float(j-1));
-      m=max(m,(level(toUv(normalize(w+d*x)))*STEP-h0-x*x*.5)/x);
-    }
-    a+=m/sqrt(1.+m*m);
-  }
-  o=vec4(1.-.85*a/14.,smoothstep(.12,.6,texture(line,uv).r),0,1);
-}
-`;
-
-const tallest = H + `
-uniform sampler2D src;
-uniform vec2 dir;
-out vec4 o;
-void main(){
-  float c=max(cos((uv.y-.5)*PI),.04), m=0.;
-  vec2 s=dir.x>0.?vec2(min(65./40030./c,.4),0.):vec2(0.,65./20015.);
-  for(int i=-20;i<=20;i++) m=max(m,textureLod(src,uv+s*float(i)/20.,0.).r);
-  o=vec4(m,0,0,1);
-}
-`;
-
-const sort = H + `
-uniform sampler2D src;
-out vec4 o;
-int who(ivec2 p){
-  ivec3 c=ivec3(texelFetch(src,clamp(p,ivec2(0),textureSize(src,0)-1),0).rgb*255.+.5);
-  return c.g==(c.r*89)%256&&c.b==(c.r*157)%256?c.r:0;
-}
-void main(){
-  ivec2 p=ivec2(uv*vec2(textureSize(src,0)));
-  int w=who(p), best=99;
-  if(w==0) for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){
-    int d=x*x+y*y;
-    if(d<best){
-      int n=who(p+ivec2(x,y));
-      if(n>0){
-        w=n;
-        best=d;
-      }
-    }
-  }
-  o=vec4(float(w)/255.,0,0,1);
-}
-`;
-
-const pair = H + `
-uniform sampler2D src;
-out vec4 o;
-int who(ivec2 p){
-  ivec2 z=textureSize(src,0);
-  return int(texelFetch(src,ivec2((p.x+z.x)%z.x,clamp(p.y,0,z.y-1)),0).r*255.+.5);
-}
-void main(){
-  ivec2 p=ivec2(gl_FragCoord.xy);
-  int c=who(p);
-  bool same=true;
-  for(int i=0;i<16&&same;i++){
-    float a=float(i)*PI/4.;
-    same=who(p+ivec2(round((i<8?4.:2.)*vec2(cos(a),sin(a)))))==c;
-  }
-  if(same){
-    o=vec4(vec2(c)/255.,1,1);
-    return;
-  }
-  int k[4]=int[4](0,0,0,0);
-  float v[4]=float[4](0.,0.,0.,0.);
-  for(int y=-4;y<=4;y++) for(int x=-4;x<=4;x++){
-    int n=who(p+ivec2(x,y));
-    if(n==0) continue;
-    float w=exp(-float(x*x+y*y)/7.);
-    for(int i=0;i<4;i++){
-      if(k[i]==0) k[i]=n;
-      if(k[i]==n){
-        v[i]+=w;
-        break;
-      }
-    }
-  }
-  int a=0;
-  for(int i=1;i<4;i++) if(v[i]>v[a]) a=i;
-  int b=a==0?1:0;
-  for(int i=0;i<4;i++) if(i!=a&&v[i]>v[b]) b=i;
-  if(v[b]==0.){
-    k[b]=k[a];
-  }
-  o=vec4(float(k[a])/255.,float(k[b])/255.,v[a]/max(v[a]+v[b],1e-6),1);
-}
-`;
-
-const LOOK = `
-uniform sampler2D src,ids;
-uniform vec4 ups[64];
-uniform vec2 by;
-out vec4 o;
-float up(float v){
-  int i=int(v*255.+.5);
-  return ups[i>>2][i&3];
-}
-`;
-
-const tileV = `#version 300 es
-in vec2 a;
-layout(location=3) in vec2 tile;
-uniform vec2 grid;
-out vec2 uv;
-void main(){
-  uv=(tile+a*.5+.5)/grid;
-  gl_Position=vec4(uv*2.-1.,0,1);
-}
-`;
-
-const stage = H + LOOK + `
-void main(){
-  float h=texelFetch(src,ivec2(gl_FragCoord.xy),0).r;
-  if(h>.72){
-    vec3 q=textureLod(ids,uv,0.).rgb;
-    h+=mix(up(q.g),up(q.r),smoothstep(.22,.78,q.b))*smoothstep(.72,1.32,h);
-  }
-  o=vec4(h,0,0,1);
-}
-`;
-
-const stageTall = H + LOOK + `
-void main(){
-  float m=0.;
-  vec2 s=vec2(min(by.x/max(cos((uv.y-.5)*PI),.04),.2),by.y);
-  for(int y=-3;y<=3;y++) for(int x=-3;x<=3;x++) {
-    vec2 q=textureLod(ids,uv+s*vec2(x,y)/3.,0.).rg;
-    m=max(m,max(up(q.r),up(q.g)));
-  }
-  ivec2 f=ivec2(gl_FragCoord.xy)*2;
-  o=vec4(max(max(texelFetch(src,f,0).r,texelFetch(src,f+ivec2(1,0),0).r),max(texelFetch(src,f+ivec2(0,1),0).r,texelFetch(src,f+1,0).r))+m,0,0,1);
-}
-`;
-
 const lampV = `#version 300 es
-in vec2 a;
+in vec2 corner;
 uniform vec3 at;
 uniform vec2 box;
 out vec2 uv;
 void main(){
-  vec2 c=at.xy+a*box;
+  vec2 c=at.xy+corner*box;
   uv=c+vec2(at.z,0);
   gl_Position=vec4(uv*2.-1.,0,1);
 }
@@ -375,198 +171,70 @@ vec3 tone(vec3 c){
 }
 `;
 
-const main = H + TERRAIN + RING + TONE + POOL + `
-uniform float blend;
-uniform vec4 morning;
-uniform sampler2D ao,ring,area,mine,near_,tall,base_;
-float tallAt(vec2 t){
-  return textureLod(tall,t,0.).r;
-}
-uniform vec4 flood;
+/** How high the land and the sea's surface are, as shares of a cliff. */
+const LEVEL = `
+const float DEEP=.42,WATER=.52;
+`;
+
+/** Lights the globe, from what `mesh.ts` left at each spot: how it leans, how high it is, what is painted there, and shadows. */
+const lit = H + MAP + RING + LEVEL + POOL + `
+uniform float blend,step_,peak,rad,share;
+uniform vec4 morning,flood;
+uniform sampler2D ring,area,near_,leans,tones,shadow,hollows;
 uniform vec3 filling;
-uniform vec2 dawn;
-uniform vec2 px,mid;
-uniform float rad;
+uniform vec2 dawn,px,mid;
 uniform mat3 turn;
 // Where in each pixel to look, and how much this look counts towards the picture.
 uniform vec2 nudge;
-uniform float share;
 out vec4 o;
-vec3 C(int h){
-  vec3 c=vec3(h>>16&255,h>>8&255,h&255)/255.;
-  return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));
-}
+// How much sun reaches the sea is kept beside the colour, for the glitter to be laid on afterwards.
 float glint;
-// A quarter-size pass goes first and notes each point's shadow and height. Where its neighbours all agree the answer is
-// reused; only pixels near an edge, of land or of shadow, are worked out in full.
-uniform sampler2D scout;
-uniform int scouted;
-vec2 found,span;
-vec2 ask(vec2 f){
-  vec2 d=.85/vec2(textureSize(scout,0)), t=f/px;
-  vec2 a=textureLod(scout,t+d,0.).rg, b=textureLod(scout,t-d,0.).rg, c=textureLod(scout,t+vec2(d.x,-d.y),0.).rg, e=textureLod(scout,t+vec2(-d.x,d.y),0.).rg;
-  vec2 lo=min(min(a,b),min(c,e)), hi=max(max(a,b),max(c,e));
-  span=vec2(lo.y,hi.y);
-  return vec2(lo.x>.999?1.:hi.x<.001?0.:.5, hi.y-lo.y<4e-4?(hi.y+lo.y)*.5:-9.);
+// Reads a map between its spots without corners.
+vec4 smoothTex(sampler2D s,vec2 t){
+  vec2 z=vec2(textureSize(s,0)),p=t*z-.5,f=fract(p);
+  p-=f;
+  vec2 f2=f*f,f3=f2*f, a=(1.-3.*f+3.*f2-f3)/6., b=(4.-6.*f2+3.*f3)/6., c=(1.+3.*f+3.*f2-3.*f3)/6., d=f3/6., g=a+b, k=c+d;
+  vec2 l=(p-.5+b/g)/z, h=(p+1.5+d/k)/z;
+  return g.y*(g.x*textureLod(s,l,0.)+k.x*textureLod(s,vec2(h.x,l.y),0.))+k.y*(g.x*textureLod(s,vec2(l.x,h.y),0.)+k.x*textureLod(s,h,0.));
 }
+vec3 tint(float v){ int i=int(v*255.+.5); return vec3(i/36,(i/6)%6,i%6)/5.; }
 vec3 shade(vec2 f){
   vec2 p=(f-mid)/rad;
   float q=length(p);
   glint=0.;
-  found=vec2(.5,-9.);
   float t=pow(f.y/px.y,.78)*2.;
   vec3 col=t<1.?mix(C(0xf7b9a4),C(0xa9648f),t):mix(C(0xa9648f),C(0x2b2262),t-1.);
-  float O=1.+TALL*STEP;
   // The whole sky lifts evenly from black to a dim plum before its own colours arrive, and amber spills in from the sun's side.
   if(morning.w<1.){
     col=mix(C(0x2a1a4e)*.55,col*mix(vec3(.8,.45,1.),vec3(1),morning.w*morning.w),smoothstep(.35,1.,morning.w))*smoothstep(0.,.55,morning.w);
     vec2 g=p-vec2(-.7541,.6568)*.95;
     col+=C(0xff9a5e)*.42*exp(-dot(g,g)*1.3)*morning.z*morning.z*(1.-morning.z)*6.75*(1.-morning.w*.5);
   }
-  if(q<O){
-    float zt=sqrt(O*O-q*q), zb=q<1.?sqrt(1.-q*q):-zt;
-    // past the edge, look on over the horizon, so land rises smoothly instead of popping up
-    float z=zt,last=zt;
-    bool hit=false;
-    vec3 w;
-    vec2 told=scouted==1?ask(f):vec2(.5,-9.);
-    bool easy=told.y>-1.&&1.+told.y>q;
-    int N=q<.95?int(mix(8.,24.,smoothstep(.45,.95,q))):140;
-    // looking straight down needs few steps
-    // Even where neighbours disagree, their lowest and highest say how far to look.
-    bool near=!easy&&q<.95&&span.x>-1.&&scouted==1;
-    if(near){
-      float top=1.0008+max(span.y,tallAt(toUv(turn*vec3(p,sqrt(1.-q*q))))*STEP);
-      zt=min(zt,sqrt(top*top-q*q));
-      zb=sqrt(max((.997+span.x)*(.997+span.x)-q*q,0.));
-      z=last=zt;
-      N=8;
-    }
-    vec2 kl=toUv(turn*normalize(vec3(p,zt))), kh=kl;
-    if(easy) hit=true;
-    else if(q<.95){
-      int M=(N+3)/4;
-      vec2 ka=kl;
-      for(int i=0;i<M&&!hit;i++){
-        float za=mix(zt,zb,float(i)/float(M)), ze=mix(zt,zb,float(i+1)/float(M));
-        vec2 d=way(ka,toUv(turn*normalize(vec3(p,ze))));
-        for(int j=1;j<=4;j++){
-          float t=float(j)*.25;
-          z=mix(za,ze,t);
-          kh=ka+d*t;
-          if(sqrt(q*q+z*z)-1.<=level(kh)*STEP+1e-5){
-            hit=true;
-            break;
-          }
-          last=z;
-          kl=kh;
-        }
-        ka+=d;
-      }
-    }
-    // Near the edge the view skims the ground: stride over what is empty and tread finely where anything stands.
-    else for(int i=0;i<N&&z>zb;i++){
-      vec3 v=vec3(p,z);
-      float R=length(v);
-      vec2 k=toUv(turn*(v/R));
-      bool clear=tallAt(k)*STEP<R-1.;
-      kh=kl+way(kl,k);
-      if(!clear&&R-1.<=level(k)*STEP+1e-5){
-        hit=true;
-        break;
-      }
-      last=z;
-      kl=kh;
-      z=max(z-(clear?.008:.003),zb);
-    }
-    const float RW=1.+WATER*STEP;
-    if(hit||q<RW){
-      float a=last,b=z;
-      bool even=false;
-      if(easy) b=sqrt((1.+told.y)*(1.+told.y)-q*q);
-      else for(int i=0;i<5;i++){
-        float m=(a+b)*.5;
-        vec2 k=mix(kl,kh,last==z?1.:(m-last)/(z-last));
-        if(sqrt(q*q+m*m)-1.<=level(k)*STEP) b=m;
-        else a=m;
-      }
-      vec3 v=vec3(p,b);
-      w=turn*normalize(v);
-      float under=clamp(WATER-(length(v)-1.)/STEP,0.,WATER);
+  if(q<1.+(2.2+peak)*step_){
+    float RW=1.+WATER*step_;
+    ivec2 at=ivec2(gl_FragCoord.xy);
+    vec4 N=texelFetch(leans,at,0), T=texelFetch(tones,at,0);
+    float l=N.b*6., own_l=T.r*3.2;
+    // Past the edge of the sea, land that has nothing under it is only a sliver of what lies over the horizon.
+    if(q<RW||(l>0.&&textureLod(leans,(mid-nudge+p*mix(1.,RW/q,.5)*rad)/px,0.).b>0.)){
+      float R=1.+l*step_;
+      vec3 m=tint(T.b), vw=normalize(vec3(p,sqrt(max(R*R-q*q,0.))));
+      // How far the ground leans is kept squeezed, as cliffs lean a great deal.
+      vec2 lean=l>0.?N.rg*2.-1.:vec2(0);
+      lean/=max(1.-length(lean),.02);
+      vec3 vn=normalize(vw+vec3(lean,-dot(lean,vw.xy)/max(vw.z,.15)));
+      vec3 w=turn*vw, n=turn*vn;
+      float under=clamp(WATER-l,0.,WATER);
       vec3 top_=turn*vec3(p,sqrt(max(RW*RW-q*q,0.)))/RW;
-      vec2 u=toUv(w);
-#ifdef SCOUT
-      even=true;
-      float l=level(u), own_l=l;
-      vec3 n=w;
-#else
-      even=flat_(u);
-      float l=even?level(u):fine(u), own_l=peak>0.?(even?textureLod(base_,u,lod).r:smoothAt(base_,u,lod).r):l;
-      vec3 n=!even?normalAt(w,u,max(.0005,.7/rad)):w;
-#endif
-      vec3 vn=n*turn, vw=w*turn;
-      vec2 ao_=textureLod(ao,u,0.).rg;
-      vec4 lit_=textureLod(area,u,0.);
-      float depth=inside(lit_.a,blend), been=smoothstep(-1.2/rad,1.2/rad,depth), faint=smoothstep(-1.2/rad,1.2/rad,inside(lit_.g,blend)), warm=lit_.b/max(lit_.a,1e-3)*smoothstep(0.,blend*1.4,depth), a0=ao_.r, is=smoothstep(DEEP+.03,DEEP+.2,own_l);
-      // One hard sun, low over the shoulder. Follow it back out of the shell; anything in the way is a crisp shadow.
-      vec3 SUN=vec3(vec2(-.7541,.6568)*sin(morning.x),cos(morning.x)), L=turn*SUN, g0=w*(1.+l*STEP+.0006);
-      float cosw=dot(n,L), sun=smoothstep(-.01,.03,dot(w,L)), R1_=1.+TALL*STEP, bb=dot(g0,L);
-      float run=min(-bb+sqrt(max(bb*bb-dot(g0,g0)+R1_*R1_,0.)),.2);
-      found.y=length(v)-1.;
-      float own_=sun;
-      if(run<=.001) found.x=1.;
-      if(cosw>0.&&sun>0.&&run>.001&&told.x!=.5) sun*=told.x;
-      else if(cosw>0.&&sun>0.&&run>.001){
-        sun=1.;
-        float n=clamp(ceil(run/.012),4.,16.), hp=l*STEP, xp=0., zp=hp;
-        bool known=true;
-        vec2 ka=u;
-        for(float i=0.;i<n&&sun>0.;i++){
-          float xa=run*i/n, za=length(g0+L*xa)-1.;
-          vec2 k0=ka, d=way(ka,toUv(normalize(g0+L*(xa+run/n))));
-          ka+=d;
-          // Nothing near this stretch is tall enough to matter, so step right over it.
-          if(tallAt(k0+d*.5)*STEP<za){
-            known=false;
-            continue;
-          }
-          if(!known){
-            hp=level(k0)*STEP;
-            xp=xa;
-            zp=za;
-            known=true;
-          }
-          for(float q=1.;q<=5.;q++){
-            float x=xa+run/n*q/5., R=length(g0+L*x), h=level(k0+d*q/5.)*STEP, gap=R-1.-h;
-            // Ground that rose through the ray since the last look: find the cliff itself and measure there, so the shadow's edge doesn't step.
-            if(h>zp&&h>hp+.0015){
-              float a=xp,b=x;
-              for(int j=0;j<4;j++){
-                float m=(a+b)*.5;
-                if(level(k0+d*(m-xa)*n/run)*STEP>(hp+h)*.5) b=m;
-                else a=m;
-              }
-              gap=min(gap,length(g0+L*b)-1.-h);
-            }
-            sun=min(sun,smoothstep(-.0009,.0006,gap));
-            if(sun<=0.) break;
-            zp=R-1.;
-            hp=h;
-            xp=x;
-          }
-        }
-        found.x=sun;
-        sun*=own_;
-      }
-#ifdef SCOUT
-      return vec3(0);
-#endif
-      sun*=smoothstep(0.,.15,morning.z);
-      float key=max(cosw,0.)*sun;
+      vec4 lit_=textureLod(area,world(w),0.);
+      float depth=inside(lit_.a,blend), been=smoothstep(-1.2/rad,1.2/rad,depth), faint=smoothstep(-1.2/rad,1.2/rad,inside(lit_.g,blend)), warm=lit_.b/max(lit_.a,1e-3)*smoothstep(0.,blend*1.4,depth), is=smoothstep(DEEP+.03,DEEP+.2,own_l);
+      float a0=1.-.85*clamp((textureLod(hollows,gl_FragCoord.xy/px,0.).r-l)*.62,0.,.6);
+      // One hard sun, low over the shoulder.
+      vec3 SUN=vec3(vec2(-.7541,.6568)*sin(morning.x),cos(morning.x)), L=turn*SUN;
+      float sun=smoothstep(-.01,.03,dot(w,L))*(1.-smoothstep(0.,.05,texelFetch(shadow,at,0).r-l))*smoothstep(0.,.15,morning.z);
+      float key=max(dot(n,L),0.)*sun;
       float own=0., allowed=0., whole=0., veil=0.;
       if(is>0.){
-        vec3 m=textureLod(mine,u,0.).rgb;
-        if(m.x>.01&&m.x<.99||m.y>.01&&m.y<.99||m.z>.01&&m.z<.99) m=smoothTex(mine,u).rgb;
         float new_=smoothstep(.3,.6,m.y-m.x), reached=smoothstep(0.,-.004,acos(clamp(dot(w,flood.xyz),-1.,1.))-flood.w);
         own=max(smoothstep(.3,.6,m.x),new_*max(filling.x,reached))*is;
         whole=max(smoothstep(.3,.6,min(m.x,m.y)),new_*filling.y*reached);
@@ -579,18 +247,19 @@ vec3 shade(vec2 f){
       faint*=woken*is*(1.-been);
       // Lit ground stands a step above the rest, and its shadow falls away from the sun.
       if(is>0.&&been<1.&&dawn.y>=1.){
-        vec2 k=toUv(normalize(w+normalize(L-w*dot(w,L))*.011));
-        key*=1.-.85*(1.-been)*(1.-veil)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,k,0.).a,blend))*smoothstep(.3,.6,textureLod(mine,k,0.).b)*smoothstep(DEEP+.03,DEEP+.2,level(k));
+        vec3 k3=normalize(w+normalize(L-w*dot(w,L))*.55*step_);
+        vec2 k=(mid-nudge+(k3*turn).xy*(1.+l*step_)*rad)/px;
+        key*=1.-.85*(1.-been)*(1.-veil)*smoothstep(-1.2/rad,1.2/rad,inside(textureLod(area,world(k3),0.).a,blend))*smoothstep(.3,.6,tint(textureLod(tones,k,0.).b).b)*smoothstep(DEEP+.03,DEEP+.2,textureLod(leans,k,0.).b*6.);
       }
       vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(DEEP+1.05,DEEP+1.28,own_l)),C(0xfdf4f4),smoothstep(DEEP+1.3,DEEP+1.62,own_l));
       vec3 base=mix(mix(C(0x5d528f),C(0x7a5f98),clamp(.5-.5*vw.y,0.,1.)),clay,is);
       // Each shelf is paler than the one below. The ones by lit land turn teal, with a clean edge at any zoom.
-      float nr=is<1.?textureLod(near_,u,0.).r*woken:0., aa=max(9./rad,.0004), rise=clamp(own_l/DEEP,0.,1.);
-      if(abs(nr-.08)<.05) nr=smoothTex(near_,u).r*woken;
+      float nr=is<1.?textureLod(near_,world(w),0.).r*woken:0., aa=max(9./rad,.0004), rise=clamp(own_l/DEEP,0.,1.);
+      if(abs(nr-.08)<.05) nr=smoothTex(near_,world(w)).r*woken;
       vec3 bed=mix(C(0x453a80),C(0xa79be0),rise*rise*.6+rise*.4);
       bed=mix(bed,C(0x7fb8bd),smoothstep(.08-aa,.08+aa,nr)*smoothstep(.72,.9,rise)*.85+smoothstep(.08-aa,.08+aa,nr)*smoothstep(.4,.55,rise)*(1.-smoothstep(.72,.9,rise))*.4);
       base=mix(bed,base,is);
-      base*=1.-mix(.2,.07,smoothstep(.8,2.2,lod))*ao_.g*is;
+      base*=1.-.2*T.g*is;
       float night=1.-smoothstep(-.05,.4,dot(w,L));
       vec3 lightc=mix(mix(C(0xb4aee2)*.92,C(0xc6dcff)*1.3,faint),${GOLD},been);
       lightc=mix(lightc,C(0xf4dcc8)*.8,own*(1.-been)*.8);
@@ -615,7 +284,7 @@ vec3 shade(vec2 f){
       col+=C(0x0a0a18)*(1.-morning.y);
     }
   }
-  q/=1.+WATER*STEP;
+  q/=1.+WATER*step_;
   if(q<R1&&q>R0){
     vec4 a=texture(ring,vec2(atan(p.y,p.x)/(2.*PI)+1.,(q-R0)/(R1-R0)));
     a.a*=smoothstep(R0,R0+.12,q)*smoothstep(1.-3.2*morning.z,2.2-3.2*morning.z,dot(p/max(length(p),.01),vec2(-.7541,.6568)));
@@ -624,22 +293,13 @@ vec3 shade(vec2 f){
   }
   return col;
 }
-#ifdef SCOUT
-void main(){
-  shade(gl_FragCoord.xy);
-  o=vec4(found,0,1);
-}
-#else
-// How much sun reaches the sea here is kept beside the colour, for the glitter to be laid on afterwards.
 void main(){
   vec3 c=shade(gl_FragCoord.xy+nudge);
   o=vec4(c,glint)*share;
 }
-#endif
 `;
-
-const area = H + TERRAIN + POOL + `
-uniform sampler2D mine;
+const area = H + MAP + POOL + `
+uniform sampler2D mine,land;
 uniform vec3 pos;
 uniform float reach,blend,heat;
 uniform int faint;
@@ -648,13 +308,13 @@ void main(){
   vec3 w=toDir(uv);
   float d=acos(clamp(dot(w,pos),-1.,1.)), bright=pool(d,reach,blend);
   if(bright<=0.) discard;
-  float in_=step(d,reach)*smoothstep(.5,.8,textureLod(high,uv,1.).r);
+  float in_=step(d,reach)*smoothstep(.3,.45,texture(land,uv).r);
   o=faint==1?vec4(0,bright,0,0):vec4(in_*smoothstep(.3,.6,texture(mine,uv).b),0,bright*heat,bright);
 }
 `;
 
 // Adds the land of every wholly lit country to what is in reach.
-const wholly = H + TERRAIN + `
+const wholly = H + `
 uniform sampler2D mine;
 out vec4 o;
 void main(){
@@ -664,7 +324,7 @@ void main(){
 `;
 
 const starV = `#version 300 es
-in vec2 a;
+in vec2 corner;
 layout(location=3) in vec4 star;
 uniform mat3 turn;
 uniform vec2 px,mid;
@@ -675,9 +335,9 @@ void main(){
   vec3 v=star.xyz*turn;
   vec2 at=mid+v.xy*2./(1.-v.z)*px.x*1.15;
   float r=max(px.x*.0013*(.7+.6*star.w),1.), q=length(at-mid)/rad;
-  u=a;
+  u=corner;
   c=(.05+.5*star.w*star.w*star.w)*mix(1.6,smoothstep(1.02,1.14,q)*smoothstep(.42,.85,at.y/px.y),day);
-  gl_Position=v.z>0.||q<1.009?vec4(9,9,9,1):vec4((at+a*r*2.)/px*2.-1.,0,1);
+  gl_Position=v.z>0.||q<1.009?vec4(9,9,9,1):vec4((at+corner*r*2.)/px*2.-1.,0,1);
 }
 `;
 
@@ -692,13 +352,13 @@ void main(){
 `;
 
 const beadV = `#version 300 es
-in vec2 a;
+in vec2 corner;
 uniform vec2 px,at;
 uniform float r;
 out vec2 u;
 void main(){
-  u=a;
-  gl_Position=vec4((at+a*r)/px*2.-1.,0,1);
+  u=corner;
+  gl_Position=vec4((at+corner*r)/px*2.-1.,0,1);
 }
 `;
 
@@ -744,7 +404,9 @@ void main(){
 
 const final = H + TONE + GRAIN + `
 uniform float dot_;
-uniform sampler2D src,glow;
+uniform sampler2D src,glow,was;
+// How much of the last moving picture still shows.
+uniform float stale;
 uniform float amount,time,rad;
 uniform vec2 px,mid;
 uniform mat3 turn;
@@ -782,9 +444,11 @@ float hash(vec2 p){
 }
 void main(){
   vec4 c=texture(src,uv);
+  if(stale>0.) c.rgb=mix(c.rgb,texture(was,uv).rgb,stale);
   vec2 s=(uv*px-mid)/rad/1.0104;
   if(c.a>.01&&dot(s,s)<1.) c.rgb+=vec3(1.,.823,.716)*c.a*glitter(turn*vec3(s,sqrt(1.-dot(s,s))),s);
-  vec3 rgb=tone(c.rgb+texture(glow,uv).rgb*amount);
+  // The tightest of the glow is so near to the picture itself that it may as well be.
+  vec3 rgb=tone(c.rgb+(min(c.rgb,vec3(24.))+texture(glow,uv).rgb*.85)*amount);
   if(rough>0.){
     float q=length(s), off=smoothstep(.86,.98,q), t=off>0.?tooth(vec3(gl_FragCoord.xy,9.)/px.x,px.x/dot_)*.5:0.;
     if(off<1.) t=mix(tooth(turn*vec3(s,sqrt(1.-q*q)),rad/dot_),t,off);
@@ -794,101 +458,166 @@ void main(){
 }
 `;
 
-const copy = H + `
-uniform sampler2D src;
+/**
+ * Merges a small, fresh picture into the last full-size one, turned to where the globe is now. Each small one looks at
+ * slightly different spots, so between them they fill in everything a full-size one would have, with smooth edges too.
+ */
+const merge = H + RING + `
+uniform sampler2D now_,past,hollows;
+uniform vec2 px,few,nudge,mid,mid0;
+uniform float rad,rad0,fresh,size;
+uniform mat3 turn,turn0;
 out vec4 o;
+// Bright spots would otherwise swamp what is beside them.
+vec4 squash(vec4 c){ return vec4(c.rgb/(1.+max(c.r,max(c.g,c.b))),c.a); }
+vec4 unsquash(vec4 c){ return vec4(c.rgb/max(1.-max(c.r,max(c.g,c.b)),.02),c.a); }
+// Reads a picture between its pixels without blurring it.
+vec4 crisp(vec2 at){
+  vec2 c=floor(at-.5)+.5, f=at-c, a=f*(-.5+f*(1.-.5*f)), b=1.+f*f*(-2.5+1.5*f), d=f*(.5+f*(2.-1.5*f)), e=f*f*(-.5+.5*f), m=b+d;
+  vec2 t0=(c-1.)/px, t1=(c+d/m)/px, t2=(c+2.)/px;
+  vec4 s=textureLod(past,vec2(t1.x,t0.y),0.)*m.x*a.y+textureLod(past,vec2(t0.x,t1.y),0.)*a.x*m.y+textureLod(past,t1,0.)*m.x*m.y+textureLod(past,vec2(t2.x,t1.y),0.)*e.x*m.y+textureLod(past,vec2(t1.x,t2.y),0.)*m.x*e.y;
+  return max(s/(m.x*a.y+a.x*m.y+m.x*m.y+e.x*m.y+m.x*e.y),0.);
+}
 void main(){
-  o=texture(src,uv);
+  vec2 f=gl_FragCoord.xy, p=(f-mid)/rad, k=f*size-nudge;
+  // Most of the picture is plain, where the new one is as good as any.
+  vec2 t1=.5/few, t=k/few;
+  vec4 a=textureLod(now_,t-t1*vec2(1,1),0.), b=textureLod(now_,t+t1*vec2(1,1),0.), c0=textureLod(now_,t+t1*vec2(1,-1),0.), d0=textureLod(now_,t+t1*vec2(-1,1),0.);
+  vec4 least=min(min(a,b),min(c0,d0)), most=max(max(a,b),max(c0,d0));
+  if(all(lessThan(most-least,vec4(.012)+least*.0204))){
+    o=(a+b+c0+d0)*.25;
+    return;
+  }
+  ivec2 at=ivec2(floor(k)), end=ivec2(few)-1;
+  vec4 sum=vec4(0), mean=vec4(0), sq=vec4(0), lo=vec4(1e3), hi=vec4(-1e3);
+  float all=0., best=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    ivec2 i=at+ivec2(x,y);
+    vec4 c=squash(texelFetch(now_,clamp(i,ivec2(0),end),0));
+    vec2 d=vec2(i)+.5-k;
+    float w=exp(-9.*dot(d,d));
+    sum+=c*w;
+    all+=w;
+    mean+=c;
+    sq+=c*c;
+    lo=min(lo,c);
+    hi=max(hi,c);
+    d/=size;
+    best=max(best,exp(-1.4*dot(d,d)));
+  }
+  vec4 now=sum/all;
+  mean/=9.;
+  sq=sqrt(max(sq/9.-mean*mean,0.));
+  // Where this spot was in the last picture.
+  float q=dot(p,p), h=textureLod(hollows,uv,0.).g, R=1.+(h>-.5?max(h,0.):0.);
+  vec2 was;
+  bool lost=false;
+  if(q<R*R*.9998){
+    vec3 v=(turn*vec3(p,sqrt(R*R-q)))*turn0;
+    was=mid0+v.xy*rad0;
+    lost=v.z<0.;
+  }
+  else if(q<R1*R1) was=mid0+p*rad0;
+  else {
+    // Stars hang further away than the globe, and turn with it.
+    float K=px.x*1.15;
+    vec2 a=(f-mid)/K;
+    float m=dot(a,a)*.25;
+    vec3 v=(turn*vec3(a/(1.+m),(m-1.)/(1.+m)))*turn0;
+    was=mid0+v.xy*2./(1.-v.z)*K;
+  }
+  if(fresh>=1.||lost||was.x<0.||was.y<0.||was.x>px.x||was.y>px.y){
+    o=unsquash(now);
+    return;
+  }
+  vec4 old=clamp(squash(crisp(was)),max(lo,mean-1.8*sq),min(hi,mean+1.8*sq));
+  o=unsquash(mix(old,now,max(fresh,mix(0.,.35,best))));
 }
 `;
-const island = H + TONE + GRAIN + POOL + `
+
+const slabV = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 a_p;
+layout(location=1) in float a_z;
+layout(location=2) in vec2 a_n;
+uniform float yaw,unit;
+uniform vec2 px,mid;
+uniform int sunward;
+out vec3 v_w;
+out vec2 v_p;
+out vec2 v_n;
+const float TH=${TILT};
+void main(){
+  float cy=cos(yaw),sy=sin(yaw),cs=cos(TH),sn=sin(TH);
+  mat2 Y=mat2(cy,sy,-sy,cy);
+  vec3 w=vec3(a_p*Y,HEIGHT), up=vec3(0,cs,sn), n_=vec3(0,-sn,cs);
+  v_w=w;
+  v_p=a_p;
+  v_n=a_n*Y;
+  if(sunward==1){
+    vec3 L=normalize(vec3(-.62,0,0)+up*.54+n_*.56), U=normalize(vec3(-L.y,L.x,0)), V=cross(L,U);
+    gl_Position=vec4(vec3(dot(w,U),dot(w,V),-dot(w,L))/1.95,1);
+  }
+  else gl_Position=vec4((mid+vec2(w.x,dot(w,up))*unit)/px*2.-1.,-dot(w,n_)*.4,1);
+}
+`;
+const slabWindV = slabV.replace("HEIGHT", "z").replace("uniform float yaw,unit;", "uniform float yaw,unit,z;"), slabSolidV = slabV.replace("HEIGHT", "a_z");
+const nowhere = `#version 300 es
+precision mediump float;
+out vec4 o;
+void main(){ o=vec4(0); }
+`;
+/** Uplands stop at the coast, though their rings run on past it. */
+const slabShadeF = H.replace("in vec2 uv;", "") + `
+in vec2 v_p;
+uniform sampler2D land;
+uniform int part,high;
+out vec4 o;
+void main(){
+  if(high==1&&texture(land,v_p/${2 * WIDE}+.5).r<.5) discard;
+  o=vec4(0);
+}
+`;
+const slabF = H.replace("in vec2 uv;", "") + TONE + GRAIN + POOL + `
+in vec3 v_w;
+in vec2 v_p,v_n;
 uniform float dot_;
-uniform sampler2D land,high,wide;
+uniform sampler2D land,wide;
+uniform highp sampler2DShadow shade_;
 uniform vec2 px,mid;
 uniform float unit,yaw,blend;
-uniform int count,visited,whole;
-uniform vec2 nudge;
-uniform float share;
+uniform int count,visited,whole,part,high;
 uniform vec3 flood;
 uniform vec4 lamp[${LAMPS}];
 uniform vec4 bead_[${LAMPS}];
 out vec4 o;
-const float TH=${TILT},TOP=.2,LOW=-.62,WIDE=${WIDE};
-vec2 at(vec2 p){
-  return p/(2.*WIDE)+.5;
-}
-float hash(vec2 p){
-  return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
-}
-float noise(vec2 p){
-  vec2 i=floor(p),f=fract(p);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-}
+const float TH=${TILT},WIDE=${WIDE};
 float wave(vec2 p){
   return (sin(p.x*1.7+p.y*2.3)+sin(p.y*1.9-p.x*2.7+1.3)+sin(p.y*2.1+p.x*2.9+4.1))/3.;
 }
 float cutAt(vec2 p){
-  return texture(land,at(p)).r;
+  return texture(land,p/(2.*WIDE)+.5).r;
 }
-// The land with its high ground, standing on one wider step of the shelf it was cut from.
-float top(vec2 p){
-  float m=smoothstep(.42,.58,cutAt(p)), s=texture(high,at(p)).r*3.;
-  return max(mix(LOW,-.06,smoothstep(.30,.33,texture(wide,at(p)).r)),mix(LOW,.05+.04*(floor(s)+smoothstep(.3,.7,fract(s))),m));
-}
-float under(vec2 p){
-  float b=texture(wide,at(p)).r;
-  vec2 c=p*5.5;
-  return -.13-.30*smoothstep(.3,.95,b)*(.55+.9*noise(c))-.05*noise(c*2.7);
-}
-vec4 shade(vec2 f){
-  vec2 s=(f-mid)/unit;
+void main(){
+  vec2 s=(gl_FragCoord.xy-mid)/unit, p=v_p;
+  vec3 w=v_w;
+  bool side=part>0;
+  if(part==2&&texture(wide,p/(2.*WIDE)+.5).r<.315) discard;
+  if((part==0&&high==1||part==1&&w.z>.051)&&cutAt(p)<.5) discard;
   float sn=sin(TH),cs=cos(TH),cy=cos(yaw),sy=sin(yaw);
   mat2 Y=mat2(cy,sy,-sy,cy);
-  vec3 up=vec3(0,cs,sn), n_=vec3(0,-sn,cs);
-  if(abs(s.x)>WIDE*1.42) return vec4(0);
-  float t0=(TOP-s.y*sn)/cs, t1=(LOW-s.y*sn)/cs, last=t0, t=t0;
-  bool hit=false;
-  vec3 w;
-  const int M=72;
-  for(int i=0;i<=M;i++){
-    t=mix(t0,t1,float(i)/float(M));
-    w=vec3(s.x,0,0)+up*s.y+n_*t;
-    vec2 p=Y*w.xy;
-    if(w.z<=top(p)&&w.z>=under(p)){
-      hit=true;
-      break;
-    }
-    last=t;
+  vec3 up=vec3(0,cs,sn), n_=vec3(0,-sn,cs), n=part==1?vec3(normalize(v_n),0):vec3(0,0,1);
+  vec3 L=normalize(vec3(-.62,0,0)+up*.54+n_*.56), U=normalize(vec3(-L.y,L.x,0)), V=cross(L,U);
+  float cosw=dot(n,L), sun=0.;
+  if(part<2&&cosw>0.){
+    vec3 q=w+n*.004+L*.006, k=vec3(dot(q,U),dot(q,V),-dot(q,L))/1.95*.5+.5;
+    for(int i=0;i<4;i++) sun+=texture(shade_,k+vec3(vec2(i&1,i>>1)-.5,0)/2048.)*.25;
   }
-  if(!hit) return vec4(0);
-  float a=last,b=t;
-  for(int i=0;i<7;i++){
-    float m=(a+b)*.5;
-    w=vec3(s.x,0,0)+up*s.y+n_*m;
-    vec2 p=Y*w.xy;
-    if(w.z<=top(p)&&w.z>=under(p)) b=m;
-    else a=m;
-  }
-  w=vec3(s.x,0,0)+up*s.y+n_*b;
-  vec2 p=Y*w.xy;
-  float h=top(p), e=.006;
-  vec2 g=vec2(top(p+vec2(e,0))-top(p-vec2(e,0)),top(p+vec2(0,e))-top(p-vec2(0,e)))/(2.*e);
-  bool side=w.z<h-.004||dot(g,g)>4.;
-  g=g*Y;
-  vec3 n=side?normalize(vec3(-g,1e-4)):normalize(vec3(-g,1.));
-  vec3 L=normalize(vec3(-.62,0,0)+up*.54+n_*.56);
-  float cosw=dot(n,L), sun=1.;
-  if(cosw>0.) for(int i=1;i<=30;i++){
-    vec3 q=w+n*(side?.02:.004)+L*(.012*float(i));
-    if(q.z>TOP) break;
-    sun=min(sun,smoothstep(-.003,.004,q.z-top(Y*q.xy)));
-  }
-  float key=max(cosw,0.)*sun, isLand=smoothstep(.45,.55,cutAt(p))*(side&&w.z<-.06?0.:1.), sum=0., cold=0., over=0., heat=0., bead=0.;
+  float key=max(cosw,0.)*sun, isLand=w.z>-.0599?1.:0., sum=0., cold=0., over=0., heat=0., bead=0.;
   vec2 sunward=p+Y*vec2(-.75,.65)*.03;
-  for(int i=0;i<count;i++){
+  if(isLand>0.) for(int i=0;i<count;i++){
     vec4 l=lamp[i];
-    vec2 d2=p-l.xy;
-    float d=length(d2);
+    float d=length(p-l.xy);
     if(l.w>.5) cold+=pool(d,l.z,blend);
     else {
       float adds=pool(d,l.z,blend);
@@ -902,7 +631,7 @@ vec4 shade(vec2 f){
   float been=max(smoothstep(-aa,aa,depth),whole==1?1.:whole==2?reached:0.)*isLand, cool=smoothstep(-aa,aa,inside(cold,blend))*isLand*(1.-been);
   // Lit ground stands a step above the rest, and its shadow falls away from the sun.
   if(!side) key*=1.-.85*(1.-been)*smoothstep(-aa,aa,inside(over,blend))*smoothstep(.45,.55,cutAt(sunward));
-  float lev=(h-.05)/.04;
+  float lev=max(0.,ceil((w.z-.051)/.04));
   vec3 clay=mix(mix(C(0xc3b6d3),C(0xdccfe2),smoothstep(.3,.9,lev)),C(0xfdf4f4),smoothstep(1.2,2.6,lev)), base=mix(C(0x7d72bd),clay,isLand);
   if(side){
     float d=-w.z;
@@ -916,35 +645,25 @@ vec4 shade(vec2 f){
   // the warm sky below lights the underside
   c*=mix(vec3(.90,.70,.95),vec3(1.05,1.02,.98),clamp(.5+.5*dot(s,vec2(-.45,.89)),0.,1.));
   if(!side) c=mix(c,C(0xfff0cf)*2.2,bead*isLand);
-  return vec4(tone(c)*(1.+rough*tooth(vec3(p,w.z),unit/dot_)),1.);
-}
-void main(){
-  o=shade(gl_FragCoord.xy+nudge)*share;
+  o=vec4(tone(c)*(1.+rough*tooth(vec3(p,w.z),unit/dot_)),1.);
 }
 `;
-
 
 const shader = (name: string, fs: string, vs = FULL): Shader => ({ name, vs, fs: coloured(fs) });
 export const SHADERS = {
   blur: shader("blur", blur),
-  build: shader("build", build),
-  ambient: shader("ambient", ambient),
-  tallest: shader("tallest", tallest),
-  sort: shader("sort", sort),
-  pair: shader("pair", pair),
   air: shader("air", air),
   ink: shader("ink", ink),
-  main: shader("main", main),
+  lit: shader("lit", lit),
   final: shader("final", final),
   down: shader("down", down),
   up: shader("up", up),
-  copy: shader("copy", copy),
+  merge: shader("merge", merge),
   area: shader("area", area, lampV),
   wholly: shader("wholly", wholly),
   bead: shader("bead", beadF, beadV),
   star: shader("star", starF, starV),
-  stage: shader("stage", stage, tileV),
-  stageTall: shader("stageTall", stageTall, tileV),
-  island: shader("island", island),
-  scout: shader("scout", main.replace("300 es", "300 es\n#define SCOUT")),
+  slab: shader("slab", slabF, slabSolidV),
+  slabShade: shader("slabShade", slabShadeF, slabSolidV),
+  slabWind: shader("slabWind", nowhere, slabWindV),
 };

@@ -58,7 +58,6 @@ export async function celebrate(l: Light, first: boolean, was: number, say: stri
   arrive();
   plus.classList.add("away");
   tuck();
-  island.busy = true;
   shout.replaceChildren(caps(l.name), h("p", {}, news(l, first)));
   const rings = SUN[cool ? "cool" : "warm"].map((c) => h("i", { style: `background:${c}` })), sun = h("div", { className: "sun" }, ...rings);
   const behind = h("canvas", { className: "party" }), front = h("canvas", { className: "party" }), birds = globe.ball.calm ? null : flock(behind, front, cool, first ? 26 : 15);
