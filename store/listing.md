@@ -70,6 +70,14 @@ Choosing how long you stayed is much smoother in countries where you’ve added 
 Music and sounds now have their own volumes, and everything is more evenly balanced. Settings is easier to find your way around, and long notes no longer cover the names of your stays.
 ```
 
+## What's new in 0.9.0
+
+```text
+Zoom in much closer: even the smallest countries, such as Liechtenstein and San Marino, now show their real shape.
+
+Adding places is easier too, with a few suggestions first and then every country by continent.
+```
+
 ## Answers for the Console
 
 | | |
