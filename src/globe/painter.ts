@@ -61,7 +61,7 @@ export class Painter {
       gl.compileShader(s);
       gl.attachShader(p, s);
     }
-    gl.bindAttribLocation(p, 0, "a");
+    gl.bindAttribLocation(p, 0, "corner");
     gl.linkProgram(p);
     this.started.set(name, p);
     return p;
@@ -137,11 +137,11 @@ export class Painter {
   }
 
   /** A blank texture. It joins up with itself east to west, unless `edged`. */
-  tex(w: number, h: number, format: number, { smooth = true, mips = 1, edged = false } = {}): Tex {
+  tex(w: number, h: number, format: number, { smooth = true, edged = false } = {}): Tex {
     const gl = this.gl, t = gl.createTexture()!, near = smooth ? gl.LINEAR : gl.NEAREST;
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, mips, format, w, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips > 1 ? gl.LINEAR_MIPMAP_LINEAR : near);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, near);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, near);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, edged ? gl.CLAMP_TO_EDGE : gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -149,12 +149,18 @@ export class Painter {
   }
   free(...all: Tex[]) { for (const t of all) this.gl.deleteTexture(t.t); }
 
+  /** Says that all of what is drawn into will be drawn over. Otherwise phones first fetch what was there, which is slow. */
+  over() {
+    const { gl } = this;
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
   /** Draws into a texture from here on, or onto the screen. */
-  into(t: Tex, level = 0) {
+  into(t: Tex) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, level);
-    gl.viewport(0, 0, t.w >> level, t.h >> level);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0);
+    gl.viewport(0, 0, t.w, t.h);
   }
   onto(w: number, h: number) {
     const gl = this.gl;

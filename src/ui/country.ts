@@ -52,10 +52,12 @@ const AWAY = -1.9;
 /** How big a country is on the globe next to its island, and how near and far the globe can be to make it so. */
 const SNUG = 0.7, NEAREST = 7, FURTHEST = 1.12;
 /** Where the globe has to be for the country on show to fill it nicely. */
-export function fitted() {
+export function fitted(nearest = NEAREST) {
   const [lon, lat] = island.middle, whole = globe.where(lon, lat).r / globe.ball.zoom;
-  return { lon, lat, zoom: clamp((island.span * SNUG) / whole, FURTHEST, NEAREST) };
+  return { lon, lat, zoom: clamp((island.span * SNUG) / whole, FURTHEST, nearest) };
 }
+/** How close the globe was when a country was lifted off it. */
+let closeness = 0;
 /** How long a country that has landed takes to give way to the globe's own, as a share of its fall. */
 const MELT = 0.12;
 type Seat = { x: number; y: number; k: number };
@@ -96,6 +98,7 @@ function notes(code: string) {
 export async function lift(code: string, back: () => void = home, light?: Light) {
   if (!drawn.includes(code)) return;
   from = back;
+  if (!open) closeness = globe.ball.zoom;
   open = guest = code;
   globe.stop();
   globe.onRest = () => {};
@@ -105,16 +108,17 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   isle.hidden = false;
   const start = nest(globe.up);
   seat(start, 0);
-  island.busy = true;
   about(code);
   if (light) pick(light, () => about(code));
+  // Cutting it out can take longer than a frame, which would eat into the animation.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  if (open !== code) return;
   void globe.slide(AWAY, 800);
   sound.lift(notes(code));
   await tween(680, (t) => {
     seat(start, 1 - (1 - t) ** 3.2);
     isle.style.opacity = String(Math.min(1, t * 9));
     island.bob = 0.05 * Math.sin(t * Math.PI) * t;
-    island.busy = t < 1;
     island.redraw();
   });
   if (open === code) label();
@@ -137,13 +141,12 @@ function leave() {
   round = null;
   names.replaceChildren();
   title.hidden = true;
-  // Whatever it was before, the globe comes back to where this country fits.
-  const to = fitted();
+  // The globe comes back to where this country fits, but no closer than it was if that is closer than usual.
+  const to = fitted(Math.max(NEAREST, closeness));
   globe.stop();
   if (globe.up < -1.5) globe.ball.look(to.lon, to.lat, to.zoom);
   else void globe.fly(to, 620);
   from();
-  island.busy = true;
   const start = performance.now();
   let landed = false;
   const go = (now: number) => {
@@ -154,7 +157,7 @@ function leave() {
       return;
     }
     // Still gathering speed as it lands, so it never seems to stop before the globe's own takes over.
-    seat(nest(Math.max(globe.up, globe.goal - 0.3)), 1 - Math.min(1, t) ** 2.4);
+    seat(nest(Math.max(globe.up, globe.goal - 0.3 / Math.max(1, globe.ball.zoom / 6))), 1 - Math.min(1, t) ** 2.4);
     isle.style.opacity = String(clamp(1 - (t - 1) / MELT));
     if (t >= 1 && !landed) {
       landed = true;
@@ -245,8 +248,6 @@ export function swiping() {
   };
   const rest = () => {
     if (finger) return;
-    island.busy = false;
-    island.redraw();
     label();
   };
   const tap = (e: PointerEvent) => {
@@ -272,7 +273,6 @@ export function swiping() {
     finger = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
     dx = 0;
     names.replaceChildren();
-    island.busy = true;
   };
   isle.onpointermove = (e) => {
     if (finger?.id !== e.pointerId) return;
@@ -333,7 +333,6 @@ export function swiping() {
     if (leaving) return;
     const code = open;
     names.replaceChildren();
-    island.busy = true;
     await go(to, way, 0, () => open === code);
   };
   isle.onpointerup = isle.onpointercancel = (e) => void end(e);

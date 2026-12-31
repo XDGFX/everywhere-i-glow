@@ -79,14 +79,8 @@ export function pick(light: Light, from: () => void) {
       if (id !== run || draft !== l) return;
       const t = clamp((now - start) / 200);
       at = was + (to - was) * (1 - (1 - t) ** 3);
-      island.busy = true;
       paint();
-      if (t < 1) return void requestAnimationFrame(go);
-      setTimeout(() => {
-        if (id !== run || draft !== l) return;
-        island.busy = false;
-        island.redraw();
-      }, 160);
+      if (t < 1) requestAnimationFrame(go);
     };
     requestAnimationFrame(go);
   };
