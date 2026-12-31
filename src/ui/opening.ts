@@ -5,7 +5,7 @@ import { lift, swiping } from "./country";
 import { door } from "./door";
 import { home } from "./home";
 import { idle } from "./idle";
-import { app, globe, goBack, onPlus, onTally, showing } from "./stage";
+import { app, globe, goBack, island, onPlus, onTally, showing } from "./stage";
 import { stats } from "./stats";
 import { leaveWelcome } from "./welcome";
 
@@ -47,7 +47,9 @@ export async function rise(progress: (share: number) => void, wake: HTMLElement)
   globe.ball.look(lon, lat, 1);
   globe.dark();
   sound.prepare();
-  await globe.load(progress);
+  await globe.load((share) => progress(0.95 * share));
+  island.warm();
+  progress(1);
   wake.classList.add("made");
   for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, touch, { once: true, capture: true });
   idle();

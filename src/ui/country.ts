@@ -110,6 +110,9 @@ export async function lift(code: string, back: () => void = home, light?: Light)
   seat(start, 0);
   about(code);
   if (light) pick(light, () => about(code));
+  // Cutting it out can take longer than a frame, which would eat into the animation.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  if (open !== code) return;
   void globe.slide(AWAY, 800);
   sound.lift(notes(code));
   await tween(680, (t) => {

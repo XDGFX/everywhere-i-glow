@@ -71,6 +71,18 @@ export class Island {
     this.redraw();
   }
 
+  /** Draws one country unseen, so the first to be lifted is as quick as the rest. */
+  warm() {
+    const { hidden } = this.canvas;
+    // It has no size while hidden, and the size decides how much memory is set aside.
+    this.canvas.hidden = false;
+    this.show("ITA");
+    this.paint();
+    this.p.settle();
+    this.code = "";
+    this.canvas.hidden = hidden;
+  }
+
   /** Cuts a country out. Far-flung scraps are left behind unless something there is lit. */
   show(code: string) {
     this.code = code;
